@@ -33,7 +33,7 @@ If you already operate Debezium **over Kafka**, continue using the [`debezium:` 
   spiced   POST /v1/datasets/{name}/cdc
            │  decode → change batch
            ▼
-  accelerator (Cayenne / Arrow)
+  accelerator (Cayenne)
 ```
 
 The Debezium plugin runs as a separate process and pushes change events into Spice. The HTTP request blocks until the batch has been applied to the accelerator (ack), so the capturer can safely commit its source offsets only after a successful response.
@@ -72,7 +72,7 @@ datasets:
 - `acceleration.enabled: true`
 - `acceleration.refresh_mode: changes`
 - Explicitly declared `columns` with types — there is no upstream bus or catalog to infer the schema from.
-- `primary_key`, except for the append-only [Arrow](../../components/data-accelerators/arrow/index.md) accelerator. On Spice Cayenne, an update event or a repeated create event replaces the row with the same key.
+- `primary_key`. An update event or a repeated create event replaces the row with the same key. A dataset without `primary_key` fails to load with an error that begins ``The CDC ingest connector requires `acceleration.primary_key`, so that UPDATE and DELETE events can be applied to the rows they change``. In v2.4, the append-only [Arrow](../../components/data-accelerators/arrow/index.md) accelerator, removed in v2.5, accepted a dataset without one.
 
 ### Parameters
 

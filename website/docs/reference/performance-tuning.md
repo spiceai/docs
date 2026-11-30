@@ -25,7 +25,7 @@ The settings that matter most, in the order they are usually worth checking:
 
 | Concern                                  | Recommendation                                                                                                                                     | Details                                                                        |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Accelerator choice                       | `cayenne`, the default engine; `arrow` for small, latency-critical data                                                                            | [Accelerator Selection](#accelerator-selection)                                |
+| Accelerator choice                       | `cayenne`, the default and only engine; `mode: memory` for small, latency-critical data                                                            | [Accelerator Selection](#accelerator-selection)                                |
 | Where acceleration data lives            | **Local NVMe or SSD**, for its per-I/O latency above all. Network block storage (EBS and equivalents) is a durable fallback. NAS, NFS, and SMB shares are not recommended. | [Storage](#storage)                                                            |
 | Where queries spill                      | Set `runtime.query.temp_directory` to a directory on local NVMe/SSD with ample free space, never the root volume or a RAM-backed mount              | [Spill-to-Disk and the Temporary Directory](#spill-to-disk-and-the-temporary-directory) |
 | Memory                                   | Leave `runtime.query.memory_limit` unset and size the container; bound bursts with `runtime.query.max_concurrent_queries`                          | [Query Memory Management](#query-memory-management)                            |
@@ -41,11 +41,10 @@ Choose the appropriate [Data Accelerator](../components/data-accelerators) based
 
 | Scenario                                 | Recommended Accelerator    | Key Configuration                                                     |
 | ---------------------------------------- | -------------------------- | --------------------------------------------------------------------- |
-| Small datasets (under 1 GB), low latency | `arrow`                    | Set `engine: arrow`; in-memory                                        |
+| Small datasets (under 1 GB), low latency | `cayenne`                  | `mode: memory`, the default; in-memory                                |
 | Datasets 10 GB and above (up to 1+ TB)   | `cayenne`                  | Place data files on local NVMe/SSD; tune cache parameters             |
 | Write-heavy workloads                    | `cayenne` with `zstd`      | Set `cayenne_compression_strategy: zstd`                              |
 | Point lookups, large datasets            | `cayenne`                  | Vortex provides [100x faster random access](https://bench.vortex.dev) |
-| Point lookups, small-medium datasets     | `arrow` with hash index    | Set `engine: arrow` and a `primary_key` to auto-enable the hash index (experimental, v1.11.0-rc.2+) |
 | Point lookups with explicit indexes      | `cayenne`                  | Configure indexes                                                     |
 
 A file-mode Cayenne acceleration is only as fast as the storage its files sit on. Decide where those files and the query spill directory live before tuning anything else; see [Storage](#storage).
@@ -352,7 +351,7 @@ The `sqlite` acceleration engine is removed in v2.5: a dataset or view that sets
 
 ## DataFusion Query Engine
 
-Spice uses [Apache DataFusion](https://datafusion.apache.org/) as its query execution engine for Arrow and Spice Cayenne accelerators. DataFusion provides vectorized, multi-threaded query execution with automatic memory management and spilling.
+Spice uses [Apache DataFusion](https://datafusion.apache.org/) as its query execution engine for Spice Cayenne accelerations. DataFusion provides vectorized, multi-threaded query execution with automatic memory management and spilling.
 
 ### Query Parallelism
 
@@ -549,7 +548,7 @@ When a sort, aggregation, or sort-merge join cannot reserve more memory from the
 
 | Consumer                                                    | Uses `runtime.query.temp_directory`                                                                                  |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| DataFusion query execution (Arrow and Cayenne accelerators, federated and file sources) | Yes — spill for sort, aggregate, and sort-merge join                                          |
+| DataFusion query execution (Cayenne accelerations, federated and file sources)          | Yes — spill for sort, aggregate, and sort-merge join                                          |
 | Cayenne background compaction                               | Yes — its dedicated runtime environment spills to the same directory                                                 |
 | Cluster-mode executors                                      | Yes — the default local working directory for shuffle data                                                           |
 | Cayenne in-memory CDC tier under memory pressure            | No — checkpoints to the table's **data** directory, which is why that volume needs free space too                     |
@@ -871,7 +870,7 @@ Use this checklist when optimizing Spice deployments:
 
 **External References:**
 
-- [Apache DataFusion](https://datafusion.apache.org/) - Query execution engine for Arrow and Spice Cayenne
+- [Apache DataFusion](https://datafusion.apache.org/) - Query execution engine for Spice Cayenne
 - [DataFusion Configuration](https://datafusion.apache.org/user-guide/configs.html) - DataFusion configuration settings
 - [DataFusion Tuning Guide](https://datafusion.apache.org/user-guide/configs.html#tuning-guide) - Performance tuning for DataFusion
 - [How To Corrupt An SQLite Database File](https://www.sqlite.org/howtocorrupt.html) - SQLite, which the Cayenne metastore uses, on network file systems

@@ -165,8 +165,8 @@ The recipe's `spicepod.yaml` defines four datasets:
 | ------------------------ | ---------------------------------------------------------------- |
 | `taxi_trips`             | 2,964,624 NYC yellow taxi trips, stored as Parquet in public S3 |
 | `taxi_zones`             | NYC taxi zone lookup table, stored in PostgreSQL                 |
-| `taxi_trips_accelerated` | `taxi_trips`, accelerated locally in memory with Arrow           |
-| `taxi_zones_accelerated` | `taxi_zones`, accelerated locally in memory with Arrow           |
+| `taxi_trips_accelerated` | `taxi_trips`, accelerated locally in memory with Spice Cayenne   |
+| `taxi_zones_accelerated` | `taxi_zones`, accelerated locally in memory with Spice Cayenne   |
 
 Wait for `Spice runtime is ready!` in the runtime output before querying. Loading the accelerated copy of `taxi_trips` takes several seconds, depending on network speed.
 

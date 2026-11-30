@@ -358,7 +358,6 @@ Choose between in-memory and file-based caching based on your requirements:
 | **Capacity**    | Limited by available memory       | Limited by disk space         |
 | **Cold start**  | Slow - must refetch all data      | Fast - loads from disk        |
 | **Best for**    | Small, frequently changing caches | Large, stable caches          |
-| **Engines**     | `cayenne` (default), `arrow` | `cayenne`                     |
 
 ### Combining SWR and Persistence
 
@@ -421,7 +420,7 @@ This behavior differs from other modes:
 
 An origin that answers a cached request with no rows, such as `[]`, has retracted the rows it returned before. On the `cayenne` engine, that empty response replaces the entry: the stored rows for that request are deleted, so a later [`caching_stale_if_error`](#stale-if-error-behavior) fallback or [stale-while-revalidate](#stale-while-revalidate-pattern) read does not serve the retracted rows. The replacement is scoped to the one request the lookup names. A request part the lookup does not name is matched as empty, the value the HTTP connector stores for a part it does not send, so an empty answer to a GET leaves a POST response or a response to another `request_query` under the same path in place. When the lookup's filters do not name a single request, the empty response is not written and the earlier entry is kept.
 
-On `arrow`, an empty response is not written, so the entry keeps the rows it held before until it is evicted or a non-empty response replaces it. Use `engine: cayenne` when the origin can retract a response. In v2.4.0-rc.2 and earlier, an empty response to a GET lookup did not replace a `cayenne` entry either.
+In v2.4.0-rc.2 and earlier, an empty response to a GET lookup did not replace a `cayenne` entry. In v2.4, the `arrow` engine, which v2.5 removes, did not write an empty response.
 
 ### Concurrent Cache Misses
 
@@ -539,7 +538,7 @@ The `caching` mode supports standard refresh configuration options. See [Stale-W
 | `refresh_sql`            | SQL query defining what data to cache                                 | None           |
 | `refresh_on_startup`     | Whether to refresh on startup (`auto` or `always`)                    | `auto`         |
 | `on_zero_results`        | **Ignored in caching mode.** Caching mode always queries the source on a cache miss, regardless of this setting. | `return_empty` |
-| `engine`                 | Acceleration engine (`cayenne`, `arrow`)                              | `cayenne` |
+| `engine`                 | Acceleration engine (`cayenne`)                                       | `cayenne` |
 | `mode`                   | Persistence mode (`memory` or `file`)                                 | `memory`       |
 
 ### Cache TTL (Time-to-Live)
@@ -676,7 +675,7 @@ A periodic sweep applies three bounds, in this order:
 
 Eviction is **entry-granular**: a cached response can span several rows (a paginated response is fetched a page at a time, each page carrying its own `fetched_at`), so all of an entry's rows are removed together. An entry is only as old as its oldest page, and the oldest entries are evicted first, so the cache always holds the most recent entries it can afford.
 
-**Paginated HTTP responses**: on Cayenne, every page of a paginated [HTTP(S)](../../../components/data-connectors/https/index.md#pagination) response belongs to one entry. A lookup serves the whole response from the cache, and expiry, `caching_max_items`, `caching_max_size`, retention, and the stale-row refresh each act on the whole response. On Arrow, each page is a separate entry, so eviction can remove some pages of a response while others stay cached. In v2.4.3 and earlier, a Cayenne caching acceleration served a paginated response from the origin and cached none of it.
+**Paginated HTTP responses**: on Cayenne, every page of a paginated [HTTP(S)](../../../components/data-connectors/https/index.md#pagination) response belongs to one entry. A lookup serves the whole response from the cache, and expiry, `caching_max_items`, `caching_max_size`, retention, and the stale-row refresh each act on the whole response. In v2.4.3 and earlier, a Cayenne caching acceleration served a paginated response from the origin and cached none of it.
 
 A Cayenne caching table created by v2.4.3 or earlier opens unchanged and keeps caching one-page responses, but a paginated response is answered from the origin and not cached. To cache paginated responses in a table on local disk, rebuild that dataset's acceleration: stop the runtime, start it once with `acceleration.mode: file_create` on that dataset, then set `mode: file` again. `file_create` replaces only that dataset's table. Do not delete files under `cayenne_file_path`, which other datasets and the Cayenne metastore can share. Before downgrading to v2.4.3 or earlier, remove every copy of that dataset's cache a later release wrote, including its [acceleration snapshots](../snapshots.md), because an earlier runtime evicts a paginated response page by page and can serve the remaining pages as the whole response. A `file_create` start replaces only the local table, and with snapshots enabled it first snapshots the table it replaces, so the snapshots can still hold the later release's cache for a later start to restore. A `file_create` start does not replace a Cayenne table on S3 Express One Zone, so the rebuild does not apply there, and a table on S3 Express One Zone created by v2.4.3 or earlier does not cache paginated responses.
 

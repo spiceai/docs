@@ -1,7 +1,7 @@
 ---
 title: 'Migrating to Spice Cayenne'
 sidebar_label: 'Migrating to Cayenne'
-description: 'Move accelerations from the deprecated arrow, duckdb, sqlite, turso, and postgres engines to Spice Cayenne, and delete the old acceleration files and snapshots.'
+description: 'Move accelerations from the arrow, duckdb, sqlite, turso, and postgres engines, deprecated in v2.4 and removed in v2.5, to Spice Cayenne, and delete the old acceleration files and snapshots.'
 sidebar_position: 2
 pagination_prev: null
 pagination_next: null
@@ -10,7 +10,7 @@ tags:
   - cayenne
 ---
 
-Every acceleration engine other than Cayenne (`arrow`, `duckdb`, `sqlite`, `turso`, and `postgres`) is deprecated in Spice v2.4 and will be removed in v2.5, and `turso`, `duckdb`, `postgres`, and `sqlite` are already removed. This guide explains how to move an acceleration to Cayenne, how to tell whether an acceleration is safe to rebuild, and which files and snapshots to delete afterwards.
+Every acceleration engine other than Cayenne (`arrow`, `duckdb`, `sqlite`, `turso`, and `postgres`) is deprecated in Spice v2.4 and removed in v2.5. This guide explains how to move an acceleration to Cayenne, how to tell whether an acceleration is safe to rebuild, and which files and snapshots to delete afterwards.
 
 ## What Spice reports
 
@@ -76,10 +76,14 @@ A `postgres` acceleration kept its data across restarts whatever its `mode`, whi
 
 A `sqlite` acceleration with `mode: file` kept its data across restarts. Keep `mode: file` on the Cayenne acceleration that replaces it, and remove the SQLite parameters `sqlite_file` and `busy_timeout` from `acceleration.params`. Cayenne writes its files under `.spice/data` in the working directory unless `cayenne_file_path` names another directory, so when `sqlite_file` put the database on a persistent volume, set `cayenne_file_path` to a directory on that volume. Every file-mode Cayenne dataset in a Spicepod must resolve to the same metastore directory, and a dataset's metastore defaults to `{cayenne_file_path}/metadata`. When other Cayenne datasets use a different `cayenne_file_path`, or none, set the same `cayenne_metadata_dir` on every file-mode Cayenne dataset. The metastore must be on persistent storage too, because the data files cannot be read without it. When the existing datasets' metastore is not on the persistent volume, stop Spice with a graceful shutdown, move `cayenne.db` and its sidecar files there, and point `cayenne_metadata_dir` at the new directory (see [Metastore location](./index.md#metastore-location)).
 
-An `arrow` acceleration is in memory, which is Cayenne's default `mode`, so setting `engine: cayenne` is usually the whole change. Two configurations need one more change before the dataset loads on Cayenne:
+An `arrow` acceleration is in memory, which is Cayenne's default `mode`, so setting `engine: cayenne` is usually the whole change. Remove the Arrow parameters `arrow_sort_columns` and `hash_index` from `acceleration.params`, which Cayenne does not read; to keep rows sorted, use Cayenne [`sort_columns`](./performance.md#sorted-data-and-segment-pruning), and for point lookups, set an [`indexes`](../../../features/data-acceleration/indexes.md) entry. These configurations need one more change before the dataset loads on Cayenne:
 
 - **`partition_by` with `mode: memory`.** Cayenne partitions only in file mode, and rejects `partition_by` on an in-memory acceleration. On a single Spice instance, remove `partition_by`. In a cluster, where `partition_by` is what spreads a dataset across executors, set `mode: file` instead.
-- **A Debezium topic without message keys.** Cayenne applies Debezium updates and deletes by key, and rejects a topic whose messages carry no Kafka key. In v2.4.2 and earlier, `arrow` accepted keyless messages; vNext rejects them on every engine, `arrow` included. Give the source table a primary key, or set `message.key.columns` in the Debezium connector (see the [PostgreSQL connector's property](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-property-message-key-columns); other Debezium connectors have the same property) so each message carries one. Declaring `primary_key` in the Spicepod does not help, because the key must be in the messages.
+- **A Debezium topic without message keys.** Cayenne applies Debezium updates and deletes by key, and rejects a topic whose messages carry no Kafka key. In v2.4.2 and earlier, `arrow` accepted keyless messages; vNext rejects them. Give the source table a primary key, or set `message.key.columns` in the Debezium connector (see the [PostgreSQL connector's property](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-property-message-key-columns); other Debezium connectors have the same property) so each message carries one. Declaring `primary_key` in the Spicepod does not help, because the key must be in the messages.
+- **A [Debezium push ingest](../../../features/cdc/debezium-ingest.md) dataset without `primary_key`.** Arrow appended its events; Cayenne needs `acceleration.primary_key` to apply updates and deletes. Set it on the dataset.
+- **A column of a type that Cayenne does not store**, such as `Interval` or `Duration`. Set [`unsupported_type_action`](./index.md#unsupported-types) to convert or skip it.
+- **[`retention_period`](../../../features/data-acceleration/data-refresh#time-based-retention) on a numeric `time_column`.** Cayenne retention needs a `Timestamp`, `Date`, or ISO 8601 string column.
+- **[`maintained_aggregates`](./index.md#maintained-aggregates) with `MIN` or `MAX` and no primary key.** Set `acceleration.primary_key`, or remove `MIN` and `MAX`.
 
 Datasets that load from [snapshots](../../../features/data-acceleration/snapshots) need an order. A dataset with [`refresh_mode: snapshot`](../../../features/data-acceleration/refresh-modes/snapshot), or one that reads another instance's snapshots, never loads from the source, and Cayenne skips snapshots written by another engine. A reader switched to Cayenne therefore has nothing to load until a Cayenne snapshot exists. Migrate the instance that writes the snapshots first, wait until it has published a `.cayenne` snapshot, and then migrate its readers.
 

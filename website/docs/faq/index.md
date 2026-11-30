@@ -78,7 +78,7 @@ Spice pushes JSON predicates down to the underlying engine (e.g. DuckDB) where s
 
 ## 11. What query engines does Spice support?
 
-Spice uses [Apache DataFusion](https://datafusion.apache.org/) as its primary query execution engine, providing vectorized, multi-threaded query processing with automatic memory management and spilling. DataFusion powers the Arrow and Spice Cayenne (Vortex) accelerators.
+Spice uses [Apache DataFusion](https://datafusion.apache.org/) as its primary query execution engine, providing vectorized, multi-threaded query processing with automatic memory management and spilling. DataFusion powers the Spice Cayenne (Vortex) accelerator.
 
 See [Performance Tuning](reference/performance-tuning) for sizing guidance and the [Memory](reference/memory) reference for how Spice manages query memory and spilling under load. For deeper context, see [How we use Apache DataFusion at Spice AI](https://spice.ai/blog/how-we-use-apache-datafusion-at-spice-ai) and [Vortex at Spice AI](https://spice.ai/blog/vortex-at-spice-ai-the-columnar-format-for-data-intensive-workloads) on the Cayenne columnar format.
 
@@ -107,7 +107,7 @@ For a real-world architecture using DynamoDB Streams to sync data to thousands o
 
 ## 16. How do I keep an accelerated dataset incrementally up-to-date?
 
-For sources with a monotonically-increasing version column (e.g. `updated_at`), Spice incrementally ingests new and modified records using [`time_column`](reference/spicepod/datasets#time_column) + [`refresh_mode: append`](features/data-acceleration/data-refresh#append), with [`refresh_append_overlap`](reference/spicepod/datasets#accelerationrefresh_append_overlap) to tolerate clock skew and [`retention_period`](reference/spicepod/datasets#accelerationretention_period) to evict old or soft-deleted records. Pair with a `primary_key` to deduplicate re-read rows within the overlap window. On [Spice Cayenne](components/data-accelerators/cayenne#duplicate-primary-keys-in-one-write), the default engine on Linux and macOS, each key keeps its newest version by `time_column` when the `time_column` is not part of the `primary_key`. See [Data Refresh](features/data-acceleration/data-refresh) for configuration details and examples.
+For sources with a monotonically-increasing version column (e.g. `updated_at`), Spice incrementally ingests new and modified records using [`time_column`](reference/spicepod/datasets#time_column) + [`refresh_mode: append`](features/data-acceleration/data-refresh#append), with [`refresh_append_overlap`](reference/spicepod/datasets#accelerationrefresh_append_overlap) to tolerate clock skew and [`retention_period`](reference/spicepod/datasets#accelerationretention_period) to evict old or soft-deleted records. Pair with a `primary_key` to deduplicate re-read rows within the overlap window. On [Spice Cayenne](components/data-accelerators/cayenne#duplicate-primary-keys-in-one-write), the default engine, each key keeps its newest version by `time_column` when the `time_column` is not part of the `primary_key`. See [Data Refresh](features/data-acceleration/data-refresh) for configuration details and examples.
 
 ## 17. How can I control the load Spice puts on a source system during refresh?
 

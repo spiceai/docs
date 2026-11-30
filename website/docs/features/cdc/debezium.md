@@ -33,8 +33,8 @@ On startup, Spice subscribes to the configured Debezium-managed Kafka topic usin
 
 - A running **Debezium connector** publishing change events to a **Kafka topic** for the source table.
 - A reachable Kafka cluster (one or more `bootstrap.servers`).
-- A Spice acceleration engine that supports CDC: `cayenne` or `arrow`.
-- Debezium messages that carry a Kafka message key. Every engine applies updates and deletes by key, so a dataset whose topic has keyless messages fails to load. See [Kafka message keys](../../components/data-connectors/debezium.md#kafka-message-keys).
+- A [Spice Cayenne](../../components/data-accelerators/cayenne/index.md) acceleration. Cayenne is the only acceleration engine.
+- Debezium messages that carry a Kafka message key. Cayenne applies updates and deletes by key, so a dataset whose topic has keyless messages fails to load. See [Kafka message keys](../../components/data-connectors/debezium.md#kafka-message-keys).
 
 ## Minimal configuration
 

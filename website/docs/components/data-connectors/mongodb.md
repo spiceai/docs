@@ -329,7 +329,7 @@ File-accelerated datasets persist resume tokens and resume from the last committ
 - The MongoDB user must have `changeStream` privileges.
 - The accelerator must support upsert behavior. Use `cayenne`.
 - `acceleration.primary_key: _id` is required. Delete events only include the document key, so Spice needs `_id` to route deletes.
-- On engines other than `cayenne`, `acceleration.on_conflict` must specify `upsert` on `_id` so update and replace events overwrite existing rows. Cayenne keeps one row per `_id` without it.
+- Cayenne keeps one row per `_id`, so update and replace events overwrite existing rows without `acceleration.on_conflict`.
 
 #### Minimal configuration
 
@@ -380,7 +380,7 @@ For file-accelerated datasets (acceleration `mode: file` / `file_create` / `file
 
 On restart with a persisted token, Spice resumes the Change Stream from that token and skips the collection snapshot. If MongoDB rejects the token (typical codes `ChangeStreamHistoryLost` 286 or `ChangeStreamFatalError` 280, e.g. when the oplog window has rolled past the token's position), the behavior is governed by `mongodb_resume_token_invalid_behavior` above. Re-snapshotting a large collection is opt-in by default.
 
-Datasets that are not file-accelerated (in-memory Arrow, etc.) do not get a sidecar row; restarts re-bootstrap from a fresh snapshot.
+Datasets that are not file-accelerated (`mode: memory`) do not get a sidecar row; restarts re-bootstrap from a fresh snapshot.
 
 ---
 
