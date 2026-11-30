@@ -98,6 +98,8 @@ A file download follows a redirect on the endpoint's own host, on any port. A re
 The Hugging Face Hub returned an unexpected response for dataset 'owner/dataset': the download of 'data.parquet' redirected to http://127.0.0.1:18921, a private, loopback, or link-local address, which was not followed. If the Hub serves files from an internal host on purpose, set SPICE_URL_TABLE_ALLOW_PRIVATE_HOSTS=true
 ```
 
+When the runtime sends downloads through an HTTP proxy from `HTTP_PROXY`, `HTTPS_PROXY`, or `ALL_PROXY`, the proxy resolves the host, so Spice refuses only a redirect to an internal IP address or a well-known internal host name such as `localhost`. Configure the proxy to refuse internal destinations.
+
 Setting the `SPICE_URL_TABLE_ALLOW_PRIVATE_HOSTS` environment variable to `true` turns the check off for the whole runtime, as for [URL tables](../../features/query-federation/url-tables.md). Spice v2.4.3 and earlier followed such a redirect.
 
 ## Consistency
