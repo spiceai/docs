@@ -25,9 +25,9 @@ For the complete reference specification, see [datasets](../reference/spicepod/d
 
 ## Default Engine
 
-An acceleration that sets no `engine` uses [Spice Cayenne][cayenne]. With no `mode`, the acceleration is in `mode: memory`: Cayenne holds the data in RAM and reloads it from the source on restart. Spice v2.3 and earlier use `arrow` as the default.
+An acceleration that sets no `engine` uses [Spice Cayenne][cayenne]. With no `mode`, the acceleration is in `mode: memory`: Cayenne holds the data in RAM and reloads it from the source on restart. Spice v2.3 and earlier use `arrow` as the default, and v2.5 removes the `arrow` engine, so Cayenne is the only acceleration engine.
 
-Some configurations load on Arrow but not on Cayenne. With no `engine`, each of these fails to load until the acceleration sets `engine: arrow` or the configuration changes:
+Some configurations that loaded on the v2.4 `arrow` engine fail to load on Cayenne. Each of these fails to load until the configuration changes:
 
 - [`partition_by`](../features/data-acceleration/partitioning) in `mode: memory`, the default mode. Cayenne partitions only in a file mode, such as `mode: file`.
 - A column of a type that Cayenne does not store, such as `Interval` or `Duration`. Set [`unsupported_type_action`](./cayenne/index.md#unsupported-types) to convert or skip it.
@@ -40,9 +40,8 @@ Some configurations load on Arrow but not on Cayenne. With no `engine`, each of 
 | Name       | Description                     | Status            | Engine Modes     |
 | ---------- | ------------------------------- | ----------------- | ---------------- |
 | `cayenne`  | [Spice Cayenne][cayenne]        | Stable            | `memory`, `file`, `file_create`, `file_update` |
-| `arrow`    | In-Memory Arrow Records         | Deprecated        | `memory`         |
 
-Every engine other than `cayenne` is deprecated in v2.4 and will be removed in v2.5. The `turso`, `duckdb`, `postgres`, and `sqlite` engines are already removed: a dataset or view that sets `acceleration.engine: turso`, `duckdb`, `postgres`, or `sqlite` fails to load. See [Migrating to Spice Cayenne](./cayenne/migration.md).
+Every engine other than `cayenne` is deprecated in v2.4 and removed in v2.5: a dataset or view that sets `acceleration.engine: arrow`, `turso`, `duckdb`, `postgres`, or `sqlite` fails to load. See [Migrating to Spice Cayenne](./cayenne/migration.md).
 
 [cayenne]: ./cayenne/index.md
 
@@ -52,7 +51,7 @@ Select the appropriate accelerator based on dataset size, query patterns, and re
 
 | Use Case                                            | Recommended Accelerator | Rationale                                               |
 | --------------------------------------------------- | ----------------------- | ------------------------------------------------------- |
-| Small datasets (under 1 GB), maximum speed          | `arrow`                 | In-memory storage provides lowest latency               |
+| Small datasets (under 1 GB), maximum speed          | `cayenne`               | `mode: memory`, the default, holds the data in RAM      |
 | Datasets 10 GB and above (up to 1+ TB)              | `cayenne`               | Vortex columnar format scales beyond single-file limits |
 | Point lookups on large datasets                     | `cayenne`               | Vortex provides 100x faster random access vs Parquet    |
 

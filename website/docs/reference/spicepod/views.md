@@ -115,12 +115,11 @@ View 'my_view' sets `acceleration.enabled: false`, so these settings in its acce
 
 ## `acceleration.engine`
 
-Optional. The acceleration engine to use. Defaults to `cayenne`. Spice v2.3 and earlier default to `arrow`. See [Default Engine](../../components/data-accelerators/index.md#default-engine). The following engines are supported:
+Optional. The acceleration engine to use. Defaults to `cayenne`. Spice v2.3 and earlier default to `arrow`. See [Default Engine](../../components/data-accelerators/index.md#default-engine). The following engine is supported:
 
-- `arrow` - Accelerated in-memory backed by Apache Arrow DataTables.
 - [`cayenne`](../../components/data-accelerators/cayenne) - Accelerated by Spice Cayenne (Vortex) engine.
 
-The `duckdb`, `turso`, `postgres`, and `sqlite` engines are removed: a view that sets any of them (or the alias `postgresql`) fails to load. See [Migrating to Spice Cayenne](../../components/data-accelerators/cayenne/migration.md).
+The `arrow`, `duckdb`, `turso`, `postgres`, and `sqlite` engines are removed: a view that sets any of them (or the alias `postgresql`) fails to load. See [Migrating to Spice Cayenne](../../components/data-accelerators/cayenne/migration.md).
 
 ## `acceleration.mode`
 
@@ -257,7 +256,7 @@ Optional. The maximum amount of jitter to add to the refresh interval. The jitte
 
 ## `acceleration.indexes`
 
-Optional. Specify which indexes should be applied to the locally accelerated table. On the in-memory Arrow acceleration engine, indexes are built as a [hash index](../../features/data-acceleration/hash-index).
+Optional. Specify which indexes should be applied to the locally accelerated table. On Spice Cayenne, each entry builds a [secondary index](../../components/data-accelerators/cayenne/index.md#secondary-indexes).
 
 The `indexes` field is a map where the key is the column reference and the value is the index type.
 
@@ -279,7 +278,7 @@ views:
 
 ## `acceleration.primary_key`
 
-Optional. Specify the primary key constraint on the locally accelerated table. On the in-memory Arrow acceleration engine, the primary key is built as a [hash index](../../features/data-acceleration/hash-index).
+Optional. Specify the primary key constraint on the locally accelerated table. On Spice Cayenne, the primary key decides which row a key keeps and does not create an index; see [Constraints](../../features/data-acceleration/constraints.md#one-row-per-primary-key-on-spice-cayenne).
 
 The `primary_key` field is a string that represents the column reference that should be used as the primary key. The column reference can be a single column name or a multicolumn key. A multicolumn key is a comma-separated list of column names, and the enclosing parentheses are optional. A column name may be double-quoted the way SQL writes it, and a column whose name contains `,`, `;`, `:`, `(`, `)` or `"` cannot be referenced — see [Column names](../../features/data-acceleration/constraints#column-names).
 
@@ -298,39 +297,12 @@ views:
 ## `acceleration.on_conflict`
 
 :::warning Deprecated
-`on_conflict` is deprecated and will be removed in Spice 3.0. Spice Cayenne does not use it to resolve keys and keeps [one row per primary key](../../features/data-acceleration/constraints.md#one-row-per-primary-key-on-spice-cayenne) without it. Other accelerators keep the behavior below.
+`on_conflict` is deprecated and will be removed in Spice 3.0. Spice Cayenne, the only acceleration engine, does not use it to resolve keys and keeps [one row per primary key](../../features/data-acceleration/constraints.md#one-row-per-primary-key-on-spice-cayenne) without it.
 :::
 
-Optional. Specify what should happen when a constraint is violated. On the in-memory Arrow acceleration engine, the `on_conflict` target must be the `primary_key`, and every strategy below is supported. On Arrow, `upsert_dedup` and `upsert_dedup_by_row_id` cannot be used on a table that has a column named `__row_num` or `__max_row_num`: a write that has duplicate keys to resolve fails with a planning error.
+The `on_conflict` field is a map where the key is a column reference and the value is one of `upsert`, `upsert_dedup`, `upsert_dedup_by_row_id`, or `drop`. None of these values changes which version of a key is kept. See [Handling conflicts](../../features/data-acceleration/constraints.md#handling-conflicts).
 
-The `on_conflict` field is a map where the key is the column reference and the value is the conflict resolution strategy.
-
-A column reference can be a single column name or a multicolumn key. A multicolumn key is a comma-separated list of column names, and the enclosing parentheses are optional. A column name may be double-quoted the way SQL writes it, and a column whose name contains `,`, `;`, `:`, `(`, `)` or `"` cannot be referenced — see [Column names](../../features/data-acceleration/constraints#column-names).
-
-Only a single `on_conflict` target can be specified, unless all `on_conflict` targets are specified with `drop`.
-
-The possible conflict resolution strategies are:
-
-- `upsert` - Upsert the incoming data when the primary key constraint is violated.
-- `upsert_dedup` - Same as `upsert`, but also deduplicates the data if there are duplicate rows that trigger a constraint violation within a single update. See [Advanced upsert behavior](../../features/data-acceleration/constraints#advanced-upsert-options).
-- `upsert_dedup_by_row_id` - Same as `upsert`, but resolves any violations by arbitrarily choosing the row with the highest row id. See [Advanced upsert behavior](../../features/data-acceleration/constraints#advanced-upsert-options).
-- `drop` - Drop the data when the primary key constraint is violated.
-
-See [Constraints](../../features/data-acceleration/constraints)
-
-```yaml
-views:
-  - name: my_view
-    sql_ref: ./my_view.sql
-    acceleration:
-      enabled: true
-      engine: arrow
-      primary_key: hash
-      on_conflict:
-        # Upsert the incoming data when the primary key constraint on "hash" is violated,
-        # alternatively "drop" can be used instead of "upsert" to drop the data update.
-        hash: upsert
-```
+In v2.4, the `arrow` engine, which v2.5 removes, applied an `upsert` or `drop` target on the primary key.
 
 ## `columns`
 

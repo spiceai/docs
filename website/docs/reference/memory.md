@@ -124,34 +124,13 @@ The default cache and buffer sizes are the sizes the rest of the system is tuned
 
 ## Accelerator-Specific Memory Management
 
-Different acceleration engines have distinct memory characteristics and tuning options.
-
-### Arrow (In-Memory)
-
-The Arrow accelerator stores all data in memory uncompressed. Datasets must fit entirely in available RAM.
-
-- Data is stored uncompressed in Apache Arrow format
-- No configuration options for memory limits
-- Best for smaller datasets requiring maximum query speed
-- Consider switching to file-based accelerators for datasets exceeding available memory
-
-**Hash Index Memory (Experimental, v1.11.0-rc.2+):**
-
-When using the optional [hash index](../features/data-acceleration/hash-index), additional memory is required:
-
-| Component    | Memory per Row |
-| ------------ | -------------- |
-| Hash slot    | 16 bytes       |
-| Bloom filter | ~1.25 bytes    |
-| **Total**    | ~17.25 bytes   |
-
-For a 10 million row dataset with hash index enabled, expect ~165 MB additional memory overhead.
+Spice Cayenne is the only acceleration engine. Its memory use depends on its `mode` and cache settings.
 
 ### Spice Cayenne
 
 In `mode: file`, [Spice Cayenne](../components/data-accelerators/cayenne) stores data on disk using the [Vortex](https://github.com/vortex-data/vortex) columnar format, with configurable caches for metadata and frequently accessed data segments. The caches can be configured to reside either in memory or on disk, which impacts overall memory behavior.
 
-In `mode: memory`, which an acceleration with no `engine` and no `mode` uses on Linux and macOS, Cayenne keeps all data in RAM and does not spill it to disk. See [Configuration](../components/data-accelerators/cayenne/index.md#configuration) in the Cayenne documentation.
+In `mode: memory`, which an acceleration with no `engine` and no `mode` uses, Cayenne keeps all data in RAM and does not spill it to disk. See [Configuration](../components/data-accelerators/cayenne/index.md#configuration) in the Cayenne documentation.
 
 Spice Cayenne is DataFusion query-native, meaning all query execution adheres to the `runtime.query.memory_limit` setting. When query memory is exhausted, DataFusion spills intermediate results to disk. This architecture provides predictable memory usage while maintaining high query performance.
 
@@ -417,14 +396,14 @@ Sorting data by frequently filtered columns maximizes pushdown effectiveness. Wh
 
 For time-series data, sort by timestamp. For multi-tenant data, consider sorting by tenant_id or clustering by (tenant_id, timestamp).
 
-## Embedded Data Accelerator Comparison
+## Spice Cayenne Mode Comparison
 
-| Accelerator   | Storage        | Query Memory Control         | Memory Spilling | Best For                                  |
-| ------------- | -------------- | ---------------------------- | --------------- | ----------------------------------------- |
-| Arrow         | Memory only    | `runtime.query.memory_limit` | Yes             | Small datasets, maximum speed             |
-| Spice Cayenne | Disk (Vortex)  | `runtime.query.memory_limit` | Yes             | Datasets 10 GB and above, scalable analytics; lowest memory footprint |
+| Mode            | Storage        | Query Memory Control         | Memory Spilling | Best For                                  |
+| --------------- | -------------- | ---------------------------- | --------------- | ----------------------------------------- |
+| `mode: memory`  | Memory only    | `runtime.query.memory_limit` | Yes             | Small datasets, maximum speed             |
+| `mode: file`    | Disk (Vortex)  | `runtime.query.memory_limit` | Yes             | Datasets 10 GB and above, scalable analytics; lowest memory footprint |
 
-Spice Cayenne and Arrow both use DataFusion as the query execution engine and share the same `runtime.query.memory_limit` configuration.
+Both modes use DataFusion as the query execution engine and share the same `runtime.query.memory_limit` configuration. Spice v2.4 and earlier also offer the `arrow` engine, which v2.5 removes.
 
 ## Memory Allocators
 

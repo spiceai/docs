@@ -5,7 +5,7 @@ description: 'Partition accelerated datasets to make filtered queries faster by 
 sidebar_position: 4
 ---
 
-Partitioning splits an accelerated dataset into multiple physical units (files or in-memory tables) keyed by an expression evaluated per row. Queries that filter on the partitioning expression — or on a column it references — only read the partitions that can match, dramatically reducing the data scanned.
+Partitioning splits an accelerated dataset into multiple physical units (files) keyed by an expression evaluated per row. Queries that filter on the partitioning expression — or on a column it references — only read the partitions that can match, dramatically reducing the data scanned.
 
 ```yaml
 datasets:
@@ -27,7 +27,7 @@ This config writes 50 separate partitions, each containing the rows whose `PULoc
 
 1. **At refresh time**, Spice evaluates each `partition_by` expression for every row and routes the row to a partition keyed by the expression's value.
 2. **At query time**, Spice rewrites filters that reference the partition column or expression into a partition selection, and only reads partitions that could satisfy the filter ([partition pruning](#partition-pruning)).
-3. **Composite partitioning** (Arrow and Cayenne) layers multiple expressions hierarchically — e.g. `year` then `month` — to combine pruning across dimensions.
+3. **Composite partitioning** layers multiple expressions hierarchically — e.g. `year` then `month` — to combine pruning across dimensions.
 
 Partitioning is most useful when:
 
@@ -44,7 +44,8 @@ Lives directly under `acceleration:` (not under `acceleration.params:`). It's a 
 ```yaml
 acceleration:
   enabled: true
-  engine: arrow
+  engine: cayenne
+  mode: file
   partition_by:
     # Anonymous expression — auto-named "expr0", "expr1", …
     - "YEAR(created_at)"
@@ -58,10 +59,9 @@ Multi-entry mappings (`- year: "…", month: "…"` on one list item) are reject
 
 | Engine    | Required `mode:` | Multi-expression | Layout                                          |
 | --------- | ---------------- | ---------------- | ----------------------------------------------- |
-| `arrow`   | `memory`         | Yes              | One Arrow `MemTable` per partition value.       |
 | `cayenne` | `file`           | Yes              | One Vortex table per partition; catalog in a SQLite metadata file. |
 
-An acceleration with no `engine` uses Cayenne on Linux and macOS, so `partition_by` with no `engine` needs a file mode, such as `mode: file`. Set `engine: arrow` to partition in memory. See [Default Engine](../../components/data-accelerators/index.md#default-engine).
+Cayenne is the only acceleration engine, and it partitions only in a file mode, such as `mode: file`. An acceleration with `partition_by` in `mode: memory`, the default mode, fails to load with an error that includes `Cayenne mode: memory is not supported with partitioning. Remove partition_by, or use mode: file for a partitioned accelerator.` Spice v2.4 and earlier partition in memory with the `arrow` engine, which v2.5 removes. See [Default Engine](../../components/data-accelerators/index.md#default-engine).
 
 ## Partition transforms
 
@@ -144,9 +144,9 @@ partition_by:
 
 Pruning supports equality, `IN`, `NOT IN`, and range filters on the column.
 
-## Composite partitioning (Arrow + Cayenne)
+## Composite partitioning
 
-Arrow and Cayenne accelerations accept multiple `partition_by` expressions. Spice partitions hierarchically — first by the leftmost expression, then by the next, and so on.
+Cayenne accelerations accept multiple `partition_by` expressions. Spice partitions hierarchically — first by the leftmost expression, then by the next, and so on.
 
 ```yaml
 acceleration:
@@ -186,13 +186,9 @@ Pruning notes:
 
 ## Engine-specific behavior
 
-### Arrow (`engine: arrow`)
-
-In-memory MemTable per partition value. Partitions are rebuilt on every refresh. The simplest engine to start with for moderate datasets that fit in RAM. `hash_index` and `sort_columns` are propagated per partition.
-
 ### Cayenne (`engine: cayenne`)
 
-Each partition is a separate Cayenne (Vortex) table; the partition catalog is tracked in a SQLite metadata file. Cayenne supports composite partitioning natively and is the right pick for very large datasets where Arrow would not fit in memory.
+Each partition is a separate Cayenne (Vortex) table; the partition catalog is tracked in a SQLite metadata file. Cayenne supports composite partitioning natively.
 
 Requires `mode: file`.
 
@@ -204,11 +200,11 @@ Partitioned Cayenne tables have these limitations:
 
 ## Full refreshes and partitions
 
-A `refresh_mode: full` refresh — and any other whole-table overwrite — replaces the contents of **every** existing partition, not only the ones the new rows reach. A partition the incoming rows never land in is emptied, so a row removed at the source does not stay queryable in a partition the refresh did not visit, and a refresh that returns nothing empties the table. This holds for `engine: arrow` and `engine: cayenne` alike.
+A `refresh_mode: full` refresh — and any other whole-table overwrite — replaces the contents of **every** existing partition, not only the ones the new rows reach. A partition the incoming rows never land in is emptied, so a row removed at the source does not stay queryable in a partition the refresh did not visit, and a refresh that returns nothing empties the table.
 
 ## Changing `partition_by` after refresh
 
-Spice does not re-partition existing acceleration data. An Arrow acceleration lives in memory and is rebuilt from the source on every start, so a new `partition_by` takes effect on restart. A Cayenne acceleration in `mode: file` keeps its data and catalog on disk, so its stored layout must match `partition_by` when the dataset loads. A change is detected when it adds `partition_by` to unpartitioned data, removes it from partitioned data, or changes the partition column names.
+Spice does not re-partition existing acceleration data. A Cayenne acceleration in `mode: file` keeps its data and catalog on disk, so its stored layout must match `partition_by` when the dataset loads. A change is detected when it adds `partition_by` to unpartitioned data, removes it from partitioned data, or changes the partition column names.
 
 ### Rebuilt from the source with `refresh_mode: full`
 
@@ -317,7 +313,8 @@ acceleration:
 ```yaml
 acceleration:
   enabled: true
-  engine: arrow
+  engine: cayenne
+  mode: file
   partition_by:
     - "truncate(1000, order_total_cents)"
 ```
@@ -332,7 +329,8 @@ SELECT * FROM orders WHERE order_total_cents BETWEEN 5000 AND 9999;
 ```yaml
 acceleration:
   enabled: true
-  engine: arrow
+  engine: cayenne
+  mode: file
   partition_by:
     - region
 ```

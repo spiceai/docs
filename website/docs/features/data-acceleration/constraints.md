@@ -7,9 +7,9 @@ description: 'Learn how to add/configure constraints on local acceleration table
 
 Constraints enforce data integrity in a database. Spice supports constraints on locally accelerated tables to ensure data quality and configure behavior for data updates that violate constraints.
 
-Constraints are specified using [column references](#column-references) in the Spicepod via the `primary_key` field in the acceleration configuration. An [`indexes`](./indexes) entry with the value `unique` also counts as an `on_conflict` target. On Spice Cayenne, a `unique` entry builds a read-path index and does not reject duplicate rows (see [Secondary indexes](../../components/data-accelerators/cayenne/index.md#secondary-indexes)).
+Constraints are specified using [column references](#column-references) in the Spicepod via the `primary_key` field in the acceleration configuration. On Spice Cayenne, an [`indexes`](./indexes) entry with the value `unique` builds a read-path index and does not reject duplicate rows (see [Secondary indexes](../../components/data-accelerators/cayenne/index.md#secondary-indexes)).
 
-Spice Cayenne keeps [one row per primary key](#one-row-per-primary-key-on-spice-cayenne). On other accelerators, what happens to a violating row depends on the engine and the `on_conflict` setting, as described in [Handling conflicts](#handling-conflicts).
+Spice Cayenne keeps [one row per primary key](#one-row-per-primary-key-on-spice-cayenne). The deprecated `on_conflict` setting does not change that, as described in [Handling conflicts](#handling-conflicts).
 
 Example Spicepod:
 
@@ -56,7 +56,7 @@ Either populate the column in the source data, or choose a `primary_key` made on
 
 ## One row per primary key on Spice Cayenne
 
-On the [Spice Cayenne](../../components/data-accelerators/cayenne/index.md) accelerator, a `primary_key` alone decides which version of a key is kept, with nothing else to configure. Cayenne is the [default engine](../../components/data-accelerators/index.md#default-engine) on Linux and macOS, so this also applies to an acceleration that sets no `engine` there. A refresh keeps:
+On the [Spice Cayenne](../../components/data-accelerators/cayenne/index.md) accelerator, a `primary_key` alone decides which version of a key is kept, with nothing else to configure. Cayenne is the [default engine](../../components/data-accelerators/index.md#default-engine), so this also applies to an acceleration that sets no `engine`. A refresh keeps:
 
 | Dataset                                                                   | Version kept for a repeated key                                                                                   |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -77,178 +77,18 @@ Two configurations do not keep one row per key. [`cayenne_pk_conflict_detection:
 ## Handling conflicts
 
 :::warning Deprecated
-`acceleration.on_conflict` is deprecated and will be removed in Spice 3.0. Spice Cayenne does not use it to resolve keys: it keeps [one row per primary key](#one-row-per-primary-key-on-spice-cayenne), with the exceptions listed there, and logs a warning at load that names any change in which version is kept. Other accelerators keep the behavior described in this section and log a warning at load:
-
-```text
-Dataset 'orders' sets `acceleration.on_conflict`, which is deprecated and removed in 3.0. Use `engine: cayenne` to keep one row per primary key without it.
-```
-
-When the dataset's refresh mode resolves to `changes` and its acceleration uses `mode: memory` (the default) or `mode: file_create`, the warning ends with one more sentence:
-
-```text
-Set `mode: file` to preserve CDC data across restarts and resume replication.
-```
-
-Change streams and [durable write-back](../../components/data-accelerators/cayenne/index.md#transactions) on Spice Cayenne need only `primary_key`. `on_conflict` no longer decides where a read-write dataset's writes go; set [`acceleration.write_mode: acceleration`](../../reference/spicepod/datasets.md#accelerationwrite_mode) to keep writes in the acceleration.
+`acceleration.on_conflict` is deprecated and will be removed in Spice 3.0.
 :::
 
-On accelerators other than Spice Cayenne, the behavior of inserting data that violates the constraint can be configured via the `on_conflict` field to either `drop` the data that violates the constraint or `upsert` that data into the accelerated table (i.e. update all values other than the columns that are part of the constraint to match the incoming data).
+Spice Cayenne, the only acceleration engine, does not use `on_conflict` to resolve keys. It keeps [one row per primary key](#one-row-per-primary-key-on-spice-cayenne), with the exceptions listed there, whatever `on_conflict` says, and the values `drop`, `upsert`, `upsert_dedup`, and `upsert_dedup_by_row_id` all behave the same. A dataset that sets `on_conflict` loads and logs a warning that names any change in which version of a key is kept:
 
-:::warning
-A key can repeat within the incoming data itself, not only against a stored row.
-
-**`upsert`:** a key repeated within one record batch fails the write unless `upsert_dedup_by_row_id` is set, or every copy of the key is an exact duplicate and `upsert_dedup` is set (see [advanced upsert options](#advanced-upsert-options)).
-
-**Spice Cayenne** does not use `on_conflict` to resolve keys and keeps [one row per primary key](#one-row-per-primary-key-on-spice-cayenne).
-:::
-
-Example Spicepod:
-
-```yaml
-datasets:
-  - from: spice.ai/eth.recent_blocks
-    name: eth.recent_blocks
-    acceleration:
-      enabled: true
-      engine: arrow
-      primary_key: hash # Define a primary key on the `hash` column
-      on_conflict:
-        # Upsert the incoming data when the primary key constraint on "hash" is violated,
-        # alternatively "drop" can be used instead of "upsert" to drop the data update.
-        hash: upsert
+```text
+Dataset 'events' sets `acceleration.on_conflict`, which Cayenne no longer uses; `drop` kept the first version of a key, and now the newest by 'updated_at' is kept. Remove `on_conflict`. See: https://spiceai.org/docs/features/data-acceleration/constraints
 ```
 
-### Advanced Upsert Options
+Remove `on_conflict` from the dataset. See [`on_conflict` is deprecated](../../components/data-accelerators/cayenne/index.md#on_conflict-is-deprecated) for how Cayenne's behavior differs from what `on_conflict` did in Spice v2.3 and earlier. In v2.4, the `arrow` engine still applied an `on_conflict` `upsert` or `drop` on the primary key; v2.5 removes that engine (see [In-Memory Arrow Data Accelerator](../../components/data-accelerators/arrow/index.md)).
 
-By default, even when `upsert` is configured, if there are constraint violations, such as duplicates within the same batch of ingested data, it will result in a constraint violation - as attempting to upsert data into the target acceleration engine results in an error if done in a single statement. (i.e. [PostgreSQL rejects an `INSERT` that proposes the same row more than once](https://www.postgresql.org/docs/18/sql-insert.html)) Spice Cayenne does not use these options; it keeps [one row per primary key](#one-row-per-primary-key-on-spice-cayenne).
-
-Spice provides two `upsert` options to resolve duplicates within a single update:
-
-- `upsert_dedup`: Removes exact duplicates in the incoming batch if there is a constraint violation. (i.e. the equivalent of running `SELECT DISTINCT * FROM [batch]`)
-- `upsert_dedup_by_row_id`: Resolves conflicts by taking the row with the greatest row id. This is the behavior that would occur if the upsert were applied row-by-row. This guarantees that no constraint violations would result in an error, but it has the tradeoff of being effectively "random" if the incoming data is not ordered.
-
-Neither option is ordered by [`time_column`](../../reference/spicepod/datasets#time_column). `upsert_dedup` drops only **exact** duplicates (every column equal). If the same primary key appears twice in one batch with different payloads, the load errors rather than picking one revision.
-
-`upsert_dedup_by_row_id` is last-write-wins by the order rows land in that batch, not by an update timestamp. Parallel scan or insert can reorder rows across partitions. An `ORDER BY` in [`refresh_sql`](./data-refresh#refresh-sql) is not a guarantee through to conflict resolution.
-
-Safer pattern: collapse to latest-per-key first (upstream, or by filtering in `refresh_sql` so a batch cannot carry two revisions of the same key), then upsert.
-
-The new behavior is only triggered when an incoming batch has a constraint violation, minimizing the effect of applying these computations to only when its necessary. However, they can have a performance impact and are not enabled by default.
-
-Full configuration example:
-
-```yaml
-acceleration:
-  enabled: true
-  engine: arrow
-  primary_key: id
-  on_conflict:
-    id: upsert_dedup # upsert_dedup_by_row_id
-```
-
-<details>
-      <summary>Examples for advanced upsert behavior</summary>
-      <div>
-
-        Take these two CSV files:
-
-        `one.csv`:
-        ```csv
-        foo,bar
-        a,1
-        b,2
-        a,1
-        ```
-
-        Behavior on `one.csv` with a primary key on `foo` and `on_conflict` set to:
-        - `upsert`: Will error with: `Constraint Violation: Incoming data violates uniqueness constraint on column(s): foo`
-        - `upsert_dedup`: Will succeed in loading 2 rows, the `a,1` row is reduced to a single instance.
-        - `upsert_dedup_by_row_id`: Same as `upsert_dedup`
-
-        `two.csv`:
-        ```csv
-        foo,bar
-        a,1
-        b,2
-        a,10
-        ```
-
-        Behavior on `one.csv` with a primary key on `foo` and `on_conflict` set to:
-        - `upsert`: Will error with: `Constraint Violation: Incoming data violates uniqueness constraint on column(s): foo`
-        - `upsert_dedup`: Will error with: `Constraint Violation: Incoming data violates uniqueness constraint on column(s): foo`
-        - `upsert_dedup_by_row_id`: Will succeed in loading 2 rows, `a,10` and `b,2`. The primary key violation is resolved to the row that occurred later.
-      </div>
-    </details>
-
-## Limitations
-
-- **Single on_conflict target supported**: Only a single `on_conflict` target can be specified, unless all `on_conflict` targets are specified with drop. Arrow applies only an `upsert` or `drop` on the primary key: for more than one `drop` target it logs `In-memory tables only support on_conflict upsert or drop on the primary key, ... Setting will be ignored.` and applies none of them, and it does not enforce a `unique` index. Spice Cayenne ignores `on_conflict`, so it does not check these targets, and it keeps [one row per primary key](#one-row-per-primary-key-on-spice-cayenne) whatever they say.
-  - <details>
-      <summary>Examples for valid/invalid `on_conflict` targets</summary>
-      <div>
-        The following Spicepod is invalid because it specifies multiple `on_conflict` targets with `upsert`:
-
-    :::danger[Invalid]
-
-    ```yaml
-    datasets:
-      - from: spice.ai/eth.recent_blocks
-        name: eth.recent_blocks
-        acceleration:
-          enabled: true
-          engine: arrow
-          primary_key: hash
-          indexes:
-            '(number, timestamp)': unique
-          on_conflict:
-            hash: upsert
-            '(number, timestamp)': upsert
-    ```
-
-    :::
-
-          The following Spicepod is valid because it specifies a single `on_conflict` target, the primary key, which Arrow applies:
-
-    :::tip[Valid]
-
-    ```yaml
-    datasets:
-      - from: spice.ai/eth.recent_blocks
-        name: eth.recent_blocks
-        acceleration:
-          enabled: true
-          engine: arrow
-          primary_key: hash
-          on_conflict:
-            hash: drop
-    ```
-
-    :::
-
-          The following Spicepod is invalid because it specifies multiple `on_conflict` targets with `upsert` and `drop`:
-
-    :::danger[Invalid]
-
-    ```yaml
-    datasets:
-      - from: spice.ai/eth.recent_blocks
-        name: eth.recent_blocks
-        acceleration:
-          enabled: true
-          engine: arrow
-          primary_key: hash
-          indexes:
-            '(number, timestamp)': unique
-          on_conflict:
-            hash: upsert
-            '(number, timestamp)': drop
-    ```
-
-    :::
-
-      </div>
-    </details>
-
+Change streams and [durable write-back](../../components/data-accelerators/cayenne/index.md#transactions) need only `primary_key`. `on_conflict` does not decide where a read-write dataset's writes go; set [`acceleration.write_mode: acceleration`](../../reference/spicepod/datasets.md#accelerationwrite_mode) to keep writes in the acceleration.
 
 ## Cookbook
 

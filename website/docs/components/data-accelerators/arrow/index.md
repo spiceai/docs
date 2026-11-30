@@ -1,87 +1,25 @@
 ---
 title: 'In-Memory Arrow Data Accelerator'
 sidebar_label: 'In-Memory Arrow Data Accelerator'
-description: 'In-Memory Arrow Data Accelerator Documentation'
+description: 'The In-Memory Arrow data accelerator is deprecated in v2.4 and removed in v2.5. Migrate Arrow accelerations to Spice Cayenne.'
 sidebar_position: 2
+pagination_next: null
+tags:
+  - data-accelerators
 ---
 
-:::warning[Deprecated]
+> **Deprecated in v2.4**: The `arrow` acceleration engine was deprecated in v2.4 and removed in v2.5. See the [v2.4 docs](https://github.com/spiceai/docs/blob/trunk/website/versioned_docs/version-2.4.x/components/data-accelerators/arrow/index.md) for documentation of this feature.
 
-The `arrow` acceleration engine is deprecated in v2.4 and will be removed in v2.5. A Spicepod with a dataset or view that uses it logs one warning at startup, and one on each hot reload that adds or changes such a component, naming those datasets and views. A cluster executor does not log it. Runtimes up to and including v2.4.0-rc.3 do not log this warning. Move these accelerations to [Spice Cayenne](../cayenne/index.md) before upgrading to v2.5. See [Migrating to Spice Cayenne](../cayenne/migration.md).
+A dataset or view that sets `acceleration.engine: arrow` fails to load, with or without `partition_by`, and the other components in the Spicepod load normally:
 
-:::
-
-The In-Memory Arrow Data Accelerator uses Apache Arrow to store data in-memory for fast access and query performance. The default data accelerator is [Spice Cayenne](../cayenne/index.md); see [Default Engine](../index.md#default-engine).
-
-## Configuration
-
-To use the In-Memory Arrow Data Accelerator, set `arrow` as the `engine` for acceleration:
-
-```yaml
-datasets:
-  - from: spice.ai:path.to.my_dataset
-    name: my_dataset
-    acceleration:
-      enabled: true
-      engine: arrow
+```text
+Failed to load dataset 'orders': the acceleration engine `arrow` is no longer supported as of v2.5 and cannot be used. Set `acceleration.engine: cayenne`, or remove `engine` to use the default, which is `cayenne`, then delete the old engine's acceleration files and snapshots. See: https://spiceai.org/docs/components/data-accelerators/cayenne/migration
 ```
 
-### Parameters
+Spice does not switch an Arrow acceleration to Cayenne on its own. An Arrow acceleration is in memory, which is Cayenne's default `mode`, so setting `acceleration.engine: cayenne`, or removing `engine`, is usually the whole change. Remove the Arrow parameters `arrow_sort_columns` and `hash_index` from `acceleration.params`; Cayenne does not read them. To keep rows sorted, use Cayenne [`sort_columns`](../cayenne/performance.md#sorted-data-and-segment-pruning).
 
-Set under a dataset's `acceleration.params`:
+Some configurations that Arrow loaded fail to load on Cayenne. [Migrating to Spice Cayenne](../cayenne/migration.md) lists them and covers each step, including `partition_by` in `mode: memory`, which Cayenne refuses, and a [Debezium push ingest](../../../features/cdc/debezium-ingest.md) dataset without `primary_key`.
 
-| Parameter            | Description                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `arrow_sort_columns` | Optional. Comma-separated list of columns to sort the data by when it is inserted, for example `timestamp,user_id`. |
+An Arrow acceleration holds its data only in memory, so it leaves no files to delete. An Arrow acceleration with `write_mode: acceleration`, or with `refresh_mode: append` or `changes`, can hold rows its source does not have, and a migrated acceleration starts empty and loads from the source. Check [Step 1 of the migration guide](../cayenne/migration.md#step-1-check-whether-the-acceleration-can-be-rebuilt) before upgrading.
 
-```yaml
-datasets:
-  - from: spice.ai:path.to.my_dataset
-    name: my_dataset
-    acceleration:
-      enabled: true
-      engine: arrow
-      params:
-        arrow_sort_columns: timestamp,user_id
-```
-
-## Hash Index
-
-:::warning[Experimental]
-Hash index is an experimental feature available in Spice v1.11.0-rc.2 and later.
-:::
-
-The In-Memory Arrow Data Accelerator supports an optional [hash index](../../features/data-acceleration/hash-index) for O(1) point lookups on primary key columns. Hash indexing activates automatically when a `primary_key` (or a secondary [`indexes`](../../features/data-acceleration/indexes) entry) is configured — no additional parameter is required:
-
-```yaml
-datasets:
-  - from: s3://bucket/orders.parquet
-    name: orders
-    acceleration:
-      engine: arrow
-      primary_key: order_id
-```
-
-The legacy `hash_index: enabled` parameter is accepted but no longer activates indexing on its own; when set, the runtime logs a warning and falls back to the automatic rules above.
-
-See [Hash Index](../../features/data-acceleration/hash-index) for configuration details, supported data types, and performance characteristics.
-
-## Limitations
-
-- The In-Memory Arrow Data Accelerator does not support persistent storage. Data is stored in-memory and will be lost when the Spice runtime is stopped.
-- The In-Memory Arrow Data Accelerator does not support `Decimal256` (76 digits), as it exceeds Arrow's maximum Decimal width of 38 digits.
-- The In-Memory Arrow Data Accelerator does not support traditional [indexes](../../features/data-acceleration/indexes), but does support [hash indexes](../../features/data-acceleration/hash-index) (experimental) for point lookups.
-- The In-Memory Arrow Data Accelerator only supports primary-key [constraints](../../features/data-acceleration/constraints), not `unique` constraints.
-- With Arrow acceleration, mathematical operations like `value1 / value2` are treated as integer division if the values are integers. For example, `1 / 2` will result in 0 instead of the expected 0.5. Use casting to FLOAT to ensure conversion to a floating-point value: `CAST(1 AS FLOAT) / CAST(2 AS FLOAT)` (or `CAST(1 AS FLOAT) / 2`).
-
-:::warning[Memory Considerations]
-
-When accelerating a dataset using the In-Memory Arrow Data Accelerator, some or all of the dataset is loaded into memory. Ensure sufficient memory is available, including overhead for queries and the runtime, especially with concurrent queries.
-
-In-memory limitations can be mitigated by storing acceleration data on disk, which is supported by the [`cayenne`](cayenne) accelerator by specifying `mode: file`.
-
-:::
-
-## Cookbook
-
-- A cookbook recipe to configure In-Memory Arrow as data accelerator in Spice. [In-Memory Arrow Data Accelerator](https://github.com/spiceai/cookbook/tree/trunk/arrow#readme)
+Apache Arrow remains Spice's in-memory data format: Arrow files as a source (`file_format: arrow`), Arrow Flight, and Arrow data types are not affected.

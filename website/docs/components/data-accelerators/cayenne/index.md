@@ -53,7 +53,7 @@ Use [S3 Express One Zone](#aws-s3-express-one-zone-storage) when persistence of 
 Spice Cayenne is the default data accelerator: an acceleration that sets no `engine` uses Cayenne, in `mode: memory` unless it sets another `mode`. See [Default Engine](../index.md#default-engine). To select Spice Cayenne explicitly, specify `cayenne` as the `engine` for acceleration. Spice Cayenne supports two storage modes:
 
 - **`mode: file`** (durable) — data is written as Vortex files on local disk or S3 Express One Zone, with a SQLite metastore, and the acceleration survives restarts. This is the recommended mode for Cayenne and is used in the examples throughout this page. The `mode: file_create` and `mode: file_update` variants control how an existing on-disk acceleration is reused or rebuilt on startup.
-- **`mode: memory`** (ephemeral) — all data lives fully in RAM with an in-memory metastore; nothing is written to disk. The dataset is ephemeral and reloads from its source on restart (like the [Arrow](arrow) accelerator). Memory mode works for all refresh modes (`full`/`append`/`changes`) and for both keyed and no-primary-key datasets, but does not support partitioned tables (`partition_by`), and it enforces a hard per-table RAM bound rather than spilling to disk (see [`cayenne_cdc_mem_tier_max_bytes`](#acceleration-parameters-accelerationparams)). `INSERT`, `UPDATE` and `DELETE` apply to the in-RAM tier the same way they apply to a `mode: file` acceleration — see [Writes in memory mode](#writes-in-memory-mode).
+- **`mode: memory`** (ephemeral) — all data lives fully in RAM with an in-memory metastore; nothing is written to disk. The dataset is ephemeral and reloads from its source on restart. Memory mode works for all refresh modes (`full`/`append`/`changes`) and for both keyed and no-primary-key datasets, but does not support partitioned tables (`partition_by`), and it enforces a hard per-table RAM bound rather than spilling to disk (see [`cayenne_cdc_mem_tier_max_bytes`](#acceleration-parameters-accelerationparams)). `INSERT`, `UPDATE` and `DELETE` apply to the in-RAM tier the same way they apply to a `mode: file` acceleration — see [Writes in memory mode](#writes-in-memory-mode).
 
 ```yaml
 datasets:
@@ -361,7 +361,7 @@ datasets:
       refresh_mode: changes
 ```
 
-Cayenne is not the only engine that can apply a change stream — `arrow` is also a valid `changes` sink — but Cayenne adds CDC-specific capabilities built for large-scale, continuously-updated datasets:
+Cayenne, the only acceleration engine, adds CDC-specific capabilities built for large-scale, continuously-updated datasets:
 
 - **Incrementally maintained aggregate views (IVM).** Aggregate views declared with `maintained_aggregates` are updated in place as each change event is applied, rather than recomputed, so `GROUP BY` rollups stay fresh at CDC speed. See [Maintained Aggregates](#maintained-aggregates).
 - **Key-based incremental deletes.** With a primary key, `cayenne_deletion_mode: auto` resolves to key-based deletion vectors so source `DELETE` and `UPDATE` events apply efficiently. See [Deletion Vectors](#deletion-vectors).

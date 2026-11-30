@@ -9,7 +9,7 @@ pagination_next: null
 
 Stream every `INSERT`, `UPDATE`, and `DELETE` from a MySQL table directly into a Spice-accelerated dataset by subscribing to the source's binary log (binlog) — the MySQL analog of [PostgreSQL Logical Replication](./postgres-replication.md).
 
-This is the recommended way to keep a Spice accelerator ([Cayenne](../../components/data-accelerators/cayenne), Arrow) continuously in sync with a MySQL source. No Kafka, no Debezium, no external CDC infrastructure — one `spicepod.yml` entry gives you a locally materialized, continuously updated copy of a MySQL table.
+This is the recommended way to keep a Spice accelerator ([Cayenne](../../components/data-accelerators/cayenne)) continuously in sync with a MySQL source. No Kafka, no Debezium, no external CDC infrastructure — one `spicepod.yml` entry gives you a locally materialized, continuously updated copy of a MySQL table.
 
 ## How it works
 
@@ -32,7 +32,7 @@ On first start the connector:
 4. **Persists the position.** Once the snapshot is durably applied, the captured head position is written to the accelerator's `spice_sys_mysql_binlog` sidecar table. This is Spice's replacement for a Postgres replication slot — MySQL keeps no per-replica cursor server-side.
 5. **Streams.** Spice attaches as a replica (`COM_BINLOG_DUMP`) and turns committed transactions into insert/update/delete/truncate changes. The committed position checkpoints to the sidecar every `mysql_replication_checkpoint_interval`.
 
-On subsequent restarts, if a persisted position exists, the connector resumes from it directly — no snapshot — and marks the dataset ready immediately. Because the position lives inside the accelerator itself, data and cursor share one lifecycle: a non-persistent accelerator (`arrow`, or `mode: memory`) boots with no position and naturally re-snapshots — no special configuration needed.
+On subsequent restarts, if a persisted position exists, the connector resumes from it directly — no snapshot — and marks the dataset ready immediately. Because the position lives inside the accelerator itself, data and cursor share one lifecycle: a non-persistent accelerator (`mode: memory`) boots with no position and naturally re-snapshots — no special configuration needed.
 
 Delivery is **at-least-once**: a crash between applying a change and checkpointing its position replays up to one checkpoint interval of history, which the primary-key upsert absorbs idempotently. This is the same contract as the [PostgreSQL connector's](./postgres-replication.md) snapshot/WAL boundary.
 
@@ -56,9 +56,9 @@ datasets:
       primary_key: id
 ```
 
-`primary_key` is **required** (except on the append-only `arrow` engine): UPDATE events apply as upserts keyed on the primary key and DELETE events are routed by it. `cayenne` keeps one row per primary key. The connector fails fast at startup with an actionable message if a required setting is missing.
+`primary_key` is **required**: UPDATE events apply as upserts keyed on the primary key and DELETE events are routed by it. `cayenne` keeps one row per primary key. The connector fails fast at startup with an actionable message if a required setting is missing.
 
-The `cayenne` engine applies updates as upserts and persists the binlog resume position in its `spice_sys_mysql_binlog` sidecar when file-backed. The `arrow` engine works append-only (UPDATEs insert new rows).
+The `cayenne` engine applies updates as upserts and persists the binlog resume position in its `spice_sys_mysql_binlog` sidecar when file-backed.
 
 ## Prerequisites
 

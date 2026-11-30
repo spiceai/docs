@@ -122,7 +122,7 @@ datasets:
     name: articles
     acceleration:
       enabled: true
-      engine: arrow
+      engine: cayenne
     full_text_search:
       engine: elasticsearch
       params:

@@ -21,7 +21,7 @@ datasets:
     acceleration:
       enabled: true
       mode: memory # / file
-      engine: cayenne # / arrow
+      engine: cayenne
       refresh_check_interval: 1h
       refresh_mode: full / append # / changes / caching / snapshot
 ```
@@ -37,7 +37,7 @@ datasets:
     acceleration:
       enabled: true
       mode: memory # / file
-      engine: cayenne # / arrow
+      engine: cayenne
       refresh_check_interval: 1h
       refresh_mode: full / append # / changes / caching / snapshot
 ```
@@ -321,8 +321,7 @@ In-place evolution is supported by non-partitioned Spice Cayenne
 (`cayenne`). On a `refresh_mode: changes` dataset, only non-partitioned Cayenne adopts a widening
 while the stream runs, and under a policy other than `block` a non-widening type change stops a PostgreSQL CDC stream with an error;
 see [Source column type changes](../../features/cdc/postgres-replication#source-column-type-changes).
-Partitioned Cayenne tables log a warning and use the recreate fallback where the refresh can rebuild the table; on a `refresh_mode: changes` stream, a widened change is refused before it is written. Other engines, including `arrow`, log an
-unsupported message and apply additive changes on restart. Constraint and primary-key columns
+Partitioned Cayenne tables log a warning and use the recreate fallback where the refresh can rebuild the table; on a `refresh_mode: changes` stream, a widened change is refused before it is written. Constraint and primary-key columns
 cannot be widened in place.
 
 For column removals or narrowing, `on_schema_change: drop_and_recreate` with `refresh_mode: full`
@@ -518,12 +517,11 @@ Dataset 'my_dataset' sets `acceleration.enabled: false`, so these settings in it
 
 ## `acceleration.engine`
 
-Optional. The acceleration engine to use. Defaults to `cayenne`. Spice v2.3 and earlier default to `arrow`. See [Default Engine](../../components/data-accelerators/index.md#default-engine). The following engines are supported:
+Optional. The acceleration engine to use. Defaults to `cayenne`. Spice v2.3 and earlier default to `arrow`. See [Default Engine](../../components/data-accelerators/index.md#default-engine). The following engine is supported:
 
-- `arrow` - Accelerated in-memory backed by Apache Arrow DataTables.
 - [`cayenne`](../../components/data-accelerators/cayenne) - Accelerated by Spice Cayenne (Vortex) engine (Stable, v1.9.0-rc.1+).
 
-The `duckdb`, `turso`, `postgres`, and `sqlite` engines are removed: a dataset that sets any of them (or the alias `postgresql`) fails to load. See [Migrating to Spice Cayenne](../../components/data-accelerators/cayenne/migration.md).
+The `arrow`, `duckdb`, `turso`, `postgres`, and `sqlite` engines are removed: a dataset that sets any of them (or the alias `postgresql`) fails to load. See [Migrating to Spice Cayenne](../../components/data-accelerators/cayenne/migration.md).
 
 ## `acceleration.mode`
 
@@ -889,7 +887,7 @@ Optional. A duration to specify how far back to include records based on the mos
 
 This setting can help mitigate missing data issues caused by late arriving data.
 
-An [Iceberg](../../components/data-connectors/iceberg.md) source applies the overlap only to the refreshes that read by time: the first refresh, a refresh that cannot follow the table's snapshots, every refresh of a dataset that computes columns over the table (such as embedding columns), a one-off refresh with its own `refresh_sql`, and every refresh of a keyed acceleration on an engine other than Cayenne whose `primary_key` does not include the `time_column`. Other refreshes read the data files new snapshots added, whatever their time values. See [Iceberg sources follow table snapshots](../../features/data-acceleration/refresh-modes/append.md#iceberg-sources-follow-table-snapshots).
+An [Iceberg](../../components/data-connectors/iceberg.md) source applies the overlap only to the refreshes that read by time: the first refresh, a refresh that cannot follow the table's snapshots, every refresh of a dataset that computes columns over the table (such as embedding columns), and a one-off refresh with its own `refresh_sql`. Other refreshes read the data files new snapshots added, whatever their time values. See [Iceberg sources follow table snapshots](../../features/data-acceleration/refresh-modes/append.md#iceberg-sources-follow-table-snapshots).
 
 Example: If the latest timestamp in the accelerated data table is `2020-01-01T02:00:00Z`, setting `refresh_append_overlap: 1h` will include records starting from `2020-01-01T01:00:00Z`.
 
@@ -990,7 +988,7 @@ For detailed information about metrics available for specific components, see th
 
 ## `acceleration.indexes`
 
-Optional. Specify which indexes should be applied to the locally accelerated table. On the in-memory Arrow acceleration engine, indexes are built as a [hash index](../../features/data-acceleration/hash-index).
+Optional. Specify which indexes should be applied to the locally accelerated table. On Spice Cayenne, each entry builds a [secondary index](../../components/data-accelerators/cayenne/index.md#secondary-indexes).
 
 The `indexes` field is a map where the key is the column reference and the value is the index type.
 
@@ -1012,7 +1010,7 @@ datasets:
 
 ## `acceleration.primary_key`
 
-Optional. Specify the primary key constraint on the locally accelerated table. On the in-memory Arrow acceleration engine, the primary key is built as a [hash index](../../features/data-acceleration/hash-index).
+Optional. Specify the primary key constraint on the locally accelerated table. On Spice Cayenne, the primary key decides which row a key keeps and does not create an index; see [Constraints](../../features/data-acceleration/constraints.md#one-row-per-primary-key-on-spice-cayenne).
 
 The `primary_key` field is a string that represents the column reference that should be used as the primary key. The column reference can be a single column name or a multicolumn key. A multicolumn key is a comma-separated list of column names, and the enclosing parentheses are optional. A column name may be double-quoted the way SQL writes it, and a column whose name contains `,`, `;`, `:`, `(`, `)` or `"` cannot be referenced — see [Column names](../../features/data-acceleration/constraints#column-names).
 
@@ -1033,41 +1031,12 @@ datasets:
 ## `acceleration.on_conflict`
 
 :::warning Deprecated
-`on_conflict` is deprecated and will be removed in Spice 3.0. Spice Cayenne does not use it to resolve keys and keeps [one row per primary key](../../features/data-acceleration/constraints.md#one-row-per-primary-key-on-spice-cayenne) without it. Other accelerators keep the behavior below. A dataset that sets `on_conflict` logs a deprecation warning at load. Cayenne durable write-back does not require it.
+`on_conflict` is deprecated and will be removed in Spice 3.0. Spice Cayenne, the only acceleration engine, does not use it to resolve keys and keeps [one row per primary key](../../features/data-acceleration/constraints.md#one-row-per-primary-key-on-spice-cayenne) without it. A dataset that sets `on_conflict` loads and logs a warning that says to remove it. Cayenne durable write-back does not require it.
 :::
 
-Optional. Specify what should happen when a constraint is violated. On the in-memory Arrow acceleration engine, the `on_conflict` target must be the `primary_key`, and every strategy below is supported. On Arrow, `upsert_dedup` and `upsert_dedup_by_row_id` cannot be used on a table that has a column named `__row_num` or `__max_row_num`: a write that has duplicate keys to resolve fails with a planning error.
+The `on_conflict` field is a map where the key is a column reference and the value is one of `upsert`, `upsert_dedup`, `upsert_dedup_by_row_id`, or `drop`. None of these values changes which version of a key is kept. See [Handling conflicts](../../features/data-acceleration/constraints.md#handling-conflicts) and [Duplicate primary keys in one write](../../components/data-accelerators/cayenne/index.md#duplicate-primary-keys-in-one-write).
 
-The `on_conflict` field is a map where the key is the column reference and the value is the conflict resolution strategy.
-
-A column reference can be a single column name or a multicolumn key. A multicolumn key is a comma-separated list of column names, and the enclosing parentheses are optional. A column name may be double-quoted the way SQL writes it, and a column whose name contains `,`, `;`, `:`, `(`, `)` or `"` cannot be referenced — see [Column names](../../features/data-acceleration/constraints#column-names).
-
-Only a single `on_conflict` target can be specified, unless all `on_conflict` targets are specified with `drop`.
-
-The possible conflict resolution strategies are:
-
-- `upsert` - Upsert the incoming data when the primary key constraint is violated.
-- `upsert_dedup` - Same as `upsert`, but also deduplicates the data if there are duplicate rows that trigger a violation constraint within a single update. See [Advanced upsert behavior](../../features/data-acceleration/constraints#advanced-upsert-options).
-- `upsert_dedup_by_row_id` - Same as `upsert`, but resolves any violations by arbitrarily choosing the row with the highest row id. See [Advanced upsert behavior](../../features/data-acceleration/constraints#advanced-upsert-options).
-- `drop` - Drop the data when the primary key constraint is violated.
-
-On Spice Cayenne, these values do not change which version of a key is kept. See [Duplicate primary keys in one write](../../components/data-accelerators/cayenne/index.md#duplicate-primary-keys-in-one-write).
-
-See [Constraints](../../features/data-acceleration/constraints)
-
-```yaml
-datasets:
-  - from: spice.ai/eth.recent_blocks
-    name: eth.recent_blocks
-    acceleration:
-      enabled: true
-      engine: arrow
-      primary_key: hash
-      on_conflict:
-        # Upsert the incoming data when the primary key constraint on "hash" is violated,
-        # alternatively "drop" can be used instead of "upsert" to drop the data update.
-        hash: upsert
-```
+In v2.4, the `arrow` engine, which v2.5 removes, applied an `upsert` or `drop` target on the primary key.
 
 ## `acceleration.on_zero_results`
 
@@ -1093,7 +1062,7 @@ datasets:
 
 ## `acceleration.partition_by`
 
-Optional. Specifies columns to partition the accelerated data by, enabling partition-level operations and optimized storage. Defaults to no partitioning (empty). Spice Cayenne supports partitioning in a file mode, such as `mode: file`, and Arrow in `mode: memory`. See [Partitioning](../../features/data-acceleration/partitioning).
+Optional. Specifies columns to partition the accelerated data by, enabling partition-level operations and optimized storage. Defaults to no partitioning (empty). Spice Cayenne supports partitioning in a file mode, such as `mode: file`, and not in `mode: memory`. See [Partitioning](../../features/data-acceleration/partitioning).
 
 ```yaml
 datasets:

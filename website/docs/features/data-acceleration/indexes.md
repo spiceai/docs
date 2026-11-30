@@ -44,11 +44,7 @@ There are two types of indexes that can be specified in a Spicepod:
 
 :::warning[Limitations]
 
-Traditional indexes are not supported for the in-memory Arrow acceleration engine. Use [Spice Cayenne](../../components/data-accelerators/cayenne) as the acceleration engine to enable indexing.
-
 [Spice Cayenne](../../components/data-accelerators/cayenne) reads `indexes` and builds a secondary index per entry, but the index is a read-path structure rather than a database index — a `unique` entry does not constrain writes. See [Secondary indexes](../../components/data-accelerators/cayenne#secondary-indexes).
-
-For Arrow acceleration, see [Hash Index](./hash-index) (experimental, v1.11.0-rc.2+) for O(1) point lookups on primary key columns.
 
 :::
 

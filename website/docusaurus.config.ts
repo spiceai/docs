@@ -582,6 +582,11 @@ const config: Config = {
             from: '/docs/next/components/data-accelerators/sqlite/deployment',
             to: '/docs/next/components/data-accelerators/sqlite'
           },
+          // The arrow acceleration engine is removed in v2.5 (spiceai/spiceai#16898).
+          {
+            from: '/docs/next/components/data-accelerators/arrow/deployment',
+            to: '/docs/next/components/data-accelerators/arrow'
+          },
           // Linked from the runtime's Bedrock reasoning_effort messages (spiceai/spiceai#15422).
           // The reasoning guidance is on the vNext page until a release ships it.
           {
