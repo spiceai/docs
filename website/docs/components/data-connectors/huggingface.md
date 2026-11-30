@@ -92,6 +92,14 @@ A token that the dataset's `params` do not set is sent only to the public Hub or
 | `hf_endpoint`  | `HF_ENDPOINT`, then `https://huggingface.co`     | The Hub endpoint, to read through a mirror or proxy of the Hub. It must be `https://`; `http://` is accepted only for a loopback address. |
 | `file_format`  | inferred                 | `parquet`, `csv`, `tsv`, `json`, `jsonl`, `ndjson`, `ldjson` or `orc`.                                                                   |
 
+A file download follows a redirect on the endpoint's own host, on any port. A redirect to another host on a private, loopback, or link-local address, or to a host name that resolves to one, is not followed, and the read fails:
+
+```text
+The Hugging Face Hub returned an unexpected response for dataset 'owner/dataset': the download of 'data.parquet' redirected to http://127.0.0.1:18921, a private, loopback, or link-local address, which was not followed. If the Hub serves files from an internal host on purpose, set SPICE_URL_TABLE_ALLOW_PRIVATE_HOSTS=true
+```
+
+Setting the `SPICE_URL_TABLE_ALLOW_PRIVATE_HOSTS` environment variable to `true` turns the check off for the whole runtime, as for [URL tables](../../features/query-federation/url-tables.md). Spice v2.4.3 and earlier followed such a redirect.
+
 ## Consistency
 
 Every scan resolves the revision to a commit, then lists and reads files only at that commit. A query therefore never mixes two versions of a dataset, even if the dataset is updated while it runs. A branch is resolved again at most every 10 seconds; a commit never changes.
