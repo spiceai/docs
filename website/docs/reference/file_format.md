@@ -146,7 +146,7 @@ Vortex has no format-specific parameters.
 
 When `csv_has_header` is `true`, Spice matches each file's columns to the dataset's columns by header name, so a file that lists the same columns in a different order returns each value under its own column. A registered column that no file header names is handled as described in [File datasets: missing columns](../components/data-connectors#file-missing-columns). When `csv_has_header` is `false`, columns are matched by position. In v2.4.x and earlier, columns are matched by position even when the file has a header, so a reordered file returns values under the wrong column names.
 
-When `csv_has_header` is `true`, the header record must end within the first 1 MiB of each file's decoded bytes, after decompression. A dataset whose file has a longer header fails to load with an error that names the file:
+When `csv_has_header` is `true`, the header record must end within the first 1 MiB of each file's decoded bytes, after decompression. Reading a file with a longer header fails with an error that names the file. When that file is the one read for schema inference, the dataset fails to load; when it is another file of the dataset, a query or refresh that reads it fails:
 
 ```text
 Failed to read the header of CSV file '<file>': the header record does not end within the first 1048576 decoded bytes, the header size limit. Check that the file's delimiter, quote, and escape characters match the dataset's parameters.
