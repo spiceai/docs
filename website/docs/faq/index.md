@@ -20,7 +20,7 @@ Spice provides four industry standard APIs in a lightweight, portable runtime (s
 3. **Iceberg Catalog REST APIs**: Offers a unified API for Iceberg Catalog.
 4. **MCP HTTP+SSE APIs**: Enables integration with external tools via Model Context Protocol (MCP) using HTTP and Server-Sent Events (SSE).
 
-Spice embeds [DataFusion](https://datafusion.apache.org/), the fastest single-node Parquet SQL query engine, and [DuckDB](https://duckdb.org), to serve secure, virtualized data views to data-intensive apps, AI, and agents.
+Spice embeds [DataFusion](https://datafusion.apache.org/), the fastest single-node Parquet SQL query engine, and accelerates data locally with [Spice Cayenne](components/data-accelerators/cayenne), to serve secure, virtualized data views to data-intensive apps, AI, and agents.
 
 For a developer-focused walkthrough of when and how to use Spice, see [A Developer's Guide to Understanding Spice.ai](https://spice.ai/blog/a-developers-guide-to-understanding-spice-ai).
 

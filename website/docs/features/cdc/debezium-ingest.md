@@ -55,7 +55,7 @@ datasets:
         type: float64
     acceleration:
       enabled: true
-      engine: cayenne # or arrow
+      engine: cayenne
       mode: file
       refresh_mode: changes
       primary_key: id
