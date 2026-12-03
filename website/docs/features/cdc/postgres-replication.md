@@ -503,6 +503,8 @@ The cause is deliberately **not** a metric label on either path. A source read i
 
 Stop Spice, delete the dataset's acceleration data, drop the replication slot with `pg_drop_replication_slot`, then start Spice again. Spice creates a fresh slot, snapshots the table with its current source schema, and resumes streaming. Keep the default `pg_replication_initial_snapshot: auto`: a fresh slot is snapshotted under it, while `always` re-reads the source on every later start.
 
+If the dataset bootstraps from [acceleration snapshots](../data-acceleration/snapshots) (`snapshots: enabled` or `bootstrap_only`), set `snapshots: create_only` or `disabled` for that start. Otherwise the start restores the latest snapshot, and with it the old schema.
+
 What to delete depends on the engine, and deleted data is gone, so copy it first if it must be kept:
 
 - **Cayenne**: the data directory and the shared metastore, which also reloads every other Cayenne dataset that uses the metastore. Follow the steps in [Changing `partition_by` after refresh](../data-acceleration/partitioning.md#changing-partition_by-after-refresh), without changing `partition_by`.
