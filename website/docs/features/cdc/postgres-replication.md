@@ -503,7 +503,9 @@ The cause is deliberately **not** a metric label on either path. A source read i
 
 Stop Spice, delete the dataset's acceleration data, drop the replication slot with `pg_drop_replication_slot`, then start Spice again. Spice creates a fresh slot, snapshots the table with its current source schema, and resumes streaming. Keep the default `pg_replication_initial_snapshot: auto`: a fresh slot is snapshotted under it, while `always` re-reads the source on every later start.
 
-If the dataset bootstraps from [acceleration snapshots](../data-acceleration/snapshots) (`snapshots: enabled` or `bootstrap_only`), set `snapshots: create_only` or `disabled` for that start. Otherwise the start restores the latest snapshot, and with it the old schema.
+If the dataset bootstraps from [acceleration snapshots](../data-acceleration/snapshots) (`snapshots: enabled` or `bootstrap_only`), keep bootstrap off until a snapshot of the rebuilt acceleration has been published: set `snapshots: create_only` on the instance that publishes the dataset's snapshots, and `disabled` on its `bootstrap_only` instances. Otherwise a start restores the latest snapshot, and with it the old schema.
+
+A snapshot is published only when its schema matches or widens the schema of the dataset's earlier snapshots. After any other change, such as a narrowed or retyped column, a dropped or renamed column, or a new non-nullable column, set a new `acceleration.snapshots_location` for the dataset on every instance before the rebuild, with its `acceleration.snapshots_params`: a dataset's `snapshots_location` does not inherit `runtime.state.params`.
 
 What to delete depends on the engine, and deleted data is gone, so copy it first if it must be kept:
 
