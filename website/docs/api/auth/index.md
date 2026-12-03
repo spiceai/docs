@@ -28,6 +28,14 @@ runtime:
 
 To learn more about secrets, see [Secret Stores](../components/secret-stores).
 
+Every [secret reference](../../components/secret-stores/index.md#using-secrets) in a key, such as `${ secrets:api_key }` or a `${ env:SUFFIX }` inside a longer key, must resolve to a non-empty value. When one does not, the runtime does not start, and the error names the key by its position in the list and the reference that failed, never the key's text:
+
+```text
+Failed to load API key 2 of `runtime.auth.api_key.keys`: Secret `${ env:SUFFIX }` not found in secret store `env`. The runtime does not start with an API key that is missing part of its value. Define each secret the key references with a non-empty value in a configured secret store, or remove the reference. See https://spiceai.org/docs/api/auth
+```
+
+A key may reference a secret that Spice Cloud Connect delivers, because delivered secrets are restored before API keys are resolved. In v2.4.x and earlier, a reference that did not resolve was replaced with an empty string, so the runtime started with a key that was missing part of its value.
+
 :::info
 
 The API key authentication is applied on startup and changes will not take effect until the runtime is restarted.
