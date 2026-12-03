@@ -149,6 +149,16 @@ With `restart`, an existing acceleration is rebuilt atomically even when
 not preserve stale rows after a lost position. Setting `mysql_replication_initial_snapshot: always`
 also rebuilds an existing acceleration by discarding its saved position.
 
+## When the binlog connection goes silent
+
+A binlog client only reads, so a connection that stops delivering without failing looks the same as an idle source. This happens when the source closes the connection during a network outage and the close never reaches Spice, or when an HA proxy or relay stops forwarding it. Spice asks the source for a heartbeat on the binlog connection every half `mysql_replication_checkpoint_interval` (at least 500 ms), which is every 5 seconds at the default `10s`. MySQL sends one whenever it has nothing else to send, so a live connection is never silent for long.
+
+When nothing arrives, not even a heartbeat, for three heartbeat periods (at least 10 seconds, so 15 seconds at the default), Spice reopens the connection from the last checkpoint and the datasets on it catch up. The check does not query the source, so it behaves the same behind HA endpoints and proxies. The runtime logs a warning that contains `binlog connection lost; reconnecting` and `nothing arrived on the binlog stream for 15s`.
+
+A live connection also looks silent while a single large row event arrives, because an event is read only once it is complete. So after a reopen that delivered no commit, the limit doubles, up to 240 seconds, and the next commit resets it. Opening the connection times out after 30 seconds, so a reopen during an outage does not hang.
+
+In Spice v2.4.3 and earlier, a silent connection stopped the dataset's changes until a restart, while the dataset still reported `Ready`.
+
 ## Sharing one binlog connection
 
 `COM_BINLOG_DUMP` has no server-side table filter — every subscriber receives the whole server binlog — so a connection per dataset would duplicate the entire stream for no benefit. Sharing is therefore **always on and requires no configuration**: every `refresh_mode: changes` dataset that connects the same way joins a single shared source (one dump connection, one `server_id`), and decoded transactions are routed to each member's accelerator by `(database, table)`.
