@@ -395,7 +395,13 @@ FROM (VALUES ('fox'), ('unicorn')) AS q(term)
 LEFT JOIN LATERAL text_search(docs, q.term) s ON true;
 ```
 
-`LATERAL` works with `vector_search`, `text_search`, `rrf`, and `rerank`, and with the other table functions Spice provides, including [user-defined table functions](../../features/functions/index.md). A view defined with `LATERAL` can be accelerated. In v2.4.x and earlier, a table function cannot take its arguments from a `LATERAL` join.
+`LATERAL` works with `vector_search`, `text_search`, and the other table functions Spice provides, including [user-defined table functions](../../features/functions/index.md). A view defined with `LATERAL` can be accelerated. In v2.4.x and earlier, a table function cannot take its arguments from a `LATERAL` join.
+
+A column of the `LATERAL` input must be a direct argument of the outer table function. A nested table function call that reads one fails at planning, so `rrf(vector_search(docs, q.term), text_search(docs, q.term))` and a `rerank` over a search that reads `q.term` are refused with an error such as:
+
+```text
+rrf() cannot take a nested vector_search() call whose arguments read columns of the LATERAL input; pass vector_search() literal arguments
+```
 
 ---
 
