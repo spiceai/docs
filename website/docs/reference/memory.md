@@ -265,6 +265,7 @@ DataFusion supports spilling for several operators, but the following operations
 - HashJoin ([tracking issue](https://github.com/apache/datafusion/issues/12952))
 - ExternalSorterMerge
 - RepartitionMerge
+- NestedLoopJoin (cross joins and joins with no equality condition)
 
 Queries using these operators that exceed memory limits may fail. Monitor query patterns and allocate sufficient memory for workloads that rely on these operators.
 
