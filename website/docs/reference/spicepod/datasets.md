@@ -326,8 +326,8 @@ cannot be widened in place.
 
 For column removals or narrowing, `on_schema_change: drop_and_recreate` with `refresh_mode: full`
 recreates the table from the source. [`mode: file_update`](#accelerationmode) drops and recreates
-the accelerated table on an incompatible schema change; a streaming dataset only once it has created or loaded
-an acceleration [snapshot](../../features/data-acceleration/snapshots).
+the accelerated table on an incompatible schema change; a streaming dataset only when it has a schema checkpoint,
+which it writes when it creates or loads an acceleration [snapshot](../../features/data-acceleration/snapshots).
 
 :::
 
@@ -531,7 +531,7 @@ Optional. The mode of acceleration. The following values are supported:
 - `memory` - Store acceleration data in-memory. Supported for Spice Cayenne (`cayenne`), where the acceleration is ephemeral and reloads from its source on restart.
 - `file` - Store acceleration data in a file. Reuses any existing file on startup. Supported for Spice Cayenne (`cayenne`).
 - `file_create` - Always create a new acceleration file on startup, removing any existing file. When [snapshots](../../features/data-acceleration/snapshots) are enabled, the existing file is snapshotted before deletion. Supported for Spice Cayenne (`cayenne`).
-- `file_update` - Open an existing acceleration file if it exists, then check schema compatibility on refresh. If the source schema change is additive (new columns only), the existing file is kept. If the schema change is incompatible (columns removed, renamed, or type changed), the existing acceleration is snapshotted whole (if [snapshots](../../features/data-acceleration/snapshots) are enabled), then the dataset's table is dropped and recreated with the new schema. The acceleration file itself is not deleted, so any other table in it — such as a connector's own bookkeeping sidecar — survives. A streaming dataset — `refresh_mode: changes`, or `refresh_mode: append` from a stream such as Kafka — is recreated only once it has created or loaded an acceleration [snapshot](../../features/data-acceleration/snapshots), which records the schema the check compares against; without one it keeps its existing table and schema. Supported for Spice Cayenne (`cayenne`).
+- `file_update` - Open an existing acceleration file if it exists, then check schema compatibility on refresh. If the source schema change is additive (new columns only), the existing file is kept. If the schema change is incompatible (columns removed, renamed, or type changed), the existing acceleration is snapshotted whole (if [snapshots](../../features/data-acceleration/snapshots) are enabled), then the dataset's table is dropped and recreated with the new schema. The acceleration file itself is not deleted, so any other table in it — such as a connector's own bookkeeping sidecar — survives. The check compares the source schema with the schema a dataset checkpoint records. A streaming dataset — `refresh_mode: changes`, or `refresh_mode: append` from a stream such as Kafka — writes that checkpoint only when it creates or loads an acceleration [snapshot](../../features/data-acceleration/snapshots); without a checkpoint the dataset keeps its existing table and schema. Supported for Spice Cayenne (`cayenne`).
 
 ## `acceleration.storage_profile`
 
