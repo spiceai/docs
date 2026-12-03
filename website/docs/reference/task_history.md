@@ -33,6 +33,16 @@ runtime:
 
 For the full list of parameters, see the [`runtime.task_history` reference](./spicepod/runtime#runtimetask_history).
 
+### Stored value limits
+
+Task history keeps its rows in memory for the retention period, so long text values are cut before they are stored:
+
+- **`error_message`** is cut to 4096 characters and ends with `...[truncated]`.
+- **`captured_output`** under `captured_output: truncated` is cut the same way for a task that [`captured_context`](#captured-context) does not cover, such as `sql_query`. The output of a task that `captured_context` covers is stored as `captured_context` shapes it. A captured query plan is stored whole.
+- **Every stored text value**, including `input`, `captured_output`, `error_message`, and label keys and values, is cut to 1 MiB on a character boundary, `...[truncated]` included.
+
+In Spice v2.4.3 and earlier, `error_message` and the `captured_output` of tasks outside `captured_context` were stored at full length.
+
 ## Captured Context
 
 Tasks that carry user or model content, such as `ai_chat`, `ai_decision`, `ai_completion`, `responses`, `text_embed`, `search`, `nsql`, `scheduled_worker`, `ai` (the `ai()` SQL function), `rerank` (the `rerank()` SQL function), and every `tool_use::*` task, store that content in the `input` and `captured_output` columns. `captured_context` controls how much of it is written:
