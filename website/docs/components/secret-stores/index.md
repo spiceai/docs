@@ -71,6 +71,8 @@ datasets:
 
 The `<secret_store_name>` value in `${<secret_store_name>:<key_name>}` is the `name` value defined in the secret store configuration. This can be renamed to any value.
 
+A `<key_name>` starts with a letter or `_` and holds letters, digits, `_`, `.`, and `-`, so keys such as `${ k8s:tls.crt }` and `${ env:_PG_PASS }` resolve. A `<secret_store_name>` starts with a letter and holds no `.`. Text that does not match this form, such as `${db.host:localhost}`, is not a secret reference and stays in the value as written. In v2.4.x and earlier, a reference whose key held `.` or started with `_` was not recognized, so it stayed in the value as its literal text and a connector used that text as the credential.
+
 Example:
 
 ```yaml

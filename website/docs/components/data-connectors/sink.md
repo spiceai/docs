@@ -27,6 +27,12 @@ datasets:
       primary_key: (time_unix_nano, series_hash)
 ```
 
+## Schema
+
+A `sink` dataset has no schema until data is written to it. Spice reports the dataset ready at startup, and registers its table with the schema of the first write. A `sink` dataset whose file-mode acceleration already holds rows from an earlier run is registered at startup with the stored schema.
+
+The first write can be an Arrow Flight `DoPut` to a dataset with `access: read_write`. Later writes, through `DoPut` or SQL `INSERT INTO`, then find the table. In v2.4.x and earlier, a `DoPut` could not be the first write to a `sink` dataset, because the dataset had no table to look its schema up from yet.
+
 ## Configuration
 
 ### `from`
