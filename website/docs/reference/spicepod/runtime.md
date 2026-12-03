@@ -780,6 +780,7 @@ Behavior:
 - Enforcement is cooperative (best-effort): the query is cancelled at its next cancellation checkpoint, so actual runtime can slightly exceed the configured value.
 - On expiry, the query fails with a timeout error. If the timeout is observed before the response starts, the client receives an HTTP `504` / gRPC `DEADLINE_EXCEEDED`. If results are already streaming, the status can no longer change, so the in-progress stream is terminated with the error — data streamed before expiry will have been delivered, but the stream never ends silently as if complete. On Flight SQL that is a long `DoGet`: the stream ends with an error rather than a clean completion. Short-query tuning (prepared statements, partition fan-out) is separate — see [Arrow Flight SQL](../../api/arrow-flight-sql#short-queries).
 - If not set, queries run with **no timeout** (the default behavior). The value must be a positive duration greater than `0`.
+- An asynchronous query submitted to [`POST /v1/queries`](../../features/distributed-query/index.md#submit-query) is a job, and the rules above for `504` responses, streams, and closed connections do not apply to it. `runtime.query.timeout` is the job's timeout when the request sets no `timeout_seconds`, a longer `timeout_seconds` is refused with `400`, and a job that reaches its deadline fails with the `TIMEOUT` error code. Closing the submission response does not cancel the job. v2.4.x and earlier do not apply `runtime.query.timeout` to asynchronous jobs.
 
 `runtime.query.timeout` is what bounds work the runtime has already started. When the duration elapses, the runtime cancels the query, including one still waiting for a concurrency slot, and releases that slot when the result stream ends. A client close cancels the same work only when it drops the response or sends a cancel. Dropping the HTTP response body, or the Flight response stream, fires the request's cancellation token, and the query uses a child of that token. `POST /v1/sql/{query_id}/cancel` and the Flight `CancelQuery` action cancel that token directly. A client that abandons the result without closing the connection does not drop the body, so the query keeps its slot until the timeout, a later write fails, or the client closes. Set the timeout even when each client has its own deadline: the client disconnects when it no longer needs the result, and the server timeout is what frees the slot if that close never arrives.
 
@@ -1258,8 +1259,9 @@ readinessProbe:
 With `allow_unhealthy=true`:
 
 - A component whose status is `Error` does not block readiness.
-- Every other component must have been ready at least once. A component still on its first load blocks readiness, as it does without the parameter.
-- When the Spicepod has at least one dataset and every dataset is in `Error`, the runtime stays not ready, because it has nothing to serve.
+- A component that failed before it was ever ready does not block readiness while it retries, even though its status shows `Refreshing` or `Initializing` during the retry. It counts as failed until its first successful load.
+- Every other component must have been ready at least once. A component still on its first load that has not failed yet blocks readiness, as it does without the parameter.
+- When the Spicepod has at least one dataset and every dataset is in `Error`, or is retrying after failing before its first load, the runtime stays not ready, because it has nothing to serve.
 - Under `ready_state: on_registration`, the result is the same as `/v1/ready`.
 
 `/v1/ready` without the parameter keeps reporting full readiness. Spice v2.4.3 and earlier ignore the parameter and answer as `/v1/ready` does.

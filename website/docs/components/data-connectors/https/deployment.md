@@ -85,7 +85,7 @@ Rate control is adaptive. While the origin's error rate, counting `408`, `429`, 
 
 ### Retry Behavior
 
-For a dynamic JSON API endpoint, `5xx` and `429` responses and transient network errors are retried. A `408` is not retried, but adaptive rate control counts it as a failure. A request is retried at most `max_retries` times after the first attempt, so `max_retries: 2` sends at most three requests. The connector respects `Retry-After`, `retry-after-ms`, and `x-retry-after-ms` headers.
+For a dynamic JSON API endpoint, `5xx` and `429` responses and transient network errors are retried. A `408` is not retried, but adaptive rate control counts it as a failure. A request is retried at most `max_retries` times after the first attempt, so `max_retries: 2` sends at most three requests. The connector respects `Retry-After`, `retry-after-ms`, and `x-retry-after-ms` headers. A cooldown these headers or a `RateLimit` reset header ask for is capped at 5 minutes, so a header that sends a Unix time where a number of seconds belongs holds requests to the origin for at most 5 minutes. A quota window longer than 5 minutes is not waited out: requests resume after 5 minutes and fail once their retries are spent if the origin still refuses them. v2.4.x and earlier do not cap the cooldown, so such a header can hold requests to the origin until the runtime restarts.
 
 | Parameter              | Default     | Description                                                                                                  |
 | ---------------------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
