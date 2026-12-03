@@ -1264,6 +1264,7 @@ With `allow_unhealthy=true`:
 - Under `ready_state: on_registration`, the result is the same as `/v1/ready`.
 
 `/v1/ready` without the parameter keeps reporting full readiness. Spice v2.4.3 and earlier ignore the parameter and answer as `/v1/ready` does.
+
 ## `runtime.scheduler`
 
 Configures the cluster scheduler when running Spice in [cluster mode](../../deployment/architectures/cluster). This section is relevant only when using `--role scheduler`.
