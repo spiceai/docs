@@ -302,7 +302,9 @@ Submits a SQL query for asynchronous execution and returns immediately with a jo
 | `sql`             | string  | Yes      | SQL statement to execute                                                         |
 | `parameters`      | array   | No       | Bind variables for parameterized queries (`$1`, `$2`, ...)                       |
 | `timeout_seconds` | integer | No       | Maximum execution time in seconds. The query is cancelled and failed on timeout. |
-| `maximum_size`    | integer | No       | Maximum result size in bytes. The query is failed if results exceed this limit.  |
+| `maximum_size`    | integer | No       | Maximum result size in bytes, at most `107374182400` (100 GiB), which is also the limit when the field is omitted. The query is failed if results exceed this limit. |
+
+The timeout is a deadline counted from submission. It covers the whole job: planning and submitting the distributed query, waiting for it, and reading its results back and writing them to the job store. A scheduler that takes a job over keeps its deadline. When [`runtime.query.timeout`](../../reference/spicepod/runtime.md#runtimequerytimeout) is set, it is the timeout of a job that sets no `timeout_seconds`, and a `timeout_seconds` longer than it is refused with `400 Bad Request` before the job is created. A `maximum_size` above 100 GiB is refused with `400` as well.
 
 **Request Example**:
 

@@ -776,7 +776,7 @@ runtime:
 
 Behavior:
 
-- Applies to queries issued through the runtime's query APIs (HTTP, Flight, and Flight SQL). Internal runtime queries — acceleration refreshes and health checks — are exempt, and so is a statement that defines, changes, or removes a dataset or catalog: it cannot stop partway, so it runs to its end (see [SQL DDL](../sql/ddl.md)).
+- Applies to queries issued through the runtime's query APIs (HTTP, Flight, and Flight SQL), including asynchronous queries submitted to [`POST /v1/queries`](../../features/distributed-query/index.md#submit-query), where it is the job's timeout when the request sets no `timeout_seconds`. Internal runtime queries — acceleration refreshes and health checks — are exempt, and so is a statement that defines, changes, or removes a dataset or catalog: it cannot stop partway, so it runs to its end (see [SQL DDL](../sql/ddl.md)).
 - Enforcement is cooperative (best-effort): the query is cancelled at its next cancellation checkpoint, so actual runtime can slightly exceed the configured value.
 - On expiry, the query fails with a timeout error. If the timeout is observed before the response starts, the client receives an HTTP `504` / gRPC `DEADLINE_EXCEEDED`. If results are already streaming, the status can no longer change, so the in-progress stream is terminated with the error — data streamed before expiry will have been delivered, but the stream never ends silently as if complete. On Flight SQL that is a long `DoGet`: the stream ends with an error rather than a clean completion. Short-query tuning (prepared statements, partition fan-out) is separate — see [Arrow Flight SQL](../../api/arrow-flight-sql#short-queries).
 - If not set, queries run with **no timeout** (the default behavior). The value must be a positive duration greater than `0`.
@@ -1258,12 +1258,12 @@ readinessProbe:
 With `allow_unhealthy=true`:
 
 - A component whose status is `Error` does not block readiness.
-- Every other component must have been ready at least once. A component still on its first load blocks readiness, as it does without the parameter.
-- When the Spicepod has at least one dataset and every dataset is in `Error`, the runtime stays not ready, because it has nothing to serve.
+- A component that failed before it was ever ready does not block readiness while it retries, even though its status shows `Refreshing` or `Initializing` during the retry. It counts as failed until its first successful load.
+- Every other component must have been ready at least once. A component still on its first load that has not failed yet blocks readiness, as it does without the parameter.
+- When the Spicepod has at least one dataset and every dataset is in `Error`, or is retrying after failing before its first load, the runtime stays not ready, because it has nothing to serve.
 - Under `ready_state: on_registration`, the result is the same as `/v1/ready`.
 
 `/v1/ready` without the parameter keeps reporting full readiness. Spice v2.4.3 and earlier ignore the parameter and answer as `/v1/ready` does.
-
 ## `runtime.scheduler`
 
 Configures the cluster scheduler when running Spice in [cluster mode](../../deployment/architectures/cluster). This section is relevant only when using `--role scheduler`.

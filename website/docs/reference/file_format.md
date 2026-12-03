@@ -146,6 +146,14 @@ Vortex has no format-specific parameters.
 
 When `csv_has_header` is `true`, Spice matches each file's columns to the dataset's columns by header name, so a file that lists the same columns in a different order returns each value under its own column. A registered column that no file header names is handled as described in [File datasets: missing columns](../components/data-connectors#file-missing-columns). When `csv_has_header` is `false`, columns are matched by position. In v2.4.x and earlier, columns are matched by position even when the file has a header, so a reordered file returns values under the wrong column names.
 
+When `csv_has_header` is `true`, the header record must end within the first 1 MiB of each file's decoded bytes, after decompression. A dataset whose file has a longer header fails to load with an error that names the file:
+
+```text
+Failed to read the header of CSV file '<file>': the header record does not end within the first 1048576 decoded bytes, the header size limit. Check that the file's delimiter, quote, and escape characters match the dataset's parameters.
+```
+
+A header that never ends usually means the `csv_delimiter`, `csv_quote`, or `csv_escape` parameter does not match the file. The limit applies to files read through a listing connector, such as `file:`, `s3:`, `gs:`, `abfs:`, `http(s):`, and Hugging Face, and to TSV files when `tsv_has_header` is `true`. A Hugging Face dataset reports the limit with its own error, which says the file's first record is longer than 1048576 bytes. v2.4.x and earlier read the header with no size limit.
+
 ## TSV
 
 TSV (tab-separated values) is a first-class format. Set `file_format: tsv` or use a `.tsv` file extension. The delimiter is always tab and cannot be changed.

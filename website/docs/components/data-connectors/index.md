@@ -203,6 +203,8 @@ Query with partition filters:
 SELECT * FROM partitioned_data WHERE year = '2024' AND month = '01';
 ```
 
+Spice infers the partition columns from the folders of up to 10 data files under `from`. When the dataset also sets `schema_source_path`, that file supplies only the file schema, and the partition columns still come from the data files under `from`. The schema file's own path is used for partition inference only when every folder between `from` and the file has the `key=value` form, as when `schema_source_path` points at one of the dataset's data files. A schema file kept outside `from`, or in a folder such as `_schema/` under it, therefore adds no partition column. In v2.4.x and earlier, partitions were inferred from the `schema_source_path` file only, so such a dataset got no partition columns, or a wrong column named after the schema file's folder.
+
 Partition pruning improves query performance by reading only the relevant files.
 
 #### `NULL` Partition Values
