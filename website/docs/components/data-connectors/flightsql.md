@@ -45,6 +45,23 @@ The dataset name. This will be used as the table name within Spice. The dataset 
 | `flightsql_tls_client_certificate` | Optional. Inline PEM client certificate chain for mutual TLS (mTLS). Use the [secret replacement syntax](../secret-stores/) to load from a secret store, e.g. `${secrets:my_cert}`. Must be set together with `flightsql_tls_client_key`. Mutually exclusive with `flightsql_tls_client_certificate_file`. |
 | `flightsql_tls_client_key` | Optional. Inline PEM private key for mutual TLS (mTLS). Use the [secret replacement syntax](../secret-stores/) to load from a secret store, e.g. `${secrets:my_key}`. Must be set together with `flightsql_tls_client_certificate`. Mutually exclusive with `flightsql_tls_client_key_file`. |
 
+## Endpoint locations
+
+A Flight SQL server can answer a query with endpoint locations, the addresses to read each part of the result from. Spice sends the connection's credentials to a location it connects to, so it checks each location first:
+
+- A location with the `arrow-flight-reuse-connection` scheme is read over the configured connection.
+- A `grpc`, `grpc+tcp`, `grpc+tls`, `http`, or `https` location on the host of `flightsql_endpoint` is connected to as the server names it, on any port.
+- A `grpc`, `grpc+tcp`, `grpc+tls`, `http`, or `https` location on another host is connected to only when the host is not a well-known internal name, such as `localhost`, and does not resolve to a private, loopback, or link-local address. Spice then connects only to the addresses it checked.
+- A location with any other scheme, or one whose host cannot be resolved, is read over the configured connection.
+
+When a location is refused, Spice requests that endpoint's data from the configured endpoint instead and logs a warning. The query fails if the configured endpoint cannot serve that data:
+
+```text
+Flight SQL table "sales"."orders" did not connect to '10.0.0.5', an endpoint location the server returned, so it requests that endpoint's data from the configured endpoint instead, and the query fails if that endpoint cannot serve it. Cause: '10.0.0.5' is, or resolves to, a private, loopback, or link-local address. If the server intentionally serves data from an internal address, set `SPICE_URL_TABLE_ALLOW_PRIVATE_HOSTS=true`. See: https://spiceai.org/docs/components/data-connectors/flightsql
+```
+
+A server that names workers on a private network as locations can still serve their data through the configured endpoint, and those queries then succeed with the check on. Only when the configured endpoint cannot serve that data, and Spice must read from the private workers directly, set the `SPICE_URL_TABLE_ALLOW_PRIVATE_HOSTS` environment variable to `true`. It turns the internal-address checks off for the whole runtime, including [URL tables](../../features/query-federation/url-tables.md) and the other connectors that read it, and every location is then followed as the server names it. Set it only where network egress controls already keep the runtime from reaching internal hosts it should not. Spice v2.4.3 and earlier followed every location.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).

@@ -1318,6 +1318,18 @@ runtime:
 | `location`     | No       | -       | Root URI for runtime state storage (e.g. `s3://bucket/path/`). |
 | `params`       | Yes      | -       | Object store parameters (e.g. `s3_region`, `s3_auth`). Supports `${ secrets:NAME }` references. |
 
+For an `abfs://` or `abfss://` location, `params` takes Azure credentials without a prefix, such as `access_key`, `bearer_token`, `client_id`, `client_secret`, `tenant_id`, or `sas_string`. Azure credentials in the environment, such as `AZURE_STORAGE_ACCOUNT_KEY`, are read too. When several are set, the first of these is used: a bearer token, an access key, workload identity, a client secret, a SAS, then the Azure CLI. Azure Managed Identity is used when none is set. For example, to sign requests with a SAS:
+
+```yaml
+runtime:
+  state:
+    location: abfss://my-container@myaccount.dfs.core.windows.net/spice-state
+    params:
+      sas_string: ${ secrets:azure_state_sas }
+```
+
+A blank `sas_string` is ignored. In Spice v2.4.3 and earlier, a `sas_string` did not sign requests, and Spice used another credential, such as Managed Identity. A location that set an expired or too narrow SAS next to a working Managed Identity now fails with the SAS's error; remove `sas_string` or replace the SAS.
+
 The following features store their state under `runtime.state` when their own section does not set a location:
 
 | Feature | Uses `runtime.state` when |
