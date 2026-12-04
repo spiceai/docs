@@ -92,6 +92,8 @@ The `where` condition has the same 512-level nesting limit as a [SQL expression]
 Invalid WHERE condition: it is nested more than 512 levels deep. Simplify it (for example, replace a long chain of OR conditions with an IN list).
 ```
 
+`where` and `keywords` filters on columns outside the search index are applied after each candidate generator (vector and full-text) returns a candidate pool of up to 10,000 rows, so a very selective filter can return fewer rows than `limit`. Pushing these filters into the generators is tracked in [spiceai#17140](https://github.com/spiceai/spiceai/issues/17140).
+
 ## Retrieving Full Documents
 
 If the dataset uses chunking, Spice returns relevant chunks. To retrieve entire documents, include the embedding column in `additional_columns`:
