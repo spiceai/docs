@@ -394,7 +394,7 @@ Choose one approach:
 
 ### Cached Results and Dataset Refresh
 
-An accelerated dataset refresh does not invalidate cached SQL results. This applies to every refresh mode, including `changes` (CDC), and to [retention](data-acceleration/data-refresh#retention-policy) passes. A refresh invalidates the [logical plan cache](#logical-plan-cache) and the search results cache, but a cached SQL result is replaced only once it ages past `item_ttl`: the next request is a `MISS` when `stale_while_revalidate_ttl` is unset, or is served `STALE` while a background revalidation runs when it is set. Because entries were stored at different times, they expire at different times, so the queries that replace them are spread out rather than all arriving at the moment of a refresh.
+An accelerated dataset refresh does not invalidate cached SQL results. This applies to every refresh mode, including `changes` (CDC), and to [retention](data-acceleration/data-refresh#retention-policy) passes. A refresh invalidates the [logical plan cache](#logical-plan-cache), the search results cache, and the SQL results that read the dataset through `text_search` or `vector_search` (see [Search Results and Dataset Refresh](../search/index.md#search-results-and-dataset-refresh)), but any other cached SQL result is replaced only once it ages past `item_ttl`: the next request is a `MISS` when `stale_while_revalidate_ttl` is unset, or is served `STALE` while a background revalidation runs when it is set. Because entries were stored at different times, they expire at different times, so the queries that replace them are spread out rather than all arriving at the moment of a refresh.
 
 A result can therefore reflect the data from before a refresh for up to `item_ttl` as a `HIT`, and for up to `item_ttl + stale_while_revalidate_ttl` as `STALE`. Set `item_ttl` to how long a result may be served after it was computed. To have results follow each refresh closely, set `item_ttl` to about the refresh interval or less.
 
@@ -619,9 +619,9 @@ Cache metrics can be monitored using the [Prometheus-compatible Metrics Endpoint
 | ------------- | ------------------------------------------------------------------------------ |
 | `size`        | The cache exceeded `max_size` and reclaimed an entry.                          |
 | `expired`     | The entry outlived `item_ttl`.                                                 |
-| `invalidated` | An invalidation dropped the entries that read a table, counted once per entry dropped. For SQL results, only a client write, dataset reload, or unload invalidates. For search results, an accelerated refresh also invalidates. |
+| `invalidated` | An invalidation dropped the entries that read a table, counted once per entry dropped. For SQL results, only a client write, dataset reload, or unload invalidates, except that an accelerated refresh also invalidates the results read through `text_search` or `vector_search`. For search results, an accelerated refresh also invalidates. |
 
-`invalidated` is a separate label value so that client writes do not mask cache pressure: an alert on cache pressure should watch `size` and `expired`. For the SQL results cache, an accelerated refresh produces no `invalidated` evictions, because refreshes leave cached results to expire by age.
+`invalidated` is a separate label value so that client writes do not mask cache pressure: an alert on cache pressure should watch `size` and `expired`. For the SQL results cache, an accelerated refresh produces `invalidated` evictions only for results read through `text_search` or `vector_search`, because refreshes leave other cached results to expire by age.
 
 Every cache counter is published at zero when the runtime starts, so a counter that has not yet fired still appears in a scrape as a zero series rather than being absent.
 
@@ -629,7 +629,7 @@ The SQL results cache additionally emits three counters covering [table invalida
 
 | Metric                                 | Labels    | Description                                                                                                                                                                    |
 | -------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `results_cache_stale_rejections`       | `reason`  | Lookups that found an entry but refused to serve it because a client write, dataset reload, or unload changed a table it read after its query started. Also counted in `results_cache_misses`. An entry that is only too old is an ordinary miss, not a rejection. |
+| `results_cache_stale_rejections`       | `reason`  | Lookups that found an entry but refused to serve it because a client write, dataset reload, or unload changed a table it read after its query started, or because a refresh changed a table it read through `text_search` or `vector_search`. Also counted in `results_cache_misses`. An entry that is only too old is an ordinary miss, not a rejection. |
 | `results_cache_table_invalidations`    | `mode`    | Table invalidations applied to the cache by client writes, dataset reload, and unload. Refreshes, CDC, and retention do not increment it. Counts invalidations, not the entries each one affected. |
 | `results_cache_swr_revalidations`      | `outcome` | Completed background revalidations. Any outcome other than `stored` leaves the previous entry in place to be served stale until it expires.                                     |
 
