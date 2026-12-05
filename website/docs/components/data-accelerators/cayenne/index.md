@@ -1132,7 +1132,7 @@ Choose a different [`acceleration.write_mode`](../../reference/spicepod/datasets
 - `INSERT` and `UPDATE` must run inside a [transaction](#transactions).
 - `DELETE` and `MERGE` are not supported.
 
-Delivery is asynchronous. Failed deliveries and temporarily unreadable rows remain pending for retry; an unreadable row does not trigger a source deletion. A persistent [`dataset_acceleration_write_back_pending_keys`](../../features/observability) backlog indicates a delivery problem.
+Delivery is asynchronous. Failed deliveries and temporarily unreadable rows remain pending for retry; an unreadable row does not trigger a source deletion. A persistent [`dataset_acceleration_write_back_pending_keys`](../../features/observability) backlog indicates a delivery problem. The metric counts a key from the moment its transaction commits, and at startup it counts the keys a previous run left undelivered, so it is non-zero while the source is unreachable and a delivery attempt is still waiting to connect.
 
 Before a source deletion, writes must stop and pending keys must reach zero **while write-back is enabled**. Write-back can then be disabled and the source rows deleted, with CDC refreshing the accelerator. Disabling write-back resets the gauge without delivering pending rows.
 
