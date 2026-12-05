@@ -80,6 +80,8 @@ For detailed API documentation, see [Search API Reference](../../api/HTTP/post-s
 
 `limit` applies to each dataset in `datasets`: matches from all datasets are merged by score, and at most `limit` are kept from each one, so a request over two datasets with `"limit": 2` returns up to 4 matches. Spice v2.4.3 and earlier apply `limit` to the merged total, so one dataset can fill every result.
 
+`limit` must be from 1 to 10,000 for each dataset, and defaults to 3. A value outside that range is rejected with HTTP `400`. Every match up to `limit` is returned; Spice v2.4.3 and earlier return at most 1,000 results from each dataset, even when `limit` is higher. Matches with equal scores are ordered by the dataset's primary key, so the same request returns the same results.
+
 The optional `keywords` field narrows the candidates to rows whose searched column contains every keyword, matched case-insensitively with `ILIKE '%keyword%'`. A request accepts at most 512 keywords, a fixed limit that cannot be configured. A longer list is rejected with HTTP `400` before any search runs. For a list of 513 keywords, the message reads:
 
 ```text
