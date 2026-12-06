@@ -42,6 +42,11 @@ The snapshot HTTP routes, `/v1/datasets/{name}/acceleration/snapshots`, `/v1/dat
 
 To serve one acceleration from several instances, which `refresh_mode: snapshot` readers did, give every instance the same dataset definition with Cayenne `mode: file`, the same `runtime.state.location`, and `runtime.params.cayenne_vnext: enabled`. Cluster mode does not support this configuration yet.
 
+Check two conditions before enabling it:
+
+- **The state location must be an `s3://` or `file://` URI.** A dataset whose `runtime.state.location` uses another scheme, such as a `gs://` or `abfss://` location that snapshots accepted, fails to load with this configuration.
+- **Existing accelerations reload from their sources.** With `cayenne_vnext: enabled`, Spice does not read a Cayenne acceleration that an earlier release stored. The dataset loads from its source into the new location, and the earlier copy stays on disk unchanged, so a rollback can still serve it. Until the load completes the dataset has no accelerated data, and an unavailable source keeps it that way. An `append` or `changes` dataset gets only the rows its source still holds, so rows the source has since dropped are not carried over. A dataset with `refresh_mode: disabled`, such as a `sink`, is the exception: it keeps serving the copy an earlier release stored, because its source cannot return the rows written to it.
+
 ```yaml
 runtime:
   params:
