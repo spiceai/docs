@@ -1,13 +1,74 @@
 ---
 title: 'Snapshots'
 sidebar_label: 'Snapshots'
-description: 'Bootstrap file-mode accelerations from managed snapshots to eliminate cold starts.'
+description: 'Acceleration snapshots are deprecated and disabled in v2.5. Share an acceleration between instances with an object-native Cayenne acceleration in runtime.state.location instead.'
 sidebar_position: 3
 ---
 
 :::note[Enterprise edition]
 Acceleration Snapshots are available in the Spice [Enterprise edition](https://docs.spice.ai/docs/enterprise/getting-started/distributions).
 :::
+
+> **Deprecated in v2.5**: Acceleration snapshots are deprecated and disabled in v2.5. A v2.5 runtime does not create, download, or serve snapshots. See the [v2.4 docs](https://github.com/spiceai/docs/blob/trunk/website/versioned_docs/version-2.4.x/features/data-acceleration/snapshots.md) for documentation of this feature.
+
+## Removal
+
+Object-native Cayenne accelerations stored in [`runtime.state.location`](../../reference/spicepod/runtime.md#runtimestate) replace acceleration snapshots. A v2.5 runtime handles each snapshot setting as follows:
+
+| Configuration | v2.5 behavior |
+| --- | --- |
+| Any `acceleration.snapshots*` setting on an enabled acceleration, including `snapshots: enabled`, `snapshots_trigger`, `snapshots_location`, and `snapshots_params` | Ignored. The dataset loads and is accelerated as if the setting were absent. |
+| The top-level `snapshots:` section | Ignored. |
+| `refresh_mode: snapshot` on an enabled acceleration | The dataset fails to load. |
+| `file_format: snapshot` | The dataset fails to load. |
+| `refresh_mode: snapshot` on an acceleration with `enabled: false` | Ignored, as the acceleration's other settings are. The dataset is served from its source. |
+
+At startup and on each Spicepod hot reload, Spice logs a warning that names the datasets whose snapshot settings it ignores (the first five, then a count of the rest), and a second warning when the Spicepod has the top-level section:
+
+```text
+Acceleration snapshots are disabled, so dataset 'orders' ignores its snapshot settings. Remove the snapshot settings. See: https://spiceai.org/docs/features/data-acceleration/snapshots#removal
+The top-level `snapshots` section is ignored because acceleration snapshots are disabled. Remove the section. See: https://spiceai.org/docs/features/data-acceleration/snapshots#removal
+```
+
+A dataset that reads only snapshots has no data to serve, so it fails to load with an error that names the setting. The other components in the Spicepod load normally:
+
+```text
+Failed to load dataset 'orders': acceleration snapshots are disabled, so `refresh_mode: snapshot` has no data to serve. To serve an acceleration that another instance writes, give both instances the same dataset definition with Cayenne `mode: file`, the same `runtime.state.location`, and `runtime.params.cayenne_vnext: enabled`. Cluster mode is not supported yet. See: https://spiceai.org/docs/features/data-acceleration/snapshots#removal
+```
+
+The snapshot HTTP routes, `/v1/datasets/{name}/acceleration/snapshots`, `/v1/datasets/{name}/acceleration/snapshots/{id}`, and `/v1/datasets/{name}/acceleration/snapshots/current`, are removed and answer `404 Not Found`. The [`spice acceleration`](../../cli/reference/acceleration.md) subcommands exit with status 1. No snapshot is created, so the `dataset_acceleration_snapshot_*` metrics are not published.
+
+### Share an acceleration between instances
+
+To serve one acceleration from several instances, which `refresh_mode: snapshot` readers did, give every instance the same dataset definition with Cayenne `mode: file`, the same `runtime.state.location`, and `runtime.params.cayenne_vnext: enabled`. Cluster mode does not support this configuration yet.
+
+```yaml
+runtime:
+  params:
+    cayenne_vnext: enabled
+  state:
+    location: s3://some_bucket/some_folder/
+    params:
+      s3_region: us-east-1
+
+datasets:
+  - from: s3://spiceai-demo-datasets/taxi_trips/2024/
+    name: taxi_trips
+    params:
+      file_format: parquet
+    acceleration:
+      enabled: true
+      engine: cayenne
+      mode: file
+```
+
+### What happens to existing snapshots
+
+A v2.5 runtime does not read, change, or delete the snapshot files that earlier releases wrote under the snapshot location, which is the `snapshots/` folder of `runtime.state.location` unless the Spicepod set `snapshots_location` or the top-level `snapshots.location`. Delete them with the object store's own tools once no v2.4 instance reads them.
+
+A dataset whose local acceleration file is missing at startup, which a v2.4 instance filled from a snapshot, loads from its source instead. Until that load completes, the dataset has no accelerated data, and a dataset whose source is unavailable stays without it.
+
+The rest of this page describes acceleration snapshots as they worked in v2.4.
 
 ## Spicepod Example
 
