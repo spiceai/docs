@@ -136,6 +136,8 @@ catalogs:
 ## `snapshots` {#snapshots}
 
 :::warning[Deprecated]
+Acceleration snapshots are disabled in v2.5, so a v2.5 runtime ignores the top-level `snapshots` section and logs a warning at startup and on each hot reload. Remove the section. See [Removal](../../features/data-acceleration/snapshots.md#removal). The rest of this section describes v2.4 behavior.
+
 The top-level `snapshots` section is deprecated and will be removed in a future release. Snapshots are stored in the `snapshots/` folder of [`runtime.state.location`](./runtime.md#runtimestate). A dataset overrides the location, params, and failure behavior with [`acceleration.snapshots_location`](./datasets.md#accelerationsnapshots_location), [`acceleration.snapshots_params`](./datasets.md#accelerationsnapshots_params), and [`acceleration.snapshots_bootstrap_on_failure_behavior`](./datasets.md#accelerationsnapshots_bootstrap_on_failure_behavior). A Spicepod that sets the section logs a startup warning that shows the replacement configuration. See [Migrate from the top-level `snapshots` section](../../features/data-acceleration/snapshots.md#migrate-from-the-top-level-snapshots-section).
 :::
 
