@@ -74,7 +74,7 @@ One instance at a time writes each dataset's acceleration. Every other instance 
 Failed to write dataset 'orders' (cayenne): instance 'spice-b' writes it, so this instance accepts no change to it and nothing was changed. Send the write to instance 'spice-b'; `/v1/datasets?status=true` shows each dataset's writer. See: https://spiceai.org/docs/components/data-accelerators/cayenne
 ```
 
-When no instance holds the dataset's writer lease yet, the message says "another Spice instance" in place of the instance name. A write to a dataset with the default `write_mode: write_through` changes only the source, so every instance accepts it, and the writer's refresh or change stream brings the rows into the acceleration.
+When no instance holds the dataset's writer lease yet, the message says "another Spice instance" in place of the instance name. The message says nothing was changed only for a write refused before it started. A streaming `INSERT` that loses the writer lease partway through can keep the segments it committed before the takeover, and its error does not say that nothing was changed, so check which rows arrived before sending it again to the writer. A write to a dataset with the default `write_mode: write_through` changes only the source, so every instance accepts it, and the writer's refresh or change stream brings the rows into the acceleration.
 
 ### What happens to existing snapshots
 
