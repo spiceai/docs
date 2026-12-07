@@ -104,7 +104,7 @@ A request to one of these routes with a read-only key gets `403 Forbidden` with 
 
 The OpenTelemetry gRPC export services on the Flight port, `MetricsService/Export` and `LogsService/Export`, also need a read-write key. They refuse a read-only key with the gRPC status `PERMISSION_DENIED` and the message `API key does not allow write access`, and store nothing from that export.
 
-When `runtime.auth` is not configured, a request without credentials reaches these routes only on a listener bound only to loopback. On any other listener, or through a proxy, it gets `403 Forbidden`:
+When `runtime.auth` is not configured, a request without credentials is refused on these routes with `403 Forbidden` on a listener bound beyond loopback, and on a loopback-only listener when it carries a proxy's forwarding header, as [Runtimes without authentication](#runtimes-without-authentication) describes:
 
 ```json
 {"message":"This route changes data, and the request has no credentials, which this runtime serves read-only because it reached Spice over the network or through a proxy and `runtime.auth` is not configured. Configure `runtime.auth` with a read-write API key (a `runtime.auth.api-key.keys` entry ending in `:rw`) and send it with the request. See https://spiceai.org/docs/api/auth"}
@@ -162,7 +162,13 @@ When `runtime.auth` is not configured, a request without credentials (no API key
 | Bound only to loopback (`127.0.0.0/8` or `::1`), such as the default `127.0.0.1:8090` | Full access, as the local operator, so `spice run` works as before. |
 | Bound to any other address, such as `0.0.0.0`, `::`, or a host or pod address | Read-only, as a read-only key is served: SQL runs read-only on `/v1/sql`, `/v1/queries`, Flight SQL, and the `sql` tool, and Flight `DoPut`, the [routes that need a read-write key](#routes-that-need-a-read-write-key), and [read-write tools](#tools-that-need-a-read-write-key) are refused. |
 
-A request on a loopback-only listener that came through a proxy, because it carries a `Forwarded`, `X-Forwarded-For`, `X-Real-IP`, or `Via` header or gRPC metadata entry, is served read-only. Requests with a verified client certificate, and every request to a runtime with `runtime.auth`, are unaffected.
+A request on a loopback-only listener that carries a `Forwarded`, `X-Forwarded-For`, `X-Real-IP`, or `Via` header or gRPC metadata entry, which proxies add, is served read-only. Requests with a verified client certificate, and every request to a runtime with `runtime.auth`, are unaffected.
+
+:::warning
+
+Spice recognizes a proxied request only by those headers. A TCP proxy, or an HTTP proxy that adds none of them, that forwards network traffic to a loopback-only listener gives every caller it forwards full access, as the local operator. Configure `runtime.auth` before exposing a loopback listener through any proxy, tunnel, or port forward.
+
+:::
 
 Each listener logs at startup how it serves requests without credentials, at `INFO` on loopback and as a warning beyond it, unless [`runtime.tls.client_auth_mode`](../../reference/spicepod/runtime.md#runtimetlsclient_auth_mode) is `required`. For an HTTP listener on `0.0.0.0:8090`:
 

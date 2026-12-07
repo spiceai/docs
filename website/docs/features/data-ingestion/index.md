@@ -105,9 +105,20 @@ Spice receives metrics over both OTLP transports:
 - **OTLP/gRPC**: `opentelemetry.proto.collector.metrics.v1.MetricsService/Export` on the Flight port (default `127.0.0.1:50051`). When [API key authentication](../../api/auth/index.md) is enabled, the export needs a key with write access, and a read-only key gets `PERMISSION_DENIED` with the message `API key does not allow write access`. Nothing from a refused export is stored.
 - **OTLP/HTTP**: `POST /v1/metrics` on the HTTP port (default `127.0.0.1:8090`), with an `application/x-protobuf` or `application/json` body, optionally `Content-Encoding: gzip`. The decompressed body is limited to 128 MiB, and a JSON body to 4,194,304 JSON values, counting every object, array, string, number, boolean, and null. A larger JSON body gets `400` with an error message that contains `Invalid OTLP JSON body: the body has more than 4194304 JSON values; split the export into smaller requests`. A protobuf body is limited to 4,194,304 protobuf values, counting each field key, number, length, and string or bytes value, and a larger one gets `400` with `Invalid OTLP protobuf body: the body has more than 4194304 protobuf values; split the export into smaller requests`. An OTLP/gRPC export over the same limit gets `INVALID_ARGUMENT`. A string attribute is about 10 values, so an export of more than about 13 MiB of attribute-heavy data, or about 5 MiB of exponential histogram buckets, can reach the limit; lower the exporter's batch size when it does. In v2.4.3 and earlier, protobuf bodies had no value limit. When [API key authentication](../../api/auth/index.md) is enabled, the request needs a key with write access, and a read-only key gets `403`. A request with a supported `Content-Type` gets its errors as a `google.rpc.Status` in the request's encoding.
 
-For example, an OpenTelemetry Collector that sends metrics over HTTP:
+For example, an OpenTelemetry Collector on another host that sends metrics over HTTP. Spice listens beyond loopback, so it needs `runtime.auth` with a read-write key, and the Collector sends that key:
 
 ```yaml
+# spicepod.yaml
+runtime:
+  auth:
+    api-key:
+      enabled: true
+      keys:
+        - ${ secrets:otel_key }:rw
+```
+
+```yaml
+# OpenTelemetry Collector configuration
 receivers:
   otlp:
     protocols:
@@ -116,6 +127,8 @@ receivers:
 exporters:
   otlphttp/spice:
     endpoint: http://spice:8090
+    headers:
+      Authorization: Bearer ${env:SPICE_API_KEY}
 service:
   pipelines:
     metrics:
@@ -321,7 +334,7 @@ The logs dataset requires Cayenne. A dataset with `otlp_logs: all` and another e
 
 The runtime decodes at most four OTLP exports at once, counting `POST /v1/metrics`, `POST /v1/logs`, and OTLP/gRPC metrics and logs exports together, which bounds the memory that concurrent exports use. A further export waits until a decode finishes, so a burst on one transport can delay exports on the other. A gzip body stops decompressing one byte past the 128 MiB limit and gets `413 Payload Too Large`. In v2.4.3 and earlier, every request in flight decoded at once, and a gzip body could use about twice the limit before it was refused.
 
-Both require write access when [API key authentication](../../api/auth/index.md) is enabled. Without `runtime.auth`, a listener bound beyond loopback, such as `0.0.0.0`, refuses an export that carries no credentials, so a collector on another host needs `runtime.auth` and a read-write key ([Runtimes without authentication](../../api/auth/index.md#runtimes-without-authentication)). For example, an OpenTelemetry Collector:
+Both require write access when [API key authentication](../../api/auth/index.md) is enabled. Without `runtime.auth`, a listener bound beyond loopback, such as `0.0.0.0`, refuses an export that carries no credentials, so a collector on another host needs `runtime.auth` and a read-write key ([Runtimes without authentication](../../api/auth/index.md#runtimes-without-authentication)). For example, an OpenTelemetry Collector that sends a read-write key, configured as in the [metrics example](#sending-metrics), over gRPC:
 
 ```yaml
 receivers:
@@ -334,6 +347,8 @@ exporters:
     endpoint: spice:50051
     tls:
       insecure: true
+    headers:
+      authorization: Bearer ${env:SPICE_API_KEY}
 service:
   pipelines:
     logs:
