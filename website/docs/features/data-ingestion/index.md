@@ -105,7 +105,7 @@ Spice receives metrics over both OTLP transports:
 - **OTLP/gRPC**: `opentelemetry.proto.collector.metrics.v1.MetricsService/Export` on the Flight port (default `127.0.0.1:50051`). When [API key authentication](../../api/auth/index.md) is enabled, the export needs a key with write access, and a read-only key gets `PERMISSION_DENIED` with the message `API key does not allow write access`. Nothing from a refused export is stored.
 - **OTLP/HTTP**: `POST /v1/metrics` on the HTTP port (default `127.0.0.1:8090`), with an `application/x-protobuf` or `application/json` body, optionally `Content-Encoding: gzip`. The decompressed body is limited to 128 MiB, and a JSON body to 4,194,304 JSON values, counting every object, array, string, number, boolean, and null. A larger JSON body gets `400` with an error message that contains `Invalid OTLP JSON body: the body has more than 4194304 JSON values; split the export into smaller requests`. A protobuf body is limited to 4,194,304 protobuf values, counting each field key, number, length, and string or bytes value, and a larger one gets `400` with `Invalid OTLP protobuf body: the body has more than 4194304 protobuf values; split the export into smaller requests`. An OTLP/gRPC export over the same limit gets `INVALID_ARGUMENT`. A string attribute is about 10 values, so an export of more than about 13 MiB of attribute-heavy data, or about 5 MiB of exponential histogram buckets, can reach the limit; lower the exporter's batch size when it does. In v2.4.3 and earlier, protobuf bodies had no value limit. When [API key authentication](../../api/auth/index.md) is enabled, the request needs a key with write access, and a read-only key gets `403`. A request with a supported `Content-Type` gets its errors as a `google.rpc.Status` in the request's encoding.
 
-For example, an OpenTelemetry Collector on another host that sends metrics over HTTP. Spice listens beyond loopback, so it needs `runtime.auth` with a read-write key, and the Collector sends that key:
+For example, an OpenTelemetry Collector on another host that sends metrics over HTTPS. Spice listens beyond loopback, so it needs `runtime.auth` with a read-write key, and the Collector sends that key. Enable [TLS](../../api/tls/index.md) on the runtime so the key does not cross the network in plain text:
 
 ```yaml
 # spicepod.yaml
@@ -115,6 +115,10 @@ runtime:
       enabled: true
       keys:
         - ${ secrets:otel_key }:rw
+  tls:
+    enabled: true
+    certificate_file: /path/to/cert.pem
+    key_file: /path/to/key.pem
 ```
 
 ```yaml
@@ -126,7 +130,9 @@ receivers:
       http:
 exporters:
   otlphttp/spice:
-    endpoint: http://spice:8090
+    endpoint: https://spice:8090
+    tls:
+      ca_file: /path/to/ca.pem
     headers:
       Authorization: Bearer ${env:SPICE_API_KEY}
 service:
@@ -346,7 +352,7 @@ exporters:
   otlp/spice:
     endpoint: spice:50051
     tls:
-      insecure: true
+      ca_file: /path/to/ca.pem
     headers:
       authorization: Bearer ${env:SPICE_API_KEY}
 service:
