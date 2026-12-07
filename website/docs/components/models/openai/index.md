@@ -124,6 +124,17 @@ A model that sets a federation parameter and `openai_api_key` in the Spicepod fa
 
 Spice supports several OpenAI compatible providers. Specify the appropriate endpoint in the params section.
 
+### Reasoning From Compatible Providers
+
+OpenAI-compatible servers name a reasoning model's reasoning in one of two fields: `reasoning_content` ([llama.cpp's `llama-server`](https://github.com/ggml-org/llama.cpp/tree/master/tools/server), SGLang, DeepSeek) or `reasoning` (vLLM, Ollama, OpenRouter). Spice returns it to the client as `reasoning_content` in both cases, in streamed and non-streamed responses:
+
+- When a response carries text under both names, Spice returns the `reasoning_content` text. An empty or `null` value under one name falls back to the other.
+- An empty reasoning string is omitted rather than returned as an empty field.
+- A streamed chunk carries reasoning or answer text, never both. When the upstream sends both in one chunk, Spice sends the reasoning first, then the rest of the chunk, which keeps `finish_reason` and `usage`.
+- A `reasoning` value that is not a string is ignored.
+
+In v2.4.3 and earlier, Spice dropped reasoning sent as `reasoning`.
+
 ### Azure OpenAI
 
 Follow [Azure AI Models](azure) instructions.
