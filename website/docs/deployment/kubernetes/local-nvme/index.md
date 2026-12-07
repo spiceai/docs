@@ -277,7 +277,7 @@ Spice detects the storage tier itself. For a Cayenne dataset, the `cayenne_data_
 A local volume lives exactly as long as its node. Decide up front how a replacement pod gets its data back:
 
 - **Refresh from the source** — the default. Nothing to configure; the new pod re-materializes every dataset. Fine when a refresh is fast enough for your recovery objective.
-- **Bootstrap from snapshots** (Spice.ai Enterprise) — the pattern this storage was designed for. Each refresh uploads the acceleration file to object storage, and a pod that starts with an empty `/data` downloads the newest snapshot instead of refreshing:
+- **Bootstrap from snapshots** (Spice.ai Enterprise) — disabled in v2.5, so the settings below are ignored with a warning; see [Removal](../../../features/data-acceleration/snapshots.md#removal). The rest of this item documents v2.4 and earlier, where it is the pattern this storage was designed for. Each refresh uploads the acceleration file to object storage, and a pod that starts with an empty `/data` downloads the newest snapshot instead of refreshing:
 
   ```yaml
   datasets:

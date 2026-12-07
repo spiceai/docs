@@ -38,7 +38,7 @@ flowchart LR
     Cluster --> Sources["Data Sources (S3, PostgreSQL, Databricks, ...)"]
 ```
 
-Each sidecar is configured declaratively via a `spicepod.yaml` — the datasets, views, acceleration engines, search indices, and AI models it manages. Sidecars start in seconds, typically run on a few hundred megabytes of memory, and scale horizontally with application pods: scale a deployment from 5 to 50 replicas and 50 sidecars come up automatically, each materializing only the working set its spicepod declares. Sidecars never talk to each other; they talk only to the cluster and, when they bootstrap from [acceleration snapshots](../../features/data-acceleration/snapshots), to the snapshot object store.
+Each sidecar is configured declaratively via a `spicepod.yaml` — the datasets, views, acceleration engines, search indices, and AI models it manages. Sidecars start in seconds, typically run on a few hundred megabytes of memory, and scale horizontally with application pods: scale a deployment from 5 to 50 replicas and 50 sidecars come up automatically, each materializing only the working set its spicepod declares. Sidecars never talk to each other; they talk only to the cluster.
 
 For the engineering walkthrough of this pattern, including a request-path example and FAQ, see [Localhost Latency at Scale: The Spice Cluster-Sidecar Architecture](https://spice.ai/blog/cluster-sidecar-architecture).
 
@@ -50,7 +50,7 @@ The most important property of the sidecar is isolation, not just latency. The s
 
 - **Scoped working set.** A sidecar's `spicepod.yaml` declares exactly which datasets, views, and search indices the application may query. Anything not declared is physically absent from the catalog — not filtered by a policy, not hidden by a row-level rule. Compare this with row-level security, where the underlying data is still present and a single policy misconfiguration can expose it. Even a perfectly crafted prompt injection cannot query a table that is not in the catalog.
 - **No origin credentials in the application.** The application connects to its sidecar with a local token. The sidecar connects to the cluster over Arrow Flight. Only the cluster holds credentials for Postgres, Snowflake, Databricks, S3, Kafka, and the rest. Compromising an application pod cannot leak origin credentials, because the pod never had them.
-- **Narrow network surface.** The application's only outbound data dependency is the loopback interface. Network policy can pin the sidecar's egress to the cluster endpoint, plus the snapshot bucket when the sidecar bootstraps from snapshots.
+- **Narrow network surface.** The application's only outbound data dependency is the loopback interface. Network policy can pin the sidecar's egress to the cluster endpoint.
 - **Per-application data views.** Sidecars can be specialized per application class or per tenant. A customer-service agent, a fraud-review agent, and an internal dashboard can each run with different spicepods pointing at different slices of the same cluster. This is physical isolation, not policy-based filtering on a shared database. See [Multi-Tenant AI Agents](/docs/use-cases/ai/multi-tenant-agents).
 - **Bounded resource use.** A rogue query plan or runaway loop exhausts the sidecar's local memory and CPU budget, not the cluster's and not the origin database's.
 - **Local inference.** Sidecars can serve [LLM inference and tool calls](../../features/large-language-models) on loopback so sensitive prompts and retrieved context stay in the pod. Heavier models can still be routed to the cluster.
@@ -79,7 +79,7 @@ Useful cache knobs in this topology:
 
 Refreshing from upstream sources, running Cayenne acceleration on large Iceberg tables, and keeping CDC streams connected are resource-intensive. Doing any of that *N* times for *N* sidecars is wasteful and often infeasible — source systems have connection limits, and per-pod CDC multiplies cloud cost with fleet size.
 
-The cluster ingests each dataset once and produces one authoritative materialization. Source load is bounded by cluster size, not fleet size. A new pod's sidecar pulls its working set from the cluster (or from an [acceleration snapshot](../../features/data-acceleration/snapshots)) rather than re-scanning the source, so new nodes are operational in seconds.
+The cluster ingests each dataset once and produces one authoritative materialization. Source load is bounded by cluster size, not fleet size. A new pod's sidecar pulls its working set from the cluster rather than re-scanning the source, so new nodes are operational in seconds.
 
 Sidecars stay lightweight because they do **not** own ingest:
 
@@ -108,16 +108,9 @@ Kubernetes is the most common place to run this topology, but it is not required
 
 ### Acceleration snapshots
 
-The cluster-sidecar split maps onto [acceleration snapshots](../../features/data-acceleration/snapshots) as a single-writer / many-reader topology:
+[Acceleration snapshots](../../features/data-acceleration/snapshots#removal) are disabled in v2.5, and Spice ignores snapshot settings with a warning. A sidecar loads its working set from the cluster, so it needs no snapshot to start. To serve one acceleration from several instances without the cluster, see [Share an acceleration between instances](../../features/data-acceleration/snapshots#share-an-acceleration-between-instances).
 
-- The **cluster** is the single writer (`snapshots: create_only`). After each refresh it uploads a snapshot to object storage. It never downloads snapshots on startup; it always refreshes from the source.
-- Each **sidecar** is a reader (`snapshots: bootstrap_only`). On startup — or when ephemeral NVMe is recycled — the sidecar downloads the most recent snapshot and is immediately ready. It never writes snapshots back.
-
-This avoids snapshot conflicts, keeps the cluster as the authoritative refresh point, and gives every sidecar a warm start from the same materialization. For CDC-backed datasets with large initial state, the difference between a snapshot bootstrap and a full re-sync can be seconds versus minutes.
-
-Use the same engine on the sidecar as on the cluster when snapshots are in play. A snapshot restores only into an acceleration of the engine that created it: a sidecar on another engine skips the cluster's snapshots and loads its working set from the cluster instead. Use [Cayenne](../../components/data-accelerators/cayenne) in `mode: file` on both; acceleration engines other than Cayenne are deprecated and will be removed in v2.5 (see the [Cayenne migration guide](../../components/data-accelerators/cayenne/migration)).
-
-Acceleration snapshots are available in [Spice.ai Enterprise](https://spice.ai/docs/enterprise/getting-started/distributions). The examples below set the snapshot location on each dataset with `snapshots_location` and `snapshots_params`, which require Spice v2.4.0 or later; the top-level `snapshots` section is deprecated (see [Migrate from the top-level `snapshots` section](../../features/data-acceleration/snapshots#migrate-from-the-top-level-snapshots-section)).
+Use [Cayenne](../../components/data-accelerators/cayenne) in `mode: file` on the cluster and on each sidecar. v2.5 removed the other acceleration engines (see the [Cayenne migration guide](../../components/data-accelerators/cayenne/migration)).
 
 For production Spicepod and Helm reference configurations, see [Read/Write Separation](/docs/deployment/read-write-separation).
 
@@ -155,10 +148,6 @@ datasets:
       engine: cayenne
       mode: file
       refresh_mode: changes
-      snapshots: create_only
-      snapshots_location: s3://my-bucket/spice-snapshots/
-      snapshots_params:
-        s3_auth: iam_role
       primary_key: id
 
   - from: s3://lakehouse/events/
@@ -172,10 +161,6 @@ datasets:
       mode: file
       refresh_mode: append
       refresh_check_interval: 15m
-      snapshots: create_only
-      snapshots_location: s3://my-bucket/spice-snapshots/
-      snapshots_params:
-        s3_auth: iam_role
 ```
 
 The sidecar is much smaller. It pulls from the cluster, keeps a working-set engine local, and caches results. It holds no origin credentials.
@@ -205,10 +190,6 @@ datasets:
       mode: file
       refresh_mode: append
       refresh_check_interval: 10s
-      snapshots: bootstrap_only
-      snapshots_location: s3://my-bucket/spice-snapshots/
-      snapshots_params:
-        s3_auth: iam_role
 
   - from: spice.ai/<your-org>/<your-app>/datasets/events
     name: events
@@ -282,10 +263,10 @@ The same pattern — single ingestion path, per-pod sandboxing, tiered latency, 
 ## See also
 
 - [Localhost Latency at Scale: The Spice Cluster-Sidecar Architecture](https://spice.ai/blog/cluster-sidecar-architecture) — engineering walkthrough, request-path example, and FAQ.
-- [Read/Write Separation](/docs/deployment/read-write-separation) — production guide for splitting ingest from reads using shared acceleration snapshots, including Spicepod and Helm reference configurations.
+- [Read/Write Separation](/docs/deployment/read-write-separation) — production guide for splitting ingest from reads, including Spicepod and Helm reference configurations.
 - [Spice.ai Data Connector](../../components/data-connectors/spiceai) — how sidecars federate to a cluster or to Spice Cloud over Arrow Flight.
 - [Caching](../../features/caching) — results cache, stale-while-revalidate, and `Cache-Control`.
-- [Acceleration Snapshots](../../features/data-acceleration/snapshots) — warm-start file-mode accelerations from object storage.
+- [Acceleration Snapshots](../../features/data-acceleration/snapshots#removal) — disabled in v2.5, and how to share an acceleration between instances instead.
 - [Distributed Query](../../features/distributed-query) — Apache Ballista schedulers and executors on the cluster.
 - [Spice Cayenne](../../components/data-accelerators/cayenne) — cluster-side acceleration for datasets beyond 1 TB.
 - [Multi-Tenant AI Agents](/docs/use-cases/ai/multi-tenant-agents) — per-tenant isolation patterns that pair with this architecture.

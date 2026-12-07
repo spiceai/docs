@@ -38,6 +38,10 @@ The two tiers communicate through two channels:
 
 Most production deployments use both: snapshots for the steady-state working set, and live delegation for the long tail.
 
+:::note[Enterprise edition]
+Acceleration Snapshots are available in the Spice [Enterprise edition](https://spice.ai/docs/enterprise/getting-started/distributions). The open-source `spiced` build and the `spiceai/spiceai` image do not include them, and ignore snapshot settings with a warning, so the read instances in this guide need the Enterprise distribution.
+:::
+
 ```mermaid
 flowchart LR
     subgraph Sources["Data Sources"]
@@ -215,12 +219,13 @@ When a read instance starts:
 
 1. For each accelerated dataset, Spice checks for the local file (`duckdb_file` / `sqlite_file`).
 2. If absent and snapshots are enabled, Spice lists the snapshot prefix, downloads the newest snapshot for that dataset, and the dataset goes ready immediately.
-3. If no snapshot is found, behavior is governed by `bootstrap_on_failure_behavior`:
-   - `warn` (default) — boot empty and refresh from the source. Avoid in read-tier instances that should not have source access.
+3. If no snapshot exists yet, the dataset starts without one, whatever `bootstrap_on_failure_behavior` is set to.
+4. If a snapshot exists but downloading it fails, behavior is governed by `bootstrap_on_failure_behavior`:
+   - `warn` (default) — log a warning and continue without a snapshot. Avoid in read-tier instances that should not have source access.
    - `fallback` — try older snapshots until one loads.
-   - `retry` — keep retrying the newest snapshot.
+   - `retry` — keep retrying the download.
 
-For zero-source-credentials read instances, set `bootstrap_on_failure_behavior: fallback` or `retry` and ensure the dataset is **never** configured with usable source credentials.
+For zero-source-credentials read instances, set `bootstrap_on_failure_behavior: fallback` or `retry` and ensure the dataset is **never** configured with usable source credentials. Neither setting waits for a first snapshot, so start read instances only after the cluster has published one.
 
 Steady-state refresh on read instances is configured per dataset:
 
