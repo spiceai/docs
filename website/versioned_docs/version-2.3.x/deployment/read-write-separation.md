@@ -39,7 +39,7 @@ The two tiers communicate through two channels:
 Most production deployments use both: snapshots for the steady-state working set, and live delegation for the long tail.
 
 :::note[Enterprise edition]
-Acceleration Snapshots are available in the Spice [Enterprise edition](https://spice.ai/docs/enterprise/getting-started/distributions). The open-source `spiced` build and the `spiceai/spiceai` image do not include them, and ignore snapshot settings with a warning, so the read instances in this guide need the Enterprise distribution.
+Acceleration Snapshots are available in the Spice [Enterprise edition](https://spice.ai/docs/enterprise/getting-started/distributions). The open-source `spiced` build and the `spiceai/spiceai` image do not include them, and ignore snapshot settings with a warning, so both the cluster, which creates snapshots, and the read instances, which bootstrap from them, need the Enterprise distribution.
 :::
 
 ```mermaid
@@ -277,6 +277,8 @@ Whichever approach is chosen, treat schema changes as backward-compatible by def
 ## Deploy on Kubernetes
 
 The reference topology runs the cluster as a `StatefulSet` (or [`SpicepodSet`](https://docs.spice.ai/docs/enterprise/kubernetes-operator/spicepodset) on Spice.ai Enterprise) and the read instances as sidecars in application pods. Both use the same [Spice Helm chart](./kubernetes/helm).
+
+The examples below use the open-source `spiceai/spiceai:2.3.4` image, which runs without snapshots. For the snapshot workflow, replace it on both tiers with the Spice.ai Enterprise image from the [Enterprise distribution](https://spice.ai/docs/enterprise/getting-started/distributions): in the cluster release, set the chart's `image.repository` and `image.tag`, and `imagePullSecrets` when the registry needs credentials; in each application pod, set the sidecar container's `image` and the pod's `imagePullSecrets`.
 
 ### Cluster release
 
