@@ -321,7 +321,7 @@ The logs dataset requires Cayenne. A dataset with `otlp_logs: all` and another e
 
 The runtime decodes at most four OTLP exports at once, counting `POST /v1/metrics`, `POST /v1/logs`, and OTLP/gRPC metrics and logs exports together, which bounds the memory that concurrent exports use. A further export waits until a decode finishes, so a burst on one transport can delay exports on the other. A gzip body stops decompressing one byte past the 128 MiB limit and gets `413 Payload Too Large`. In v2.4.3 and earlier, every request in flight decoded at once, and a gzip body could use about twice the limit before it was refused.
 
-Both require write access when [API key authentication](../../api/auth/index.md) is enabled. For example, an OpenTelemetry Collector:
+Both require write access when [API key authentication](../../api/auth/index.md) is enabled. Without `runtime.auth`, a listener bound beyond loopback, such as `0.0.0.0`, refuses an export that carries no credentials, so a collector on another host needs `runtime.auth` and a read-write key ([Runtimes without authentication](../../api/auth/index.md#runtimes-without-authentication)). For example, an OpenTelemetry Collector:
 
 ```yaml
 receivers:
@@ -347,7 +347,7 @@ service:
 | No dataset has `otlp_logs: all` | `UNIMPLEMENTED` | 501 |
 | The logs dataset is still loading (for example during startup), or a write failed | `UNAVAILABLE` | 503 — exporters retry |
 | Malformed body, every record rejected (below), or an export that expands past 512 MiB of string data | `INVALID_ARGUMENT` | 400 |
-| API key without write access | `PERMISSION_DENIED` | 403 |
+| API key without write access, or no credentials on a listener beyond loopback without `runtime.auth` | `PERMISSION_DENIED` | 403 |
 
 Resource and scope attributes are stored on every record, so an export can expand well past its size on the wire. An export whose records together expand past 512 MiB of string data is rejected with `INVALID_ARGUMENT` (HTTP `400`), and the message asks the exporter to send its records in smaller exports: `The OpenTelemetry logs export expands to more than 536870912 string bytes, with resource and scope attributes repeated on every record; send its records in smaller exports`.
 

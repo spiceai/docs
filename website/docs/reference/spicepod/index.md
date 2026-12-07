@@ -18,6 +18,14 @@ Readers who are new to YAML can find a primer in "[Learn YAML in Y minutes](http
 
 :::
 
+A manifest can reuse a node with YAML [anchors and aliases](https://yaml.org/spec/1.2.2/#anchors-and-aliases), which copy the anchored node each place an alias names it. A Spicepod file, the root `spicepod.yaml` or a [dependency's](#dependencies), whose aliases would make loading copy more than 1,000,000 nodes and characters is refused, with an error that ends:
+
+```text
+loading the YAML would copy more than 1000000 nodes and characters for its anchors and aliases: anchor smaller nodes or use fewer aliases
+```
+
+Each node counts one, and a scalar also counts the length of its text. The limit keeps a small file from expanding past the host's memory while it loads.
+
 ## `version`
 
 The version of the Spicepod manifest. The current version is `v2`.
@@ -262,6 +270,14 @@ ERROR runtime: Failed to load tool 'fetch' from Spicepod dependency 'acme/suppor
 ```
 
 A mapping entry accepts only `from` and `trust`. Another key, or a `trust` value other than `restricted` or `full`, is an error. In v2.4.x and earlier, `dependencies` accepted only the short form and had no trust levels.
+
+The runtime keeps one component per name, so a dependency cannot declare a component under a name that `spicepod.yaml`, or a dependency listed before it, already uses. The runtime does not start, and the error names both components and the Spicepods that declare them:
+
+```text
+<Spicepod> declares <component>, but <other Spicepod> already declares <component>, and the runtime keeps one component per name: rename one of them.
+```
+
+Names are compared the way the runtime resolves them. Dataset and view names are table names: a name without a schema is in `public`, and unquoted parts ignore case. Models, workers, and rerankers share one set of names, and scalar functions share the set of tool names. Other names ignore case. In v2.4.3 and earlier, the runtime started with such a name and kept only one of the two components.
 
 ## `views` {#views}
 

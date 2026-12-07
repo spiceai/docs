@@ -68,6 +68,14 @@ datasets:
       mode: file
 ```
 
+One instance at a time writes each dataset's acceleration. Every other instance refuses a change to the acceleration before it changes anything: a SQL `INSERT`, `UPDATE`, or `DELETE` on a dataset whose [`acceleration.write_mode`](../../reference/spicepod/datasets.md#accelerationwrite_mode) is `write_back` or `acceleration`, and a push to `POST /v1/datasets/{name}/cdc` for a `from: cdc:` dataset, which answers `409 Conflict`. Both name the instance that writes the dataset:
+
+```text
+Failed to write dataset 'orders' (cayenne): instance 'spice-b' writes it, so this instance accepts no change to it and nothing was changed. Send the write to instance 'spice-b'; `/v1/datasets?status=true` shows each dataset's writer. See: https://spiceai.org/docs/components/data-accelerators/cayenne
+```
+
+When no instance holds the dataset's writer lease yet, the message says "another Spice instance" in place of the instance name. A write to a dataset with the default `write_mode: write_through` changes only the source, so every instance accepts it, and the writer's refresh or change stream brings the rows into the acceleration.
+
 ### What happens to existing snapshots
 
 A v2.5 runtime does not read, change, or delete the snapshot files that earlier releases wrote under the snapshot location, which is the `snapshots/` folder of `runtime.state.location` unless the Spicepod set `snapshots_location` or the top-level `snapshots.location`. Delete them with the object store's own tools once no v2.4 instance reads them.
