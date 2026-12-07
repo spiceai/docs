@@ -141,17 +141,15 @@ tools:
 
 ### Allowed Hosts
 
-By default the `/v1/mcp` endpoint only accepts requests with a `Host` header matching `localhost`, `127.0.0.1`, or `::1` to prevent DNS rebinding attacks. To allow additional hosts, configure [`runtime.mcp.allowed_hosts`](../../reference/spicepod/runtime#runtimemcp):
+`/v1/mcp` follows the HTTP API's [`runtime.allowed_hosts`](../../reference/spicepod/runtime#allowed_hosts) rule, which defends against DNS rebinding. Because the endpoint requires `runtime.auth`, it answers to any `Host` until `runtime.allowed_hosts` is set. Once it is set, the endpoint answers only to IP addresses, local names, and the listed names:
 
 ```yaml
 runtime:
-  mcp:
-    allowed_hosts:
-      - localhost
-      - my-host.internal:8090
+  allowed_hosts:
+    - my-host.internal:8090
 ```
 
-Set `allowed_hosts: ["*"]` to disable host checking entirely. An empty list (`allowed_hosts: []`) uses the localhost defaults; it does not disable the check.
+`runtime.mcp.allowed_hosts` is deprecated, and Spice uses it as `runtime.allowed_hosts` when that is not set. In v2.4.3 and earlier, `/v1/mcp` accepted only `localhost`, `127.0.0.1`, and `::1` unless `runtime.mcp.allowed_hosts` listed more.
 
 ### Allowed Origins
 

@@ -1249,34 +1249,9 @@ The endpoint is dual-era: it serves the [`2026-07-28`](https://modelcontextproto
 Use [`runtime.allowed_hosts`](#allowed_hosts), which applies to the whole HTTP API, `/v1/mcp` included. When `runtime.allowed_hosts` is not set, Spice uses `runtime.mcp.allowed_hosts` in its place. Setting both is a configuration error.
 :::
 
-Controls which `Host` header values are accepted on the `/v1/mcp` endpoint. This prevents [DNS rebinding](https://en.wikipedia.org/wiki/DNS_rebinding) attacks against the MCP server.
+It takes the same entries as `runtime.allowed_hosts` and, like it, applies to every HTTP route, not only `/v1/mcp`. Even with a list, the HTTP API answers to IP addresses and local names (`localhost`, names under `.localhost`), as [`runtime.allowed_hosts`](#allowed_hosts) describes. `/v1/mcp` requires `runtime.auth`, so on a runtime that serves it, the `Host` header is checked only when one of the two lists is set.
 
-| Behavior | Configuration |
-| --- | --- |
-| **Default** (not set, or an empty list `[]`) | Only `localhost`, `127.0.0.1`, and `::1` are permitted. Requests with any other `Host` value receive `403 Forbidden`. |
-| **Explicit list** | Replaces the defaults entirely. Only the listed hosts are accepted. |
-| **Wildcard** (`["*"]`) | Disables host checking — all `Host` header values are accepted. |
-
-```yaml
-runtime:
-  mcp:
-    allowed_hosts:
-      - localhost
-      - my-host.internal:8090
-```
-
-To disable host checking entirely:
-
-```yaml
-runtime:
-  mcp:
-    allowed_hosts:
-      - "*"
-```
-
-Each entry can be a bare hostname (`example.com`), a host-port pair (`example.com:8090`), or a full origin URL (`https://example.com`).
-
-Only `["*"]` disables the check. An empty list (`allowed_hosts: []`) uses the defaults. In `v2.4.0-rc.1`, an empty list disabled host checking; set `allowed_hosts: ["*"]` to keep that behavior.
+In v2.4.3 and earlier, `runtime.mcp.allowed_hosts` applied only to `/v1/mcp`, and the endpoint accepted only `localhost`, `127.0.0.1`, and `::1` when it was not set.
 
 ## `runtime.ready_state`
 
