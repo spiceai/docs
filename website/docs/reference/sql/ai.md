@@ -226,6 +226,18 @@ embed(text, model_name)
 - For a scalar string input: `List<Float32>` — a single embedding vector.
 - For an array of strings: `List<List<Float32>>` — one embedding vector per element, preserving the input length. NULL input elements produce NULL output elements.
 
+### Limits
+
+A list argument holds at most 2,048 texts, the same limit as the [OpenAI embeddings API](https://platform.openai.com/docs/api-reference/embeddings/create). A longer list fails the query before any text is embedded:
+
+```text
+embed: the list has 3000 items, and one call may embed at most 2048. Split the list across calls.
+```
+
+A column of texts, as in `embed(content, 'xl_embed')`, has no such limit: Spice sends its texts to the model at most 8,192 at a time, the default query batch size, so a batch of the default size is one model call.
+
+In v2.4.3 and earlier, `embed()` had no list limit and sent every text of a list or a batch to the model in one call.
+
 ### Configuration
 
 Embedding models must be configured in `spicepod.yaml`. See [Embeddings](../../features/embeddings) for configuration details.
