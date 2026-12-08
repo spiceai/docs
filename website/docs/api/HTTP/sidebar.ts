@@ -212,7 +212,7 @@ const sidebar: SidebarsConfig = {
           type: "doc",
           id: "api/HTTP/generate-package",
           label: "Generate Package",
-          className: "api-method post",
+          className: "menu__list-item--deprecated api-method post",
         },
         {
           type: "doc",
