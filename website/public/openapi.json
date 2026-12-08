@@ -1539,7 +1539,7 @@
             "name": "Accept",
             "in": "header",
             "description": "The format of the response, one of 'text/markdown' (default), 'text/plain', or 'application/json'.",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -1695,19 +1695,19 @@
                             "function": "vector_search",
                             "syntax": "vector_search(sales.orders, 'query text', customer_id)",
                             "model": "embed_model",
-                            "engine": "s3_vectors",
+                            "engine": "duckdb_vector_index",
                             "row_id_columns": [
                               "order_id"
                             ],
                             "vector_size": 384,
                             "chunked": false,
                             "index": {
-                              "name": "s3_vector_index",
+                              "name": "duckdb_vector_index",
                               "columns": [
                                 "customer_id",
                                 "order_id"
                               ],
-                              "kind": "s3_vector_index",
+                              "kind": "duckdb_vector_index",
                               "source": "runtime_index"
                             },
                             "required_columns": [
@@ -9156,47 +9156,36 @@
         "type": "object",
         "description": "Image generation tool definition.",
         "properties": {
-          "action": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ImageGenActionEnum",
-                "description": "Whether to generate a new image or edit an existing image. Default: `auto`."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "background": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ImageGenToolBackground",
-                "description": "Background type for the generated image. One of `transparent`,\n`opaque`, or `auto`. Default: `auto`."
+                "type": "null"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ImageGenToolBackground",
+                "description": "Background type for the generated image. One of `transparent`,\n`opaque`, or `auto`. Default: `auto`."
               }
             ]
           },
           "input_fidelity": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/InputFidelity",
-                "description": "Control how much effort the model will exert to match the style and features, especially facial features,\nof input images. This parameter is only supported for `gpt-image-1`. Unsupported\nfor `gpt-image-1-mini`. Supports `high` and `low`. Defaults to `low`."
+                "type": "null"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/InputFidelity",
+                "description": "Control how much effort the model will exert to match the style and features, especially facial features,\nof input images. This parameter is only supported for `gpt-image-1`. Unsupported\nfor `gpt-image-1-mini`. Supports `high` and `low`. Defaults to `low`."
               }
             ]
           },
           "input_image_mask": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ImageGenToolInputImageMask",
-                "description": "Optional mask for inpainting. Contains `image_url`\n(string, optional) and `file_id` (string, optional)."
+                "type": "null"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ImageGenToolInputImageMask",
+                "description": "Optional mask for inpainting. Contains `image_url`\n(string, optional) and `file_id` (string, optional)."
               }
             ]
           },
@@ -9210,11 +9199,11 @@
           "moderation": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ImageGenToolModeration",
-                "description": "Moderation level for the generated image. Default: `auto`."
+                "type": "null"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ImageGenToolModeration",
+                "description": "Moderation level for the generated image. Default: `auto`."
               }
             ]
           },
@@ -9230,11 +9219,11 @@
           "output_format": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ImageGenToolOutputFormat",
-                "description": "The output format of the generated image. One of `png`, `webp`, or\n`jpeg`. Default: `png`."
+                "type": "null"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ImageGenToolOutputFormat",
+                "description": "The output format of the generated image. One of `png`, `webp`, or\n`jpeg`. Default: `png`."
               }
             ]
           },
@@ -9250,22 +9239,22 @@
           "quality": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ImageGenToolQuality",
-                "description": "The quality of the generated image. One of `low`, `medium`, `high`,\nor `auto`. Default: `auto`."
+                "type": "null"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ImageGenToolQuality",
+                "description": "The quality of the generated image. One of `low`, `medium`, `high`,\nor `auto`. Default: `auto`."
               }
             ]
           },
           "size": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ImageGenToolSize",
-                "description": "The size of the generated images. For `gpt-image-2` and\n`gpt-image-2-2026-04-21`, arbitrary resolutions are supported as\n`WIDTHxHEIGHT` strings, for example `1536x864`. Width and height\nmust both be divisible by 16 and the requested aspect ratio must be\nbetween 1:3 and 3:1. Resolutions above `2560x1440` are experimental,\nand the maximum supported resolution is `3840x2160`. The requested\nsize must also satisfy the model's current pixel and edge limits.\nThe standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are\nsupported by the GPT image models; `auto` is supported for models\nthat allow automatic sizing. For `dall-e-2`, use one of `256x256`,\n`512x512`, or `1024x1024`. For `dall-e-3`, use one of `1024x1024`,\n`1792x1024`, or `1024x1792`."
+                "type": "null"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ImageGenToolSize",
+                "description": "The size of the generated image. One of `1024x1024`, `1024x1536`,\n`1536x1024`, or `auto`. Default: `auto`."
               }
             ]
           }
