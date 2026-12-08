@@ -190,6 +190,35 @@ The `from` field specifies the transport mechanism for the MCP tool:
 - **Streamable HTTP**: Use an HTTP URL pointing to the MCP endpoint (e.g., `http://localhost:8090/v1/mcp`).
 - **Stdio**: Use commands like `mcp:npx` or `mcp:docker`. Additional arguments can be passed via `params.mcp_args`.
 
+### `access` and `read_only_tools`
+
+Spice treats every tool of an MCP server as [read-write](../../api/auth/index.md#tools-that-need-a-read-write-key), because it cannot verify what the server's tools do, so only callers with write access may call them. When the server's tools only read, declare it so that read-only callers can call them too:
+
+- `access: read` declares that every tool of the server only reads.
+- `read_only_tools` lists the server's tools that only read, by the names the server reports, on a tool with `access: read_write`, the default. `*` matches any run of characters. A tool the list does not match stays read-write.
+
+```yaml
+tools:
+  - name: docs
+    from: mcp:https://docs.example.com/mcp
+    access: read
+  - name: tickets
+    from: mcp:https://tickets.example.com/mcp
+    read_only_tools: [search_*, get_ticket]
+```
+
+Spice does not verify the declaration, so declare a tool read-only only when it changes nothing. The tool fails to load when `access` is `read_write_create`, when `read_only_tools` is set beside `access: read`, or when either field is set on a built-in tool, whose access is fixed:
+
+```text
+Failed to load tool 'docs' (mcp): `read_only_tools` lists the read-only exceptions to `access: read_write`, and tool 'docs' sets `access: read`, so every tool already only reads. Remove `read_only_tools` or set `access: read_write`. See: https://spiceai.org/docs/components/tools
+```
+
+A `read_only_tools` entry that matches no tool the server reports logs a warning:
+
+```text
+Tool 'tickets' (mcp): `read_only_tools` entry 'get_ticket' matches no tool the server reports, so it has no effect. Check the server's tool names. See: https://spiceai.org/docs/components/tools
+```
+
 ### `params`
 
 The `params` field provides additional configuration for MCP tools.
