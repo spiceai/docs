@@ -59,6 +59,14 @@ datasets:
 
 In this example, full-text search indexing is enabled on both the `title` and `body` columns using the default Tantivy engine. The `row_id` specifies a unique identifier for referencing search results and retrieving additional data.
 
+On a dataset with `refresh_mode: changes`, the built-in index removes a deleted row's document by its `row_id` columns, which the change stream must carry with each delete. Set `row_id` to the dataset's primary key. When a source delete arrives without one of the `row_id` columns, the change stream stops and the dataset reports this error:
+
+```text
+Full text search removes a deleted row's document by its `row_id` column(s) `id`, which the change stream's keys do not include. Set `row_id` to the dataset's primary key. See: https://spiceai.org/docs/features/search/full-text
+```
+
+In v2.4.3 and earlier, such a delete removed the row from the table but not from the index, and `text_search` kept returning the deleted row.
+
 ### Index Storage
 
 By default the built-in Tantivy index is held in memory and rebuilt on every start. Set `index_store: file` on a column to persist it to disk instead, so a restart reopens the existing index rather than re-indexing the dataset:

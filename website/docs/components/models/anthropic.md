@@ -40,6 +40,10 @@ A `developer` message is sent to Anthropic as system text, together with the req
 
 In v2.4.3 and earlier, Spice ignored a request's `max_tokens` for Anthropic models, and a request with a `developer` message failed with `Developer message not supported`.
 
+## Reasoning
+
+When an Anthropic model returns thinking, Spice returns its text in `reasoning_content`, apart from the answer in `content`: in `choices[].message.reasoning_content` when the response is not streamed, and in `choices[].delta.reasoning_content` when it is. A non-streamed response joins the text of its `thinking` blocks without a separator, as a client joins the streamed fragments. A streamed chunk carries reasoning or answer text, never both, and an empty `thinking_delta` sends no chunk. `redacted_thinking` blocks, which are encrypted and carry no text, and thinking signatures are not returned. A response with no thinking text has no `reasoning_content`. In v2.4.3 and earlier, Spice discarded thinking in both modes.
+
 ## Parallel Tool Calls
 
 `parallel_tool_calls` defaults to `true`, as it does for OpenAI models, so an Anthropic model can call more than one tool in a single response. Set `parallel_tool_calls: false` in the request, or as the `anthropic_parallel_tool_calls` [parameter override](../../features/large-language-models/parameter_overrides), to ask for at most one tool call per response. Spice sends it to Anthropic as `disable_parallel_tool_use: true` on the request's `tool_choice`. `parallel_tool_calls` has no effect on a request that offers no tools or sets `tool_choice` to `none`, because Spice sends no `tool_choice` for it.

@@ -87,6 +87,8 @@ datasets:
 POST /v1/datasets/{name}/cdc
 ```
 
+`{name}` resolves as a table name does in SQL, in the `spice` catalog and the `public` schema: `orders`, `public.orders`, and `spice.public.orders` name the same dataset, and `archive.orders` names a different one. A change is applied only to the dataset that `{name}` resolves to, and a name that resolves to no `cdc:` dataset gets `404`. In v2.4.3 and earlier, when two datasets had the same table name, such as `orders` and `archive.orders`, a change posted to one could be applied to the other.
+
 The endpoint accepts JSON or Avro, selected by the `Content-Type` header:
 
 | Content-Type | Body |
