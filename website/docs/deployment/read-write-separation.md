@@ -269,7 +269,7 @@ Use either path when it fits the workload. Neither path bootstraps a file-mode a
 The cluster and the read instances share dataset _names_ but not full Spicepods. Two patterns work well:
 
 - **Fork two Spicepods from a common base.** Keep `datasets:` definitions in a shared file and merge the cluster-only and read-only fields at deploy time (Helm value overlays, Kustomize, Jsonnet).
-- **Single Spicepod, role-based behavior.** Use [Spicepod includes](https://docs.spice.ai/docs/reference/spicepod/dependencies) and environment-specific values to switch `snapshots: enabled` (cluster) vs `snapshots: bootstrap_only` (reads) per role.
+- **Single Spicepod, role-based behavior.** Use [Spicepod dependencies](../reference/spicepod#dependencies) and environment-specific values to switch `snapshots: enabled` (cluster) vs `snapshots: bootstrap_only` (reads) per role.
 
 Whichever approach is chosen, treat schema changes as backward-compatible by default — read instances may be running snapshots from a previous cluster version during a rollout.
 
