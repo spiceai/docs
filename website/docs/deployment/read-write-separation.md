@@ -24,6 +24,10 @@ tags:
   - helm
 ---
 
+:::warning[Snapshots are disabled in v2.5]
+Acceleration snapshots are disabled in v2.5, and Spice ignores snapshot settings with a warning, so the snapshot steps on this page do not apply to this release. See [Removal](../features/data-acceleration/snapshots#removal) for what replaces them, and [Share an acceleration between instances](../features/data-acceleration/snapshots#share-an-acceleration-between-instances). Select v2.4 in the version menu for the snapshot workflow.
+:::
+
 Production data and AI applications typically have two very different workloads on the same data:
 
 - **Writes / ingest** — pulling from source systems, normalizing, accelerating, indexing, and refreshing. CPU-, network-, and memory-heavy. Bursty. Doesn't need to be co-located with the application.

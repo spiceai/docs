@@ -86,7 +86,7 @@ File-mode Cayenne accelerations and query spill run at the per-I/O latency of th
 
 | Data                                              | Recommendation                                                                                                                                                       |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Acceleration files                                | A local NVMe PersistentVolume (`local-storage` class via the Local Volume Static Provisioner) with `stateful.enabled: true`; pair with [snapshots](../features/data-acceleration/snapshots) so a rescheduled pod bootstraps instead of refreshing. Network block storage (`io2` Block Express, Premium SSD v2, Hyperdisk Extreme, then `gp3`) when the volume must follow the pod. |
+| Acceleration files                                | A local NVMe PersistentVolume (`local-storage` class via the Local Volume Static Provisioner) with `stateful.enabled: true`; Network block storage (`io2` Block Express, Premium SSD v2, Hyperdisk Extreme, then `gp3`) when the volume must follow the pod. |
 | Spill (`runtime.query.temp_directory`)            | A directory on the same local NVMe volume. Never an `emptyDir` with `medium: Memory` — its files count against the container's memory limit.                          |
 | Network file systems (EFS, Azure Files, Filestore, NFS) | Not recommended for either.                                                                                                                                      |
 
