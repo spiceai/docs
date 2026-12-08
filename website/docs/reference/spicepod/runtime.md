@@ -12,7 +12,7 @@ Editing a Spicepod on disk reloads it into the running process, but **most of `r
 
 **Applied when `spiced` starts — a reload logs a warning and the previous value stays in effect:**
 
-`runtime.auth` · `runtime.caching` · `runtime.cors` · `runtime.cpu` · `runtime.dataset_load_parallelism` · `runtime.mcp` · `runtime.metrics` · `runtime.output_level` · `runtime.query` · `runtime.ready_state` · `runtime.scheduler` · `runtime.state` · `runtime.task_history` · `runtime.telemetry` · `runtime.tls` · `runtime.tracing`
+`runtime.allowed_hosts` · `runtime.auth` · `runtime.caching` · `runtime.cors` · `runtime.cpu` · `runtime.dataset_load_parallelism` · `runtime.mcp` · `runtime.metrics` · `runtime.output_level` · `runtime.query` · `runtime.ready_state` · `runtime.scheduler` · `runtime.state` · `runtime.task_history` · `runtime.telemetry` · `runtime.tls` · `runtime.tracing`
 
 **Applied when `spiced` starts, except for components the same reload recreates** — a connector rebuilt by the reload reads the new value, while the process-wide use of it does not change until a restart:
 
@@ -33,6 +33,34 @@ The three per-request settings sit inside otherwise start-time-only sections. Ch
 :::note
 `runtime.tls` certificate and CA **files** are separately hot-reloadable without a restart — see [Certificate Hot-Reload](#certificate-hot-reload). Inline PEM material is loaded once at startup.
 :::
+
+## `runtime.allowed_hosts` {#allowed_hosts}
+
+The host names the HTTP API answers to, in addition to IP addresses and local names. It defends against [DNS rebinding](https://en.wikipedia.org/wiki/DNS_rebinding) and applies to every HTTP route, `/v1/mcp` included. Flight is unaffected.
+
+```yaml
+runtime:
+  allowed_hosts:
+    - spice.internal
+    - .corp.example
+```
+
+Each entry is a host name (`spice.internal`), a host and port (`spice.internal:8090`), a URL, or a name with a leading dot (`.corp.example`), which also matches every name under it. `*` answers to any host.
+
+| Runtime | `Host` values the HTTP API answers to |
+| --- | --- |
+| Without authentication (no [`runtime.auth`](#runtimeauth), and [`runtime.tls.client_auth_mode`](#runtimetlsclient_auth_mode) not `required`) | IP addresses, `localhost`, names under `.localhost`, and the names in `runtime.allowed_hosts`. |
+| With authentication | Any host when `runtime.allowed_hosts` is not set. When it is set, IP addresses, local names, and the names in it. |
+
+A request addressed to any other host gets `403 Forbidden`, with a body that names the host:
+
+```json
+{"error":"Host 'spice.example.com' is not allowed: this runtime requires no authentication, so it answers only to IP addresses, localhost and the names in `runtime.allowed_hosts`. Add 'spice.example.com' to `runtime.allowed_hosts`, or configure `runtime.auth`. See https://spiceai.org/docs/reference/spicepod/runtime#allowed_hosts"}
+```
+
+A runtime without authentication also checks the `Origin` header that browsers send. It accepts a browser request only from a local origin (`http` or `https` on `localhost` or a loopback address), or, when [`runtime.cors.enabled`](#runtimecorsenabled) is `true`, only from an origin in `runtime.cors.allowed_origins`. Any other origin gets `403 Forbidden`. A request without an `Origin` header, such as one from `curl` or an SDK, is not checked.
+
+A runtime without authentication that clients reach by a DNS name, such as a Kubernetes Service name, needs that name in `runtime.allowed_hosts`. `runtime.allowed_hosts` replaces the deprecated [`runtime.mcp.allowed_hosts`](#runtimemcpallowed_hosts), which Spice uses in its place when `runtime.allowed_hosts` is not set. Setting both is a configuration error.
 
 ## `runtime.auth`
 
@@ -935,6 +963,21 @@ runtime:
 
 Enables or disables runtime telemetry collection. Defaults to `true`.
 
+### `runtime.telemetry.user_agent_collection`
+
+Whether Spice reads the `User-Agent` header of each request. Defaults to `full`.
+
+| Value | Description |
+| --- | --- |
+| `full` (default) | Spice parses each request's `User-Agent`. When it names a recognized Spice client, request metrics carry a `client` dimension with that client, and `runtime`, `runtime_version`, and `runtime_system` dimensions. |
+| `disabled` | Spice ignores the `User-Agent` header, and request metrics carry none of these dimensions. |
+
+```yaml
+runtime:
+  telemetry:
+    user_agent_collection: disabled
+```
+
 ### `runtime.telemetry.metric_prefix` {#runtimetelemetrymetric_prefix}
 
 Optional string prepended to every exported metric name. Useful for namespacing Spice metrics in shared backends (e.g. Datadog, Grafana Cloud, New Relic) so they do not collide with metrics from other services. Defaults to no prefix.
@@ -1202,34 +1245,13 @@ The endpoint is dual-era: it serves the [`2026-07-28`](https://modelcontextproto
 
 ### `runtime.mcp.allowed_hosts`
 
-Controls which `Host` header values are accepted on the `/v1/mcp` endpoint. This prevents [DNS rebinding](https://en.wikipedia.org/wiki/DNS_rebinding) attacks against the MCP server.
+:::warning[Deprecated]
+Use [`runtime.allowed_hosts`](#allowed_hosts), which applies to the whole HTTP API, `/v1/mcp` included. When `runtime.allowed_hosts` is not set, Spice uses `runtime.mcp.allowed_hosts` in its place. Setting both is a configuration error.
+:::
 
-| Behavior | Configuration |
-| --- | --- |
-| **Default** (not set, or an empty list `[]`) | Only `localhost`, `127.0.0.1`, and `::1` are permitted. Requests with any other `Host` value receive `403 Forbidden`. |
-| **Explicit list** | Replaces the defaults entirely. Only the listed hosts are accepted. |
-| **Wildcard** (`["*"]`) | Disables host checking — all `Host` header values are accepted. |
+It takes the same entries as `runtime.allowed_hosts` and, like it, applies to every HTTP route, not only `/v1/mcp`. Even with a list, the HTTP API answers to IP addresses and local names (`localhost`, names under `.localhost`), as [`runtime.allowed_hosts`](#allowed_hosts) describes. `/v1/mcp` requires `runtime.auth`, so on a runtime that serves it, the `Host` header is checked only when one of the two lists is set.
 
-```yaml
-runtime:
-  mcp:
-    allowed_hosts:
-      - localhost
-      - my-host.internal:8090
-```
-
-To disable host checking entirely:
-
-```yaml
-runtime:
-  mcp:
-    allowed_hosts:
-      - "*"
-```
-
-Each entry can be a bare hostname (`example.com`), a host-port pair (`example.com:8090`), or a full origin URL (`https://example.com`).
-
-Only `["*"]` disables the check. An empty list (`allowed_hosts: []`) uses the defaults. In `v2.4.0-rc.1`, an empty list disabled host checking; set `allowed_hosts: ["*"]` to keep that behavior.
+In v2.4.3 and earlier, `runtime.mcp.allowed_hosts` applied only to `/v1/mcp`, and the endpoint accepted only `localhost`, `127.0.0.1`, and `::1` when it was not set.
 
 ## `runtime.ready_state`
 
