@@ -42,6 +42,24 @@ To run a vector search, embeddings must be defined for the relevant columns in y
 
 For detailed instructions and examples on running vector searches, refer to the [Vector-Based Search documentation](search/vector-search).
 
+## Generating Embeddings over HTTP
+
+[`POST /v1/embeddings`](../api/HTTP/post-embeddings) generates embeddings with an embedding model defined in the Spicepod, using the OpenAI embeddings request format:
+
+```bash
+curl -s http://localhost:8090/v1/embeddings \
+  -H 'Content-Type: application/json' \
+  -d '{"model": "local_embedding_model", "input": ["first text", "second text"]}'
+```
+
+A request embeds at most 2048 inputs, the same limit as OpenAI's embeddings API. A string or a single token array is one input, and each item of a list is one input. A request with more inputs is refused with `400` before any model runs:
+
+```text
+`input` has 2049 items, and a request may embed at most 2048. Split the input across requests.
+```
+
+In v2.4.3 and earlier, the endpoint accepted any number of inputs in one request.
+
 ## Generating Embeddings in Queries
 
 The [`embed()` scalar function](../reference/sql/scalar_functions#ai-and-embed) generates embeddings directly within SQL queries. This function can process both single text strings and arrays of text, making it useful for ad-hoc embedding generation and comparison operations.

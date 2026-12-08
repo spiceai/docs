@@ -203,6 +203,7 @@ EXPLAIN SELECT count(id) FROM my_dataset;
 
 - In open source, distributed query targets partitioned data lake sources (e.g. Parquet, Delta Lake, Iceberg) and unaccelerated [HTTP/HTTPS](../../components/data-connectors/https/index.md) datasets, whose scan each executor issues with its own client, credentials and headers, preserving the connector's pagination. Distributing **accelerated** datasets across executors is a Spice.ai Enterprise feature (see below).
 - As a preview feature, clusters may encounter stability or performance issues.
+- An accelerated dataset or view without `partition_by` is not partition-sharded. Each executor loads it whole, and a query over `/v1/sql` or Flight SQL reads it from one executor. The scheduler starts with such accelerations and logs their names at `info`, and an acceleration with `enabled: false` is ignored. Async queries reject them (see [Defaults and Limitations](#defaults-and-limitations)). In v2.4.3 and earlier, the scheduler refused to start with an error that the dataset `has no partition keys configured`.
 
 :::
 
