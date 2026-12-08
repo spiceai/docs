@@ -1096,7 +1096,7 @@
             "description": "The parent namespace from which to retrieve child namespaces.",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Namespace"
+              "type": "string"
             }
           }
         ],
@@ -1110,17 +1110,13 @@
                 },
                 "example": {
                   "namespaces": [
-                    {
-                      "parts": [
-                        "catalog_a"
-                      ]
-                    },
-                    {
-                      "parts": [
-                        "catalog_b",
-                        "schema_1"
-                      ]
-                    }
+                    [
+                      "catalog_a"
+                    ],
+                    [
+                      "catalog_b",
+                      "schema_1"
+                    ]
                   ]
                 }
               }
@@ -1251,20 +1247,16 @@
                 "example": {
                   "identifiers": [
                     {
-                      "namespace": {
-                        "parts": [
-                          "catalog_a"
-                        ]
-                      },
+                      "namespace": [
+                        "catalog_a"
+                      ],
                       "name": "table_1"
                     },
                     {
-                      "namespace": {
-                        "parts": [
-                          "catalog_b",
-                          "schema_1"
-                        ]
-                      },
+                      "namespace": [
+                        "catalog_b",
+                        "schema_1"
+                      ],
                       "name": "table_2"
                     }
                   ]
@@ -1377,16 +1369,14 @@
           {
             "name": "namespace",
             "in": "path",
-            "description": "The namespace of the table.",
             "required": true,
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/NamespacePath"
             }
           },
           {
             "name": "table",
             "in": "path",
-            "description": "The name of the table.",
             "required": true,
             "schema": {
               "type": "string"
@@ -9366,42 +9356,12 @@
         ]
       },
       "ImageGenToolSize": {
-        "oneOf": [
-          {
-            "type": "string",
-            "enum": [
-              "auto"
-            ]
-          },
-          {
-            "type": "string",
-            "enum": [
-              "1024x1024"
-            ]
-          },
-          {
-            "type": "string",
-            "enum": [
-              "1024x1536"
-            ]
-          },
-          {
-            "type": "string",
-            "enum": [
-              "1536x1024"
-            ]
-          },
-          {
-            "type": "object",
-            "required": [
-              "other"
-            ],
-            "properties": {
-              "other": {
-                "type": "string"
-              }
-            }
-          }
+        "type": "string",
+        "enum": [
+          "auto",
+          "1024x1024",
+          "1024x1536",
+          "1536x1024"
         ]
       },
       "ImageUrl": {
@@ -11294,17 +11254,10 @@
         }
       },
       "Namespace": {
-        "type": "object",
-        "required": [
-          "parts"
-        ],
-        "properties": {
-          "parts": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
+        "type": "array",
+        "description": "An Iceberg namespace as the list of its parts, for example `[\"spice\", \"public\"]`.",
+        "items": {
+          "type": "string"
         }
       },
       "NamespaceToolParam": {
@@ -15582,6 +15535,10 @@
             "description": "The type of the response (always `list`)"
           }
         }
+      },
+      "NamespacePath": {
+        "type": "string",
+        "description": "An Iceberg namespace path. Multi-level namespaces separate their parts with the unit separator character (`\\u001F`)."
       }
     }
   },
