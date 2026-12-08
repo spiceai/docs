@@ -204,7 +204,7 @@ A `refresh_mode: full` refresh — and any other whole-table overwrite — repla
 
 ## Changing `partition_by` after refresh
 
-Spice does not re-partition existing acceleration data. A Cayenne acceleration in `mode: file` keeps its data and catalog on disk, so its stored layout must match `partition_by` when the dataset loads. A change is detected when it adds `partition_by` to unpartitioned data, removes it from partitioned data, or changes the partition column names.
+Spice does not re-partition existing acceleration data. A Cayenne acceleration in `mode: file` keeps its data and catalog on disk, so its stored layout must match `partition_by` when the dataset loads. A change is detected when it adds `partition_by` to unpartitioned data, removes it from partitioned data, changes the partition column names, or changes a partition expression, such as `bucket(8, id)` to `bucket(3, id)`.
 
 ### Rebuilt from the source with `refresh_mode: full`
 
@@ -224,9 +224,11 @@ Any other file-mode Cayenne dataset, such as one with `refresh_mode: append` or 
 Failed to load dataset <dataset> (cayenne): its acceleration data was written <stored partitioning>, but the dataset now sets <configured partition_by>. Cayenne does not re-partition existing acceleration data. To keep using the existing data, <remove or restore partition_by>. To apply the new 'partition_by' instead, stop Spice, delete the acceleration data directory '<data_dir>' and the Cayenne metastore directory '<metadata_dir>', then start Spice to reload the dataset from the source. Other Cayenne datasets that use this metastore also reload from their sources. See: https://spiceai.org/docs/features/data-acceleration/partitioning
 ```
 
-The stored partitioning reads `without 'partition_by'` or `partitioned by [<columns>]`, and the configured value reads `no 'partition_by'` or `'partition_by: [<expressions>]'`.
+The stored partitioning reads `without 'partition_by'`, `with 'partition_by: [<expressions>]'`, or `partitioned by [<columns>]` for a table that has not recorded its expressions, and the configured value reads `no 'partition_by'` or `'partition_by: [<expressions>]'`. When the stored expressions are known, the error names them in Spicepod form, `set 'partition_by: [<expressions>]'`, so setting that value keeps the existing data.
 
-The check compares partition column names, not expressions. An entry whose expression is a plain column is compared by the column name, even when it is written as a `{ name: column }` mapping. Any other expression is compared by its mapping key, or by `expr0`, `expr1`, and so on when it has none. A change that keeps these names is not detected, such as `bucket(10, id)` to `bucket(20, id)` as `expr0`, or renaming the key of a `{ name: id }` entry: the dataset loads, and its existing partitions keep the layout of the old expression. For a dataset that is not rebuilt automatically, follow the steps below for any change to a partition expression, not only for changes the error reports. With `refresh_mode: full`, a change that keeps these names is not detected either, so it is not rebuilt automatically.
+Each partitioned table records its `partition_by` expressions, and every open compares them with the dataset's. Expressions are compared as SQL tokens, so a change in whitespace or comments, such as `bucket(8,id)` to `bucket(8, id)`, is not a change. A change to an expression under the same column name or key, such as `bucket(8, id)` to `bucket(3, id)` as `expr0`, is detected: a `refresh_mode: full` dataset is rebuilt from the source, and any other dataset fails to load with the error above.
+
+A table last opened by v2.4 or earlier has no recorded expressions. It records them on its first successful open after the upgrade, so a change to an expression made before that open is not detected: the dataset loads, and its existing partitions keep the layout of the old expression. After an upgrade, start each partitioned dataset once with its existing `partition_by` before changing an expression. Until a table records them, the check compares partition column names: an entry whose expression is a plain column is compared by the column name, even when it is written as a `{ name: column }` mapping, and any other expression by its mapping key, or by `expr0`, `expr1`, and so on when it has none.
 
 To keep the existing data, restore the `partition_by` the data was written with, or remove `partition_by` if the data was written without it.
 
