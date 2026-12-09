@@ -1429,6 +1429,7 @@ Every feature that coordinates with other instances through shared state names t
 | [Cluster scheduler](../../features/distributed-query#instance-identity) | Its registration in the shared cluster state. |
 | [Cluster executor](../../features/distributed-query#instance-identity) | Its executor ID when it registers with the schedulers. |
 | [Acceleration snapshots](../../features/data-acceleration/snapshots#several-instances-creating-one-datasets-snapshots) | The holder of a dataset's snapshot writer lease. |
+| [Shared Cayenne accelerations](../../features/data-acceleration/snapshots#share-an-acceleration-between-instances) | The holder of a dataset's writer lease when `runtime.params.cayenne_vnext` is `enabled`. A second process with the same identity stands by until the lease lapses. |
 | [HTTP rate control](#limits-across-instances) | The name of each process's share of the per-window budget, paired with a per-process ID so that a restarted instance does not reuse its earlier run's share. |
 | [PostgreSQL replication](../../features/cdc/postgres-replication#multi-replica-deployments) | The default replication slot name. |
 
