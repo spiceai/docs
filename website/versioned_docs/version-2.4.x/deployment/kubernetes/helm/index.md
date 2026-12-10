@@ -135,7 +135,7 @@ By default, the Helm release installs a minimal Spice.ai setup with an empty Spi
 :::
 
 Create a `values.yaml` file and override the default values as needed.
-The full list of configurable parameters and their defaults are specified in the [values.yaml file](https://github.com/spiceai/spiceai/blob/v2.4.3/deploy/chart/values.yaml) in the `spiceai/spiceai` repository.
+The full list of configurable parameters and their defaults are specified in the [values.yaml file](https://github.com/spiceai/spiceai/blob/v2.4.4/deploy/chart/values.yaml) in the `spiceai/spiceai` repository.
 The [Common Parameters](#common-parameters) section below lists the most commonly used configurable parameters and their descriptions.
 
 ### Spicepod
@@ -172,13 +172,19 @@ The Helm convention is to use a file called `values.yaml`, but any file name can
 | `additionalEnv`                 | Additional environment variables to set in the Spice.ai container.                                                                                                                        | unset             |
 | `additionalLabels`              | Additional labels to add to all resources.                                                                                                                                                | `{}`              |
 | `affinity` | Pod [affinity](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#affinity-and-anti-affinity) rules. Omitted from the manifest when unset. | unset |
+| `cluster.advertiseAddress` | Host or IP that other cluster nodes reach this node at. Used with `role: scheduler` or `role: executor`. | The pod IP |
+| `cluster.allowInsecureConnections` | Run the cluster without mTLS. Cluster connections are then neither authenticated nor encrypted; use only on a trusted network for development and testing. | `false` |
+| `cluster.port` | Port of the cluster's internal gRPC service. Used with `role: scheduler` or `role: executor`. | `50052` |
+| `cluster.schedulerAddress` | The scheduler's cluster address, such as `https://spice-scheduler-spiceai:50052`. Required for `role: executor`. | `''` |
+| `cluster.tls.secretName` | Secret with `ca.crt`, `tls.crt`, and `tls.key` for cluster mTLS. | `''` |
 | `command` | Command for the Spice.ai container. When unset, the chart runs `/usr/local/bin/spiced --http 0.0.0.0:8090 --metrics 0.0.0.0:9090 --flight 0.0.0.0:50051`, so the HTTP, metrics, and Arrow Flight endpoints listen on every interface of the pod. A custom `command` replaces these flags. | unset |
 | `imagePullSecrets` | Image pull secrets for the pod, as a list of `name:` entries, for example `[{name: regcred}]`. | Unset |
 | `image.repository`              | The repository of the Docker image.                                                                                                                                                       | `spiceai/spiceai` |
-| `image.tag` | Replace with a specific version of Spice.ai to run. | `2.4.3` |
+| `image.tag` | Replace with a specific version of Spice.ai to run. | `2.4.4` |
 | `monitoring.podMonitor.enabled` | Enable Prometheus metrics collection for the Spice pods. Requires the [Prometheus Operator](https://prometheus-operator.dev/docs/operator/api/#monitoring.coreos.com/v1.PodMonitor) CRDs. | `false`           |
 | `nodeSelector` | Node labels the pod must match to be scheduled. See [nodeSelector](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector). Omitted from the manifest when unset. | unset |
 | `replicaCount`                  | Number of Spice.ai replicas to run.                                                                                                                                                       | `1`               |
+| `role` | The role the runtime runs as, passed to [`spiced --role`](../../../cli/reference/spiced.md#cluster-flags): `server`, `sidecar`, `scheduler`, or `executor`. See [Roles](#roles). | `server` |
 | `resources`                     | Resource requests and limits for the Spice.ai container. See [Container resource examples](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#example-1).     | unset             |
 | `service.type`                  | Kubernetes service type. Can be null, ClusterIP, NodePort, or LoadBalancer.                                                                                                               | `null`            |
 | `serviceAccount.create`         | Specifies whether a ServiceAccount should be created.                                                                                                                                     | `false`           |
@@ -195,6 +201,31 @@ The Helm convention is to use a file called `values.yaml`, but any file name can
 | `strategy`                      | Update strategy for the Deployment, used when `stateful.enabled` is `false`. Standard [Deployment strategy](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy) shape. Omitted from the manifest when unset, so Kubernetes applies its own default (`RollingUpdate`). | unset             |
 | `updateStrategy`                | Update strategy for the StatefulSet, used when `stateful.enabled` is `true`. Standard [StatefulSet update strategy](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#update-strategies) shape. Omitted from the manifest when unset, so Kubernetes applies its own default (`RollingUpdate`). | unset             |
 | `tolerations`                   | List of node taints to tolerate.                                                                                                                                                          | unset             |
+
+## Roles
+
+`role` selects how the runtime runs, as `spiced --role` does. The default, `server`, serves queries over its own datasets, and the chart passes no role flag.
+
+`role: sidecar` runs Spice as an [application sidecar](../../../cli/reference/spiced.md#sidecar-role) that answers from its results cache and accelerations and sends reads from a remote Spice runtime as Substrait plans. The chart runs the sidecar as its own workload. To share a pod with an application, add a container that runs `spiced --role sidecar` to the application's pod spec.
+
+A [distributed cluster](../../../features/distributed-query/index.md) is two releases: one with `role: scheduler` and one with `role: executor` whose `cluster.schedulerAddress` points at the scheduler's Service. Both expose the cluster port, `50052` by default, and advertise their pod IP unless `cluster.advertiseAddress` is set. The scheduler's `spicepod` needs `runtime.state.location`:
+
+```bash
+helm install spice-scheduler spiceai/spiceai \
+  --set role=scheduler \
+  --set cluster.tls.secretName=spice-cluster-tls \
+  --set spicepod.runtime.state.location=s3://my-bucket/spice-state
+
+helm install spice-executor spiceai/spiceai \
+  --set role=executor \
+  --set replicaCount=3 \
+  --set cluster.schedulerAddress=https://spice-scheduler-spiceai:50052 \
+  --set cluster.tls.secretName=spice-cluster-tls
+```
+
+Cluster nodes authenticate each other with mTLS. The Secret named by `cluster.tls.secretName` holds `ca.crt`, `tls.crt`, and `tls.key`, the layout cert-manager writes, and each certificate must name the address its node is reached at: the scheduler Service host for the scheduler, and each node's advertise address. The chart refuses to render a scheduler or executor that sets neither `cluster.tls.secretName` nor `cluster.allowInsecureConnections: true`, an executor without `cluster.schedulerAddress`, a scheduler whose `spicepod` sets neither `runtime.state.location` nor `runtime.scheduler.state_location`, and a `role` other than the four above. An executor serves only `/health`, so the chart points its default `/v1/ready` readiness probe at `/health`.
+
+The role flags are passed as container arguments, so they also apply with a custom `command`.
 
 ## Environment Variables and Secrets
 

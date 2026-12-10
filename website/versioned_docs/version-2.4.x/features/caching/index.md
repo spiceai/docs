@@ -65,7 +65,7 @@ All three caches store entries in a sharded in-memory cache with 16 shards. `evi
 
 ### The `engine` parameter
 
-`engine` is accepted for compatibility with existing spicepods and is ignored. SQL results, search results, and embeddings caches always use the sharded cache described above, whatever `engine` is set to. `engine: pingora` no longer selects the Pingora cache and logs a one-time warning at startup:
+`engine` is accepted for compatibility with existing spicepods and is ignored. SQL results, search results, and embeddings caches always use the sharded cache described above, whatever `engine` is set to. `engine: pingora` does not select the Pingora cache and logs a one-time warning at startup:
 
 ```
 The `engine` cache setting is ignored at runtime; SQL, search, and embeddings caches always use the Spice sharded-cache backend (`engine: pingora` no longer selects Pingora). Remove `engine` from the spicepod, or leave it for compatibility. See: https://spiceai.org/docs/features/caching
@@ -109,7 +109,7 @@ In addition to the common caching parameters, `sql_results` also supports additi
 ### Choosing a `cache_key_type`
 
 - **`plan` (Default):** Uses the query's logical plan as the cache key. This approach matches semantically equivalent queries, even if their SQL syntax differs. However, it requires query parsing, which introduces some overhead.
-- **`sql`:** Uses the raw SQL string as the cache key. This method provides faster lookups but requires exact string matches. Queries with dynamic functions, such as `NOW()`, may produce unexpected results because the cache key changes with each execution. Use `sql` only when query results are predictable and consistent.
+- **`sql`:** Uses the raw SQL string, together with the value of each bound parameter, as the cache key. This method provides faster lookups but requires exact string matches. Queries with dynamic functions, such as `NOW()`, may produce unexpected results because the cache key changes with each execution. Use `sql` only when query results are predictable and consistent.
 
 Use `sql` for the lowest latency with identical queries that do not include dynamic functions. Use `plan` for greater flexibility and semantic matching of queries.
 
@@ -234,6 +234,8 @@ The cache is dropped wholesale — every entry, not only the affected ones — w
 
 A reload that adds a catalog name nothing was registered under invalidates nothing — no cached plan can have resolved a table in it — and a reload that changes no catalog leaves the cache intact.
 
+A query that was being planned when the cache was dropped does not store its plan, because it may have resolved a definition that the change replaced. Every query that starts after a view, dataset, catalog, or function reload is therefore planned against the new definitions.
+
 A plan is otherwise held for its full hour, so a change made outside these paths is not picked up until the entry expires.
 
 ## Per-Principal Cache Isolation
@@ -248,10 +250,10 @@ When [authentication](../api/auth) is enabled, all cache layers (SQL results, se
 
 There are no user-facing knobs to disable isolation. Scope follows authentication presence by construction.
 
-:::warning[Breaking change for caching accelerator]
-The caching accelerator storage schema gains an internal `__spice_cache_namespace` column. Existing accelerator storage from earlier versions must be deleted (e.g., remove the `duckdb_file`, drop the backing table) before upgrading. The runtime errors with a clear message at startup if it encounters a non-extended schema.
+:::warning[Caching accelerator storage schema]
+The caching accelerator storage schema includes an internal `__spice_cache_namespace` column. Caching accelerator storage without this column must be deleted (e.g., remove the `duckdb_file`, drop the backing table) before Spice uses it. The runtime errors with a clear message at startup if it encounters a schema without the column.
 
-The SQL results cache and search cache are in-memory and require no migration.
+The SQL results cache and search cache are in-memory and keep no stored schema.
 :::
 
 ## Cached Responses
@@ -281,6 +283,12 @@ The scope header indicates the cache namespace:
 | `user` | The cache entry is scoped to the authenticated principal. When the scope is `user`, the response also includes `Vary: Authorization`. |
 | `system` | The cache entry is in the system/background namespace. |
 
+A response served from the SQL results cache also carries an [`Age`](https://www.rfc-editor.org/rfc/rfc9111#section-5.1) header: the whole seconds since the query that produced the cached result started, the instant `item_ttl` counts from. `Age` is sent on `/v1/sql`, `/v1/nsql`, and Arrow Flight `DoGet` responses whose status is `HIT` or `STALE`, and on no other response. A result less than a second old has `Age: 0`. `Age` is the age of the result, not of the data it read: an accelerated dataset can hold data older than that (see [Cached Results and Dataset Refresh](#cached-results-and-dataset-refresh)).
+
+When `stale_while_revalidate_ttl` is set, query responses also carry `Cache-Control: max-age=<item_ttl>, stale-while-revalidate=<stale_while_revalidate_ttl>`, in whole seconds. A `STALE` response carries the same `max-age` as a `HIT`, so for a `STALE` response, `Age` minus `max-age` is how far into the stale-while-revalidate window it was served.
+
+Arrow Flight responses carry these values as gRPC metadata, under the lowercase names `results-cache-status`, `age`, and `cache-control`. HTTP and Arrow Flight responses also name the instance that served them in `Spice-Instance-Id`. See [Request Correlation](../../api/overview.md#request-correlation).
+
 ### Examples
 
 #### Cached Response
@@ -291,6 +299,7 @@ HTTP/1.1 200 OK
 content-type: text/plain; charset=utf-8
 results-cache-status: HIT
 results-cache-scope: shared
+age: 3
 vary: origin, access-control-request-method, access-control-request-headers
 content-length: 416
 date: Thu, 13 Feb 2025 03:05:39 GMT
@@ -328,6 +337,8 @@ $ curl -XPOST -i http://localhost:8090/v1/sql -d 'select * from taxi_trips limit
 HTTP/1.1 200 OK
 content-type: text/plain; charset=utf-8
 results-cache-status: STALE
+age: 14
+cache-control: max-age=10, stale-while-revalidate=10
 vary: origin, access-control-request-method, access-control-request-headers
 content-length: 416
 date: Thu, 13 Feb 2025 03:15:30 GMT
@@ -388,10 +399,6 @@ An accelerated dataset refresh does not invalidate cached SQL results. This appl
 
 A result can therefore reflect the data from before a refresh for up to `item_ttl` as a `HIT`, and for up to `item_ttl + stale_while_revalidate_ttl` as `STALE`. Set `item_ttl` to how long a result may be served after it was computed. To have results follow each refresh closely, set `item_ttl` to about the refresh interval or less.
 
-:::warning[Migrating from earlier releases]
-In earlier releases, including v2.3.x and `v2.4.0-rc.1`, each accelerated refresh, CDC batch, and retention pass invalidated the cached SQL results that read the dataset: it evicted them, or, with a non-zero `stale_while_revalidate_ttl`, marked them stale as of the refresh. A deployment that set a long `item_ttl` (for example `48h`) and relied on refreshes to keep results current now serves results up to `item_ttl` old. Lower `item_ttl` to the staleness the application can accept. The default `item_ttl` of `1s` is unaffected in practice.
-:::
-
 Client writes still evict dependent results immediately, so a client reads its own writes. These are SQL DML statements such as `INSERT INTO`, Arrow Flight `DoPut`, Flight SQL updates, and transactions. A result whose query started before such a write to a table it read is never served, even inside the `stale_while_revalidate_ttl` window. When the write lands while the query is still running, the query returns its result to the caller but the result is not cached.
 
 A dataset **reload** invalidates the results cached from its previous contents: a hot reload, or any other re-registration of a dataset, invalidates them both when the reload starts and again once the new registration is in place, so a query that began mid-reload cannot store a result from the previous contents. It invalidates the [logical plan cache](#logical-plan-cache) too. If the invalidation cannot be recorded the reload still completes, and the runtime warns that queries may be answered from the previous contents until they expire.
@@ -414,9 +421,13 @@ The following `Cache-Control` directives are supported:
 | Directive                                                                                                  | Description                                                                                                                                                                                                                                        |
 | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`no-cache`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#no-cache)             | Skips the cache for the current request but caches the results for future requests.                                                                                                                                                                |
-| [`min-fresh`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#min-fresh)           | Specifies the minimum time (in seconds) that a cached response must remain fresh. For example, `min-fresh=60` requires the cached entry to be fresh for at least 60 more seconds.                                                                  |
+| [`min-fresh`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#min-fresh)           | Specifies the minimum time (in seconds) that a cached response must remain fresh. For example, `min-fresh=60` serves a cached SQL result only while its age is less than `item_ttl` minus 60 seconds. A `min-fresh` request is never served a stale entry and never starts a background revalidation; when no entry qualifies, the query runs. |
 | [`max-stale`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#max-stale)           | Indicates the client will accept a stale response. An optional value in seconds specifies the maximum staleness accepted. For example, `max-stale=30` accepts responses stale for up to 30 seconds. It can only narrow what the cache serves: an entry older than `item_ttl + stale_while_revalidate_ttl` is never served, so with `stale_while_revalidate_ttl` unset, `max-stale` cannot return an entry past `item_ttl`. A stale entry served this way returns `STALE` and starts a background revalidation. |
-| [`only-if-cached`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#only-if-cached) | Returns only cached responses. If no cached response is available, returns an error instead of fetching fresh data.                                                                                                                                |
+| [`only-if-cached`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#only-if-cached) | Returns only cached responses. On a SQL query whose result is not cached, the query is not run: the HTTP API returns `504 Gateway Timeout`, as [RFC 9111 §5.2.1.7](https://www.rfc-editor.org/rfc/rfc9111#section-5.2.1.7) specifies, and Arrow Flight returns `FAILED_PRECONDITION`. |
+
+A `no-cache` request stores its result under the key a plain request with the same headers reads: the logical plan by default, the SQL text with `cache_key_type: sql`, or the request's `Spice-Cache-Key`. When that result is stored, the next plain request for the same query is served it. A `no-cache` request does not remove the existing entry, so when its result is not stored (see [Results That Cannot Be Cached](#results-that-cannot-be-cached)), plain requests keep being served the existing entry until it expires.
+
+When a request sets more than one directive, only one applies, in this order of precedence: `no-cache`, `only-if-cached`, `min-fresh`, then `max-stale`.
 
 #### HTTP Example
 
@@ -498,7 +509,21 @@ against the HTTP or Arrow Flight API.
 
 ## Custom Cache Keys
 
-Set the `Spice-Cache-Key` header to supply a custom cache key. When set, a supplied cache key takes precedence over `caching.sql_results.cache_key_type`.
+Set the `Spice-Cache-Key` header to add a custom key to a request's cache entry. A custom key partitions entries; it does not replace the request's own key. Spice hashes the custom key together with:
+
+- for SQL queries, the raw SQL text and the value of each bound parameter;
+- for search requests, the full search request.
+
+When the header is set, Spice looks up the entry before planning, so `caching.sql_results.cache_key_type` does not apply to that request. The raw SQL text is used as is, the same text `cache_key_type: sql` keys on.
+
+As a result:
+
+- Requests with the same custom key, the same SQL text, and the same parameter values share one entry.
+- A different query, or the same query with a different parameter value, gets its own entry, even under the same custom key.
+- Queries that differ only in whitespace, formatting, or form (for example, two semantically equivalent queries) do not share an entry. To share one, send the same SQL text.
+- Entries cached with a custom key never collide with entries cached without one, and a custom key never shares entries across principals.
+
+There is no option to make a custom key the whole cache key, so different queries cannot be made to share one result.
 
 :::info[Info]
 A valid cache key consists of up to 128 alphanumeric characters (and the characters `-` and `_`).
@@ -506,29 +531,7 @@ A valid cache key consists of up to 128 alphanumeric characters (and the charact
 
 ### HTTP Example
 
-Consider the case of two semantically equivalent queries:
-
-```
-Time: 0.0251325 seconds. 2 rows.
-sql> select * from users where org_id = 1;
-+----+--------+-------+----------------+
-| id | org_id | name  | email          |
-+----+--------+-------+----------------+
-| 1  | 1      | Jane  | jane@spice.ai  |
-| 2  | 1      | Sarah | sarah@spice.ai |
-+----+--------+-------+----------------+
-
-Time: 0.008993042 seconds. 2 rows.
-sql> select * from users where split_part(email, '@', 2) = 'spice.ai';
-+----+--------+-------+----------------+
-| id | org_id | name  | email          |
-+----+--------+-------+----------------+
-| 1  | 1      | Jane  | jane@spice.ai  |
-| 2  | 1      | Sarah | sarah@spice.ai |
-+----+--------+-------+----------------+
-```
-
-To share a cache key for these queries, set `Spice-Cache-Key`. The first request is a cache miss:
+The first request under a custom key is a cache miss:
 
 ```bash
 $ curl -i -XPOST http://localhost:8090/v1/sql -H"spice-cache-key: users_spiceai" -d "select * from users where org_id = 1;"
@@ -537,45 +540,38 @@ content-type: application/json
 x-cache: Miss from spiceai
 results-cache-status: MISS
 vary: Spice-Cache-Key
-vary: origin, access-control-request-method, access-control-request-headers
-content-length: 119
-date: Thu, 24 Jul 2025 14:15:53 GMT
+...
 
 [{"id":1,"org_id":1,"name":"Jane","email":"jane@spice.ai"},{"id":2,"org_id":1,"name":"Sarah","email":"sarah@spice.ai"}]
 ```
 
-The subsequent request with the different (but semantically equivalent) query is a cache hit:
+The same SQL text under the same key is a cache hit:
+
+```bash
+$ curl -i -XPOST http://localhost:8090/v1/sql -H"spice-cache-key: users_spiceai" -d "select * from users where org_id = 1;"
+HTTP/1.1 200 OK
+content-type: application/json
+x-cache: Hit from spiceai
+results-cache-status: HIT
+vary: Spice-Cache-Key
+...
+
+[{"id":1,"org_id":1,"name":"Jane","email":"jane@spice.ai"},{"id":2,"org_id":1,"name":"Sarah","email":"sarah@spice.ai"}]
+```
+
+A different query under the same key is its own entry, so it is a miss and returns its own result:
 
 ```bash
 $ curl -i -XPOST http://localhost:8090/v1/sql -H"spice-cache-key: users_spiceai" -d "select * from users where split_part(email, '@', 2) = 'spice.ai';"
 HTTP/1.1 200 OK
 content-type: application/json
-x-cache: Hit from spiceai
-results-cache-status: HIT
+x-cache: Miss from spiceai
+results-cache-status: MISS
 vary: Spice-Cache-Key
-vary: origin, access-control-request-method, access-control-request-headers
-content-length: 119
-date: Thu, 24 Jul 2025 14:18:00 GMT
+...
 ```
 
-:::warning[Note]
-When supplying a custom cache key, **ensure the semantic equivalence of queries**. For example, this is expected behavior:
-
-```bash
-$ curl -i -XPOST http://localhost:8090/v1/sql -H"spice-cache-key: users_spiceai" -d "select 1"
-HTTP/1.1 200 OK
-content-type: application/json
-x-cache: Hit from spiceai
-results-cache-status: HIT
-vary: Spice-Cache-Key
-vary: origin, access-control-request-method, access-control-request-headers
-content-length: 119
-date: Thu, 24 Jul 2025 14:21:32 GMT
-
-[{"id":1,"org_id":1,"name":"Jane","email":"jane@spice.ai"},{"id":2,"org_id":1,"name":"Sarah","email":"sarah@spice.ai"}]
-```
-
-:::
+The same holds for parameterized queries. With one `Spice-Cache-Key`, `SELECT count(*) FROM t WHERE x > $1` with `$1 = 7` and with `$1 = 8` are two entries.
 
 ## Metrics
 
@@ -617,8 +613,6 @@ The SQL results cache additionally emits three counters covering [table invalida
 `reason` on `results_cache_stale_rejections` is always `write_during_read`.
 
 `mode` on `results_cache_table_invalidations` is always `evict`.
-
-Earlier releases also exported `results_cache_invalidation_stale_hits`, the `mark_stale` value of `mode`, and the `no_window`, `window_expired`, and `fresh_required` values of `reason`. They were removed when refreshes stopped invalidating SQL results; update dashboards and alerts that read them.
 
 `outcome` on `results_cache_swr_revalidations` is `stored`, `query_failed`, `collect_failed`, `invalidated_mid_flight`, `transient_errors`, `unboundable`, `encode_failed`, or `put_failed`. `unboundable` means the revalidated result rested on memory its producer owns, so an entry over it could not have been bounded by `max_size`.
 

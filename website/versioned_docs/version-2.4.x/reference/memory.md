@@ -140,7 +140,7 @@ The Arrow accelerator, the default on Windows, stores all data in memory uncompr
 - Best for smaller datasets requiring maximum query speed
 - Consider switching to file-based accelerators for datasets exceeding available memory
 
-**Hash Index Memory (Experimental, v1.11.0-rc.2+):**
+**Hash Index Memory (Experimental):**
 
 When using the optional [hash index](../features/data-acceleration/hash-index), additional memory is required:
 
@@ -336,14 +336,14 @@ When the query memory pool cannot satisfy a reservation, the query is refused ra
 
 | Surface | Reported as |
 | ------- | ----------- |
-| HTTP (`/v1/sql`) | `503 Service Unavailable`, with the pool's message (including its top memory consumers) as the response body. Earlier releases answered this condition with `400 Bad Request`. |
+| HTTP (`/v1/sql`) | `503 Service Unavailable`, with the pool's message (including its top memory consumers) as the response body. |
 | Flight and Flight SQL | gRPC status `RESOURCE_EXHAUSTED` |
 | `query_failures` metric | `err_code="ResourcesExhausted"` |
 | Runtime log | Logged at `warn` level (`Query refused, out of memory: …`), so a runtime refusing queries is visible at the default `INFO` verbosity |
 
-A `/v1/sql` response in a format other than `application/json`, such as `text/csv`, `text/plain`, or `application/vnd.spiceai.sql.v1+json`, holds the whole result before it is written, as does an `application/json` response whose result has a union column. These responses reserve the result from the same pool. For `text/plain`, the response also reserves an estimate of the rendered table. A refused reservation returns `503 Service Unavailable` with a body that starts with `The query result is too large to buffer in memory for this response.` An `application/json` response with no union column streams and does not hold the whole result, so request `application/json` for a large result. The final result of a `BEGIN … COMMIT` body is the exception: it is held and reserved in every format, because it is returned only after the commit, and a refused reservation aborts the transaction without applying its writes. Keep that final result small, or raise `runtime.query.memory_limit`. A refused buffer reservation, such as the `text/plain` estimate that is reserved after the query has returned its rows, can be logged only at `debug` and left out of `query_failures`, so monitor `503` responses from `/v1/sql` as well as `query_failures`. In v2.4.2 and earlier, buffered responses were not reserved from the pool.
+A `/v1/sql` response in a format other than `application/json`, such as `text/csv`, `text/plain`, or `application/vnd.spiceai.sql.v1+json`, holds the whole result before it is written, as does an `application/json` response whose result has a union column. These responses reserve the result from the same pool. For `text/plain`, the response also reserves an estimate of the rendered table. A refused reservation returns `503 Service Unavailable` with a body that starts with `The query result is too large to buffer in memory for this response.` An `application/json` response with no union column streams and does not hold the whole result, so request `application/json` for a large result. The final result of a `BEGIN … COMMIT` body is the exception: it is held and reserved in every format, because it is returned only after the commit, and a refused reservation aborts the transaction without applying its writes. Keep that final result small, or raise `runtime.query.memory_limit`. A refused buffer reservation, such as the `text/plain` estimate that is reserved after the query has returned its rows, can be logged only at `debug` and left out of `query_failures`, so monitor `503` responses from `/v1/sql` as well as `query_failures`.
 
-A query with two or more `COUNT(DISTINCT …)` aggregates keeps a set of distinct values for each one and charges each stored value for its own bytes. In v2.4.1 and earlier, when one of those aggregates was over a list, struct, or map column, each stored value kept the whole input batch it was read from and was charged for it, so such a query could be refused with `ResourcesExhausted` even though its distinct values fit in the pool.
+A query with two or more `COUNT(DISTINCT …)` aggregates keeps a set of distinct values for each one and charges each stored value for its own bytes.
 
 A sustained rate of these means the deployment needs more memory, fewer concurrent queries, or fewer partitions — not that the client's SQL is malformed. Note that `/health` is served by a separate Tokio runtime and stays green while queries are being refused, so alert on `query_failures{err_code="ResourcesExhausted"}` rather than relying on health checks.
 
@@ -353,8 +353,8 @@ Concurrency is the multiplier on the working set: each executing plan holds its 
 
 | Setting                                | Default                                     | Effect on memory                                          |
 | -------------------------------------- | ------------------------------------------- | ---------------------------------------------------------- |
-| `runtime.query.max_concurrent_queries` | 4 × the CPU entitlement's cores             | Caps how many plans execute at once; excess queries wait   |
-| `runtime.query.target_partitions`      | The CPU entitlement's cores                 | Caps per-plan fan-out and its per-partition reservations   |
+| `runtime.query.max_concurrent_queries` | 4 × the CPU entitlement's cores, or 16 × with `--role sidecar` | Caps how many plans execute at once; excess queries wait   |
+| `runtime.query.target_partitions`      | The CPU entitlement's cores, or `1` with `--role sidecar`     | Caps per-plan fan-out and its per-partition reservations   |
 
 Because the defaults follow CPU, a pod that is CPU-rich and memory-poor admits far more concurrent work than its memory can support. A pod sized for 8 cores admits 32 concurrent queries by default; one running [`runtime.cpu.cores: all`](./spicepod/runtime#runtimecpucores) on a large node admits proportionally more. Neither default consults `runtime.query.memory_limit`.
 
@@ -465,7 +465,7 @@ The Spice runtime supports multiple memory allocators that affect how the proces
 | mimalloc              | Microsoft's allocator, designed for performance and security | Performance-sensitive deployments             |
 | System (glibc malloc) | Uses the OS default allocator                                | Compatibility testing, debugging              |
 
-The open source distribution uses snmalloc. Enterprise images use jemalloc by default from v2.4. On v2.3, the Enterprise default uses the system allocator, and jemalloc ships as the `-jemalloc` image. See [Allocator Variants](./distributions#allocator-variants).
+The open source distribution uses snmalloc. Enterprise images use jemalloc by default. See [Allocator Variants](./distributions#allocator-variants).
 
 :::note
 Allocator variants are available with the [Spice Cloud Platform and Spice.ai Enterprise](https://spice.ai/pricing). Open source users can build locally for development and testing.

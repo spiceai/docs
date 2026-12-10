@@ -65,7 +65,7 @@ All three caches store entries in a sharded in-memory cache with 16 shards. `evi
 
 ### The `engine` parameter
 
-`engine` is accepted for compatibility with existing spicepods and is ignored. SQL results, search results, and embeddings caches always use the sharded cache described above, whatever `engine` is set to. `engine: pingora` no longer selects the Pingora cache and logs a one-time warning at startup:
+`engine` is accepted for compatibility with existing spicepods and is ignored. SQL results, search results, and embeddings caches always use the sharded cache described above, whatever `engine` is set to. `engine: pingora` does not select a Pingora cache and logs a one-time warning at startup:
 
 ```
 The `engine` cache setting is ignored at runtime; SQL, search, and embeddings caches always use the Spice sharded-cache backend (`engine: pingora` no longer selects Pingora). Remove `engine` from the spicepod, or leave it for compatibility. See: https://spiceai.org/docs/features/caching
@@ -157,7 +157,7 @@ Entries written with `encoding: zstd` are exempt — they keep the serialized by
 
 When a background [stale-while-revalidate](#stale-while-revalidate) revalidation is declined for this reason it is reported as `results_cache_swr_revalidations{outcome="unboundable"}`, and the previous entry is left in place to be served stale until it expires.
 
-While a cacheable SQL result streams to the client, the runtime keeps a copy of its batches to store when the stream ends. That copy is charged to the query memory pool, [`runtime.query.memory_limit`](../../reference/spicepod/runtime#runtimequerymemory_limit). When the pool cannot hold it, the copy is dropped and the result is not cached; the query still returns every row. Under memory pressure, large results therefore go uncached more often, and they compete with joins and sorts for the same pool. In v2.4.3 and earlier, the copy was not counted against the limit, so concurrent cacheable queries with large results could go over `memory_limit`. A copy dropped this way is not reported as `unboundable`; the runtime logs it at `DEBUG` level.
+While a cacheable SQL result streams to the client, the runtime keeps a copy of its batches to store when the stream ends. That copy is charged to the query memory pool, [`runtime.query.memory_limit`](../../reference/spicepod/runtime#runtimequerymemory_limit). When the pool cannot hold it, the copy is dropped and the result is not cached; the query still returns every row. Under memory pressure, large results therefore go uncached more often, and they compete with joins and sorts for the same pool. A copy dropped this way is not reported as `unboundable`; the runtime logs it at `DEBUG` level.
 
 ## Warming the Cache After a Restart
 
@@ -240,6 +240,8 @@ The cache is dropped wholesale — every entry, not only the affected ones — w
 
 A reload that adds a catalog name nothing was registered under invalidates nothing — no cached plan can have resolved a table in it — and a reload that changes no catalog leaves the cache intact.
 
+A query that was being planned when the cache was dropped does not store its plan, because it may have resolved a definition that the change replaced. Every query that starts after a view, dataset, catalog, or function reload is therefore planned against the new definitions.
+
 A plan is otherwise held for its full hour, so a change made outside these paths is not picked up until the entry expires.
 
 ## Per-Principal Cache Isolation
@@ -253,12 +255,6 @@ When [authentication](../api/auth) is enabled, all cache layers (SQL results, se
 | Background / system tasks (e.g., SWR revalidation) | Inherits the originating principal's namespace |
 
 There are no user-facing knobs to disable isolation. Scope follows authentication presence by construction.
-
-:::warning[Breaking change for caching accelerator]
-The caching accelerator storage schema gains an internal `__spice_cache_namespace` column. Existing accelerator storage from earlier versions must be deleted (e.g., remove the `duckdb_file`, drop the backing table) before upgrading. The runtime errors with a clear message at startup if it encounters a non-extended schema.
-
-The SQL results cache and search cache are in-memory and require no migration.
-:::
 
 ## Cached Responses
 
@@ -361,8 +357,6 @@ If a revalidation fails or its result is discarded, the previous result keeps be
 
 At most a quarter of the query admission limit, and at least one, background revalidations run at once: a quarter of [`runtime.query.max_concurrent_queries`](../../reference/spicepod/runtime#runtimequerymax_concurrent_queries), or, when it is unset or `0`, a quarter of the default the runtime sizes from its CPU entitlement. A stale hit that arrives while that many revalidations are running is still served from the cache, with `STALE`, but starts no revalidation; the entry stays stale, a later stale hit revalidates it, and `results_cache_stale_swr_count` counts the skip. A revalidation that has not finished 5 minutes after the stale hit that started it is cancelled, which frees its slot, and is reported as `results_cache_swr_revalidations{outcome="timed_out"}`. The cancellation also ends a revalidation query that is still waiting for query admission or planning, so it does not run after its deadline. The cancellation applies only to that revalidation; other queries continue.
 
-In v2.4.1 and earlier, a burst of stale hits on many different queries started one revalidation per query, with no limit and no deadline, and client queries that arrived after the burst waited behind them.
-
 #### Example Configuration
 
 ```yaml
@@ -400,10 +394,6 @@ A result can therefore reflect the data from before a refresh for up to `item_tt
 
 For a lookup that reads an accelerated dataset through the results cache, the worst case is about one refresh interval, plus the time that refresh takes, plus `item_ttl`, when each refresh succeeds. With `stale_while_revalidate_ttl` set, a stale result can add that duration as well. The acceleration can be as old as the interval plus the refresh, and the cache can keep a result computed from that data until `item_ttl` expires. Shorten the refresh interval, which reads the source more often, or lower `item_ttl`, when that bound is too loose. While the source is unavailable, Spice keeps serving the acceleration it already has ([Serving an Existing Acceleration While the Source Is Unavailable](../data-acceleration/data-refresh.md#serving-an-existing-acceleration-while-the-source-is-unavailable)). A results-cache miss then recomputes from that same data. Lowering `item_ttl` only shortens how long one computed result is reused. It does not make the acceleration newer.
 
-:::warning[Migrating from earlier releases]
-In earlier releases, including v2.3.x and `v2.4.0-rc.1`, each accelerated refresh, CDC batch, and retention pass invalidated the cached SQL results that read the dataset: it evicted them, or, with a non-zero `stale_while_revalidate_ttl`, marked them stale as of the refresh. A deployment that set a long `item_ttl` (for example `48h`) and relied on refreshes to keep results current now serves results up to `item_ttl` old. Lower `item_ttl` to the staleness the application can accept. The default `item_ttl` of `1s` is unaffected in practice.
-:::
-
 Client writes still evict dependent results immediately, so a client reads its own writes. These are SQL DML statements such as `INSERT INTO`, Arrow Flight `DoPut`, Flight SQL updates, and transactions. A result whose query started before such a write to a table it read is never served, even inside the `stale_while_revalidate_ttl` window. When the write lands while the query is still running, the query returns its result to the caller but the result is not cached.
 
 A dataset **reload** invalidates the results cached from its previous contents: a hot reload, or any other re-registration of a dataset, invalidates them both when the reload starts and again once the new registration is in place, so a query that began mid-reload cannot store a result from the previous contents. It invalidates the [logical plan cache](#logical-plan-cache) too. If the invalidation cannot be recorded the reload still completes, and the runtime warns that queries may be answered from the previous contents until they expire.
@@ -425,8 +415,6 @@ A change to a definition that cached results were computed from clears every cac
 
 A cached result records the tables a view reads, not the view itself, so the cache cannot find the entries that read through a changed view and clears all of them. A query that started before the clear does not store its result, even when it reads no table. After a view is updated, a repeat of an earlier query returns the result of the new definition. After a view is removed, the repeat fails because the view no longer exists.
 
-In earlier releases, including v2.4.x, updating or removing a view and replacing a catalog cleared only the logical plan cache. A query on an updated view could return the previous definition's result, and with `cache_key_type: sql` a removed view could still answer, until the cached result aged past `item_ttl`, or past `item_ttl + stale_while_revalidate_ttl` when `stale_while_revalidate_ttl` is set.
-
 ### HTTP/Flight API
 
 The following endpoints support the standard HTTP [`Cache-Control` header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control):
@@ -443,11 +431,9 @@ The following `Cache-Control` directives are supported:
 | [`max-stale`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#max-stale)           | Indicates the client will accept a stale response. An optional value in seconds specifies the maximum staleness accepted. For example, `max-stale=30` accepts responses stale for up to 30 seconds. It can only narrow what the cache serves: an entry older than `item_ttl + stale_while_revalidate_ttl` is never served, so with `stale_while_revalidate_ttl` unset, `max-stale` cannot return an entry past `item_ttl`. A stale entry served this way returns `STALE` and starts a background revalidation. |
 | [`only-if-cached`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#only-if-cached) | Returns only cached responses. On a SQL query whose result is not cached, the query is not run: the HTTP API returns `504 Gateway Timeout`, as [RFC 9111 §5.2.1.7](https://www.rfc-editor.org/rfc/rfc9111#section-5.2.1.7) specifies, and Arrow Flight returns `FAILED_PRECONDITION`. |
 
-A `no-cache` request stores its result under the key a plain request with the same headers reads: the logical plan by default, the SQL text with `cache_key_type: sql`, or the request's `Spice-Cache-Key`. When that result is stored, the next plain request for the same query is served it. A `no-cache` request does not remove the existing entry, so when its result is not stored, for example because the query memory pool cannot hold its copy (see [Results That Cannot Be Cached](#results-that-cannot-be-cached)), plain requests keep being served the existing entry until it expires. In v2.4.1 and earlier, a `no-cache` request stored its result under the SQL text key, so with the default `cache_key_type: plan` later plain requests kept being served the older entry.
+A `no-cache` request stores its result under the key a plain request with the same headers reads: the logical plan by default, the SQL text with `cache_key_type: sql`, or the request's `Spice-Cache-Key`. When that result is stored, the next plain request for the same query is served it. A `no-cache` request does not remove the existing entry, so when its result is not stored, for example because the query memory pool cannot hold its copy (see [Results That Cannot Be Cached](#results-that-cannot-be-cached)), plain requests keep being served the existing entry until it expires.
 
 When a request sets more than one directive, only one applies, in this order of precedence: `no-cache`, `only-if-cached`, `min-fresh`, then `max-stale`.
-
-In v2.4.1 and earlier, the SQL results cache ignored `min-fresh` and `only-if-cached`: a `min-fresh` request could be served an entry that expired sooner than it asked for, or a stale one within the `stale_while_revalidate_ttl` window, and an `only-if-cached` request that missed ran the query against the source.
 
 #### HTTP Example
 
@@ -543,8 +529,6 @@ As a result:
 - Queries that differ only in whitespace, formatting, or form (for example, two semantically equivalent queries) do not share an entry. To share one, send the same SQL text.
 - Entries cached with a custom key never collide with entries cached without one, and a custom key never shares entries across principals.
 
-In Spice v2.4.3 and earlier, the SQL text key covered the parameter values but not their types, so a query could be served the cached result of the same SQL text bound to a value of another type with the same bits, such as an `Int64` and a `Float64`, or to a `NULL` of another type.
-
 There is no option to make a custom key the whole cache key, so different queries cannot be made to share one result.
 
 :::info[Info]
@@ -591,10 +575,6 @@ vary: Spice-Cache-Key
 ```
 
 The same holds for parameterized queries. With one `Spice-Cache-Key`, `SELECT count(*) FROM t WHERE x > $1` with `$1 = 7` and with `$1 = 8` are two entries.
-
-:::warning[Changed behavior]
-In earlier releases the custom key was the whole cache key. Different queries sent with the same `Spice-Cache-Key` shared one entry and returned whichever result was cached first. Clients that relied on this to share a result across equivalent queries now get a miss for each distinct SQL text. Send the same SQL text to share an entry.
-:::
 
 ## Metrics
 

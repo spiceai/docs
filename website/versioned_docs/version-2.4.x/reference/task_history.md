@@ -172,7 +172,7 @@ Output
 - **start_time**: Time when the task started.
 - **end_time**: Time when the task ended.
 - **execution_duration_ms**: Duration of the task execution in milliseconds.
-- **error_message**: Error message if the task failed, otherwise null.
+- **error_message**: Error message if the task failed, otherwise null. A `sql_query` task whose result stream is dropped before the client reads all of it, for example because the client disconnects or the query is cancelled, records `Query was cancelled before its results were fully read`.
 - **labels**: Key-value pairs for additional metadata or attributes associated with the task.
 
 ## Retrieve all tasks within a specific timeframe

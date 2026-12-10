@@ -47,7 +47,7 @@ Choose the appropriate [Data Accelerator](../components/data-accelerators) based
 | Datasets 10 GB and above (up to 1+ TB)   | `cayenne`                  | Place data files on local NVMe/SSD; tune cache parameters; needs 1/3 to 1/2 the memory of `duckdb` |
 | Write-heavy workloads                    | `cayenne` with `zstd`      | Set `cayenne_compression_strategy: zstd`                              |
 | Point lookups, large datasets            | `cayenne`                  | Vortex provides [100x faster random access](https://bench.vortex.dev) |
-| Point lookups, small-medium datasets     | `arrow` with hash index    | Set `engine: arrow` and a `primary_key` to auto-enable the hash index (experimental, v1.11.0-rc.2+) |
+| Point lookups, small-medium datasets     | `arrow` with hash index    | Set `engine: arrow` and a `primary_key` to auto-enable the hash index (experimental) |
 | Point lookups with explicit indexes      | `duckdb` or `sqlite`       | Configure indexes                                                     |
 
 Every file-mode engine — Cayenne, DuckDB, SQLite, and Turso — is only as fast as the storage its files sit on. Decide where those files and the query spill directory live before tuning anything else; see [Storage](#storage).
@@ -527,7 +527,7 @@ Spice uses [Apache DataFusion](https://datafusion.apache.org/) as its query exec
 
 ### Query Parallelism
 
-DataFusion automatically parallelizes queries across available CPU cores. By default, the number of partitions equals the runtime's [CPU entitlement](spicepod/runtime#runtimecpu) in whole cores, providing maximum parallelism. Override it with `runtime.query.target_partitions`, or state the entitlement itself with `runtime.cpu.cores` to size partitions and every other CPU-derived pool together.
+DataFusion automatically parallelizes queries across available CPU cores. By default, the number of partitions equals the runtime's [CPU entitlement](spicepod/runtime#runtimecpu) in whole cores, providing maximum parallelism. A runtime started with [`--role sidecar`](../cli/reference/spiced.md#sidecar-role) defaults to one partition instead, so concurrent application queries share its CPU budget. Override it with `runtime.query.target_partitions`, or state the entitlement itself with `runtime.cpu.cores` to size partitions and every other CPU-derived pool together.
 
 Match the override to the query shape, and check it with [`EXPLAIN`](sql/explain). A large scan benefits from more partitions. A point lookup, or any query whose working set is a few rows, often wants a **low** count: each partition reserves memory and adds a coordination step, and that overhead dominates when there is nothing to scan in parallel. There is no single numeric default that fits both shapes — read the plan (look for `RepartitionExec` fan-out) after changing it. The same low setting applies to non-partitioned [Flight SQL](../api/arrow-flight-sql#short-queries) lookups.
 
@@ -704,8 +704,8 @@ When the goal is to reduce peak memory, prefer bounding concurrency over lowerin
 
 | Intent                                          | Setting                                                                                     |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Reduce peak memory under burst                    | `runtime.query.max_concurrent_queries` (defaults to 4× the CPU entitlement's cores, not from memory) |
-| Reduce per-plan fan-out and its reservations      | `runtime.query.target_partitions` (defaults to the CPU entitlement's cores)                   |
+| Reduce peak memory under burst                    | `runtime.query.max_concurrent_queries` (defaults to 4× the CPU entitlement's cores, or 16× with `--role sidecar`, not from memory) |
+| Reduce per-plan fan-out and its reservations      | `runtime.query.target_partitions` (defaults to the CPU entitlement's cores, or `1` with `--role sidecar`) |
 | Change how much memory a single query may reserve | `runtime.query.memory_limit`                                                                  |
 
 Lowering `max_concurrent_queries` reduces peak **memory** usage directly, by bounding how many plans hold reservations at once. The trade-off is latency: excess queries wait for admission rather than being refused, so peak end-to-end query time rises with the time spent queueing. Tune it against the workload's tolerance for wait, and watch total query duration — not just execution time — when you change it.
@@ -862,7 +862,7 @@ In this scenario, `event_date` is the day bucket used for physical partitioning 
 
 ### Last-Modified Optimization
 
-For object storage with append-only files, use `_last_modified` with `time_format: timestamptz` to skip unchanged files. The metadata column was renamed from `last_modified` to `_last_modified` in v2.0.
+For object storage with append-only files, use `_last_modified` with `time_format: timestamptz` to skip unchanged files.
 
 ```yaml
 datasets:

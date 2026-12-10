@@ -1,7 +1,7 @@
 ---
-title: 'Docker Sandbox Guide - v1.3.0'
-description: 'Migrating to v1.3.0'
-sidebar_label: 'Sandbox Guide - v1.3.0'
+title: 'Docker Sandbox Guide'
+description: 'How the Spice Docker image runs as a sandbox user, and what custom images and Kubernetes deployments need'
+sidebar_label: 'Sandbox Guide'
 sidebar_position: 1
 tags:
   - deployment
@@ -9,27 +9,23 @@ tags:
   - sandbox
 ---
 
-## v1.3.0 Docker Sandbox
+## Docker Sandbox
 
-In the v1.3.0 release, the Docker image changed the sandbox from a script that ran at startup, to being baked into the Docker image itself. Prior to this, the Docker image would start up as a root user, and then set up a sandbox user with restricted permissions before starting the Spice runtime in that restricted context.
+The sandboxing logic is built into the `spiceai/spiceai` Docker image, and the image starts as a sandbox user with restricted permissions. The image includes no standard Linux tools like `bash`.
 
-Additionally, the Docker image includes no standard Linux tools like `bash`.
+Most deployments need no action. A custom image that installs additional dependencies, and a Kubernetes deployment that does not use the Spice Helm chart, need the changes described below.
 
-Starting with v1.3.0, the sandboxing logic is baked directly into the final Docker image, and the Docker image starts up as the sandbox user.
+### Building a custom Docker image
 
-For most users, this change will be transparent. However, there are a few cases where an action is required to update.
-
-### Building a custom Docker image based on v1.3.0
-
-Since v1.3.0, a custom Docker image that installs additional dependencies requires copying the `spiced` binary from the `spiceai/spiceai` image into an image whose glibc is 2.39 or later, such as `debian:trixie-slim`, the base of the `spiceai/spiceai` image. Debian 12 (`bookworm`) ships an older glibc and cannot run it. See [System Requirements](../../reference/system_requirements.md#linux-distribution-support). This approach can also be used to restore the previous behavior of including standard Linux tools like `bash`.
+A custom Docker image that installs additional dependencies requires copying the `spiced` binary from the `spiceai/spiceai` image into an image whose glibc is 2.39 or later, such as `debian:trixie-slim`, the base of the `spiceai/spiceai` image. Debian 12 (`bookworm`) ships an older glibc and cannot run it. See [System Requirements](../../reference/system_requirements.md#linux-distribution-support). An image built this way can also include standard Linux tools like `bash`.
 
 ```dockerfile
 FROM debian:trixie-slim
 
 # Copy the spiced binary, and the PDFium library it loads to parse PDF documents,
 # from the spiceai/spiceai image into the custom image.
-COPY --from=spiceai/spiceai:2.4.3 /usr/local/bin/spiced /usr/local/bin/spiced
-COPY --from=spiceai/spiceai:2.4.3 /usr/local/bin/libpdfium.so /usr/local/bin/libpdfium.so
+COPY --from=spiceai/spiceai:2.4.4 /usr/local/bin/spiced /usr/local/bin/spiced
+COPY --from=spiceai/spiceai:2.4.4 /usr/local/bin/libpdfium.so /usr/local/bin/libpdfium.so
 
 # Install the packages the spiceai/spiceai image includes (TLS root certificates,
 # OpenSSL, and time zone data), and any additional dependencies needed for the image.
@@ -42,7 +38,7 @@ WORKDIR /app
 ENTRYPOINT ["/usr/local/bin/spiced"]
 ```
 
-This will restore the previous behavior of starting as the root user and including standard Linux tools, like `bash`.
+An image built this way starts as the root user and includes standard Linux tools, like `bash`.
 
 #### Running as a non-root user
 
@@ -76,7 +72,7 @@ The `fsGroup` directive does not work for all Kubernetes storage types. For exam
 
 ### Custom Kubernetes deployments
 
-Kubernetes deployments that do not use the v1.3.0 Helm chart will need to add the following `securityContext` to their pod spec:
+Kubernetes deployments that do not use the Spice Helm chart need to add the following `securityContext` to their pod spec:
 
 ```yaml
 securityContext:

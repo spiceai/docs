@@ -35,7 +35,7 @@ Spice listens on three ports:
 - `9090` — Prometheus metrics (optional)
 - `50051` — Arrow Flight (gRPC) for high-throughput query results
 
-As of Spice v2.0, AI features (embeddings, local model inference, search) are included in the default image — no separate tag is required. The data-only image, without AI/ML dependencies, is published only in nightly builds for open source and is available as a production-ready distribution through [Spice Cloud and Spice.ai Enterprise](https://spice.ai/pricing).
+AI features (embeddings, local model inference, search) are included in the default image. The data-only image, without AI/ML dependencies, is published only in nightly builds for open source and is available as a production-ready distribution through [Spice Cloud and Spice.ai Enterprise](https://spice.ai/pricing).
 
 Browse all published tags at [hub.docker.com/r/spiceai/spiceai/tags](https://hub.docker.com/r/spiceai/spiceai/tags).
 
@@ -52,14 +52,10 @@ Browse all published tags at [hub.docker.com/r/spiceai/spiceai/tags](https://hub
 | `latest`    | Latest stable release. Includes AI features (embeddings, local model inference, vector search) by default.                 |
 | `<version>` | A specific stable release, e.g. `2.0.0`. Recommended for production for reproducible deployments.                          |
 
-:::note
-The `-models` image tags were removed in Spice v2.0 — AI/ML support is now part of the default image. The data-only image (without AI/ML dependencies) is published only in nightly builds for open source.
-:::
-
 Pin to a specific version in production to avoid unexpected upgrades:
 
 ```bash
-docker run -p 127.0.0.1:8090:8090 spiceai/spiceai:2.4.3 --http 0.0.0.0:8090
+docker run -p 127.0.0.1:8090:8090 spiceai/spiceai:2.4.4 --http 0.0.0.0:8090
 ```
 
 ## Run with Docker Compose
@@ -95,9 +91,9 @@ docker compose up
 For deployments that ship a Spicepod and data with the runtime, build a custom image that copies them in:
 
 ```dockerfile
-# AI features are included in the default image as of Spice v2.0.
+# AI features are included in the default image.
 # See https://hub.docker.com/r/spiceai/spiceai/tags for all tags.
-FROM spiceai/spiceai:2.4.3
+FROM spiceai/spiceai:2.4.4
 
 WORKDIR /app
 
@@ -167,9 +163,9 @@ In the Spicepod, configure the accelerator to write under the mount path, for ex
 
 ## Temporary files
 
-The published images are built `FROM scratch` and contain only the files the runtime needs, plus a world-writable `/tmp` (mode `1777`). `TMPDIR` is not set, so anything resolving the OS temporary directory writes to `/tmp`. Images v2.3.1 through v2.4.3 have no `/tmp` and set `TMPDIR=/app/tmp` instead. Acceleration snapshots stage their tar archive there before uploading, and it is also the default target for query spill when [`runtime.query.temp_directory`](../reference/spicepod/runtime#runtimequerytemp_directory) is unset.
+The published images are built `FROM scratch` and contain only the files the runtime needs, plus a world-writable `/tmp` (mode `1777`). `TMPDIR` is not set, so anything resolving the OS temporary directory writes to `/tmp`. Images v2.3.1 through v2.4.4 have no `/tmp` and set `TMPDIR=/app/tmp` instead. Acceleration snapshots stage their tar archive there before uploading, and it is also the default target for query spill when [`runtime.query.temp_directory`](../reference/spicepod/runtime#runtimequerytemp_directory) is unset.
 
-`/tmp` lives on the container's writable layer unless a volume is mounted there, and the writable layer is usually small and is discarded when the container is removed. For workloads that snapshot large accelerations or spill large sorts and joins, mount a volume at `/tmp`. An image that sets `TMPDIR=/app/tmp` (v2.3.1 through v2.4.3) writes temporary files there, not to `/tmp`; on those images, mount the volume at `/app/tmp` instead (`-v spice-tmp:/app/tmp`).
+`/tmp` lives on the container's writable layer unless a volume is mounted there, and the writable layer is usually small and is discarded when the container is removed. For workloads that snapshot large accelerations or spill large sorts and joins, mount a volume at `/tmp`. An image that sets `TMPDIR=/app/tmp` (v2.3.1 through v2.4.4) writes temporary files there, not to `/tmp`; on those images, mount the volume at `/app/tmp` instead (`-v spice-tmp:/app/tmp`).
 
 ```bash
 docker run --rm -p 127.0.0.1:8090:8090 \

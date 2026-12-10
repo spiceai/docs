@@ -65,8 +65,6 @@ On a dataset with `refresh_mode: changes`, the built-in index removes a deleted 
 Full text search removes a deleted row's document by its `row_id` column(s) `id`, which the change stream's keys do not include. Set `row_id` to the dataset's primary key. See: https://spiceai.org/docs/features/search/full-text
 ```
 
-In v2.4.3 and earlier, such a delete removed the row from the table but not from the index, and `text_search` kept returning the deleted row.
-
 ### Index Storage
 
 By default the built-in Tantivy index is held in memory and rebuilt on every start. Set `index_store: file` on a column to persist it to disk instead, so a restart reopens the existing index rather than re-indexing the dataset:
@@ -307,9 +305,9 @@ Use this function to integrate full-text search directly into your data workflow
 
 With the default Tantivy engine, the `query` string is parsed with the [Tantivy query syntax](https://docs.rs/tantivy/latest/tantivy/query/struct.QueryParser.html). Words separated by spaces match documents that contain any of them, `AND`, `OR`, and `NOT` combine terms, double quotes match an exact phrase (`"exact match"`), `column:word` searches one indexed column, and `word^2` boosts a term's weight. Parentheses group terms, as in `title:(spice OR runtime) AND NOT draft`.
 
-`NOT word` and `-word` exclude documents that contain the word: `spice AND NOT draft` and `spice -draft` return the same documents. A query made only of excluded terms, such as `NOT draft` or `-draft`, matches every document that does not contain them. In v2.4.x and earlier, `AND NOT` returned no documents, and a query made only of excluded terms ran as a word search, which matched the documents that contain the word.
+`NOT word` and `-word` exclude documents that contain the word: `spice AND NOT draft` and `spice -draft` return the same documents. A query made only of excluded terms, such as `NOT draft` or `-draft`, matches every document that does not contain them.
 
-When the query cannot be parsed, for example because of an unbalanced quote, Spice searches for its words instead: the query is split into lowercase words with punctuation dropped, operator words such as `AND` are searched as ordinary words, and documents that contain any of the words match. A query can nest at most 15 groups (`(...)` or `column:(...)`) and `NOT` prefixes, combined, around a term. A query nested deeper cannot be parsed either, so it also runs as a word search. v2.4.x and earlier parse deeper nesting.
+When the query cannot be parsed, for example because of an unbalanced quote, Spice searches for its words instead: the query is split into lowercase words with punctuation dropped, operator words such as `AND` are searched as ordinary words, and documents that contain any of the words match. A query can nest at most 15 groups (`(...)` or `column:(...)`) and `NOT` prefixes, combined, around a term. A query nested deeper cannot be parsed either, so it also runs as a word search.
 
 ## Cookbook
 

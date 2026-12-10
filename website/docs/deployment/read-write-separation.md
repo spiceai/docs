@@ -24,8 +24,8 @@ tags:
   - helm
 ---
 
-:::warning[Snapshots are disabled in v2.5]
-Acceleration snapshots are disabled in v2.5, and Spice ignores snapshot settings with a warning, so the snapshot steps on this page do not apply to this release. See [Removal](../features/data-acceleration/snapshots#removal) for what replaces them, and [Share an acceleration between instances](../features/data-acceleration/snapshots#share-an-acceleration-between-instances). Select v2.4 in the version menu for the snapshot workflow.
+:::warning[Snapshots are disabled]
+Acceleration snapshots are disabled, and Spice ignores snapshot settings with a warning, so the snapshot steps on this page do not apply. See [Removal](../features/data-acceleration/snapshots#removal) for what replaces them, and [Share an acceleration between instances](../features/data-acceleration/snapshots#share-an-acceleration-between-instances). Select v2.4 in the version menu for the snapshot workflow.
 :::
 
 Production data and AI applications typically have two very different workloads on the same data:
@@ -328,7 +328,7 @@ spec:
               value: http://127.0.0.1:8090
 
         - name: spiceai
-          image: spiceai/spiceai:2.4.3
+          image: spiceai/spiceai:2.4.4
           args: ['--http', '0.0.0.0:8090', '--flight', '0.0.0.0:50051', '/spicepod']
           volumeMounts:
             - name: spicepod

@@ -112,6 +112,8 @@ The built-in [LLM tools](../../components/tools/index.md) surface descriptions a
 
 Returns every dataset, view, and catalog table visible to the runtime as JSON, with each entry's fully-qualified `table` name, `description`, `metadata`, columns, and capability flags (e.g. `can_search_documents`). Descriptions come from the Spicepod, falling back to source-side comments when no Spicepod description is set.
 
+`can_search_documents` is `true` for a dataset that `search` can query: a dataset with an [embedding column](../search/vector-search.md) or a column with [`full_text_search.enabled`](../search/full-text.md). It is `false` for views and catalog tables.
+
 ### `table_schema`
 
 Returns one or more tables' columns as a markdown table. When called with `output: full` (the default), the rendered schema includes a `Metadata:` block at the top with the table-level `description` and any other dataset metadata keys, and a per-column `Metadata` cell containing the column's `description` and any column metadata. With `output: minimal`, only column names, types, and nullability are returned.
