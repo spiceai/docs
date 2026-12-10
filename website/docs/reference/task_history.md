@@ -41,8 +41,6 @@ Task history keeps its rows in memory for the retention period, so long text val
 - **`captured_output`** under `captured_output: truncated` is cut the same way for a task that [`captured_context`](#captured-context) does not cover, such as `sql_query`. The output of a task that `captured_context` covers is stored as `captured_context` shapes it. A captured query plan is stored whole.
 - **Every stored text value**, including `input`, `captured_output`, `error_message`, and label keys and values, is cut to 1 MiB on a character boundary, `...[truncated]` included.
 
-In Spice v2.4.3 and earlier, `error_message` and the `captured_output` of tasks outside `captured_context` were stored at full length.
-
 ## Captured Context
 
 Tasks that carry user or model content, such as `ai_chat`, `ai_decision`, `ai_completion`, `responses`, `text_embed`, `search`, `nsql`, `scheduled_worker`, `ai` (the `ai()` SQL function), `rerank` (the `rerank()` SQL function), and every `tool_use::*` task, store that content in the `input` and `captured_output` columns. `captured_context` controls how much of it is written:
@@ -64,8 +62,6 @@ In `truncated` and `full`, a tool call whose arguments hold a statement with `CR
 Values are case-sensitive; an unrecognized value fails at load.
 
 `captured_context` applies to every task except those whose payload is SQL text and those that record work the runtime starts on a component the Spicepod configures: `sql_query`, `plan`, `ballista_stage`, `databricks_execute_statement`, `databricks_poll_statement`, `databricks_get_schema`, `health`, `acceleration_refresh`, `accelerated_schema_evolution`, `test_connectivity`, `ai_decide`, `cluster::expand_secret`, and the Unity Catalog tasks (`uc_get_catalog`, `uc_get_effective_permissions`, `uc_get_table`, `uc_list_schemas`, `uc_list_tables`, `uc_temporary_table_credentials`). Those tasks keep their full text under every value. A task type not named here is treated as one that carries content.
-
-In Spice v2.4.3 and earlier, `captured_context` applied only to a fixed list of tasks that did not include `ai` and `rerank`, so the prompt passed to `ai()` and the query passed to `rerank()` were stored in full under every value.
 
 :::note
 `captured_context` shapes prompt, tool, and search payloads only. Whether task output is recorded at all is controlled separately by `captured_output`, which defaults to `none`.
@@ -188,7 +184,7 @@ Output
 - **start_time**: Time when the task started.
 - **end_time**: Time when the task ended.
 - **execution_duration_ms**: Duration of the task execution in milliseconds.
-- **error_message**: Error message if the task failed, otherwise null.
+- **error_message**: Error message if the task failed, otherwise null. A `sql_query` task whose result stream is dropped before the client reads all of it, for example because the client disconnects or the query is cancelled, records `Query was cancelled before its results were fully read`.
 - **labels**: Key-value pairs for additional metadata or attributes associated with the task.
 
 ## Retrieve all tasks within a specific timeframe

@@ -71,7 +71,7 @@ datasets:
 
 The `<secret_store_name>` value in `${<secret_store_name>:<key_name>}` is the `name` value defined in the secret store configuration. This can be renamed to any value.
 
-A `<key_name>` starts with a letter or `_` and holds letters, digits, `_`, `.`, and `-`, so keys such as `${ k8s:tls.crt }` and `${ env:_PG_PASS }` resolve. A `<secret_store_name>` starts with a letter and holds no `.`. Text that does not match this form, such as `${db.host:localhost}`, is not a secret reference and stays in the value as written. In v2.4.x and earlier, a reference whose key held `.` or started with `_` was not recognized, so it stayed in the value as its literal text and a connector used that text as the credential.
+A `<key_name>` starts with a letter or `_` and holds letters, digits, `_`, `.`, and `-`, so keys such as `${ k8s:tls.crt }` and `${ env:_PG_PASS }` resolve. A `<secret_store_name>` starts with a letter and holds no `.`. Text that does not match this form, such as `${db.host:localhost}`, is not a secret reference and stays in the value as written.
 
 Example:
 
@@ -143,7 +143,11 @@ A reference does not resolve when no configured store holds the key, when it nam
 
 A secret defined with an empty value, such as an environment variable set to an empty string, resolves to that empty value. To keep a parameter optional, define its secret as empty.
 
-Only dataset and catalog `params` are checked this way. An unresolved reference elsewhere, such as in a model's `params` or an acceleration's `params`, logs an error and is replaced with an empty string. In v2.4.2 and earlier, dataset and catalog `params` behaved the same way, so a dataset could load and report ready with an empty parameter value.
+Only dataset and catalog `params` are checked this way. An unresolved reference elsewhere, such as in a model's `params` or an acceleration's `params`, logs an error and is replaced with an empty string.
+
+## Secret Values in Errors
+
+When a catalog, or a dataset that reads object storage (such as S3, ABFS, GCS, or HTTP(S)) or Hugging Face, fails, Spice replaces the values of its credential parameters in the error with `***` before it logs the error or reports it in the component's status, such as the `error_message` of `GET /v1/datasets?status=true`. A parameter is a credential when its connector declares it secret, or when its name identifies a credential, such as `password`, `token`, `secret`, `key`, `connection_string`, or a name that ends in `password`, `token`, or `secret`. The value is replaced whether it comes from a secret store or is written in the Spicepod. A value shorter than four characters is replaced only where it is not part of a longer word. The `auth`, `region`, `endpoint`, and `url_style` parameters are never replaced. For the S3 error fields that are also removed, see [S3 authentication](../data-connectors/s3/index.md#authentication).
 
 ## Secret Stores
 

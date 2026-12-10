@@ -20,7 +20,7 @@ Spice is built on [Apache DataFusion](https://datafusion.apache.org/) and uses t
 
 Integer `+`, `-`, and `*` fail when the result does not fit the operands' integer type, instead of wrapping around. For example, adding `1` to a `BIGINT` column that holds `9223372036854775807` fails with an error that begins `Overflow in integer +`. An integer literal such as `1` is a `BIGINT`, so `int_column + 1` is computed as a `BIGINT`. `DECIMAL` arithmetic is not checked.
 
-The check applies when Spice evaluates the expression itself, as it does for file datasets and Cayenne acceleration. An expression that is pushed down to a data source follows that source's overflow behavior. v2.4.x and earlier wrap the result around on overflow. The [`sum`](./aggregate_functions.md#sum) aggregate has the same check.
+The check applies when Spice evaluates the expression itself, as it does for file datasets and Cayenne acceleration. An expression that is pushed down to a data source follows that source's overflow behavior. The [`sum`](./aggregate_functions.md#sum) aggregate has the same check.
 
 `UPDATE` and `DELETE` statements follow the same split on these write paths, which render the statement as SQL for another engine: the [PostgreSQL](../../components/data-connectors/postgres/index.md) connector with `access: read_write`, including writes an accelerated dataset sends to it with [`write_mode`](../spicepod/datasets.md#accelerationwrite_mode) `write_through`. On it, integer `+`, `-`, and `*` in an `UPDATE`'s `SET` assignments and in an `UPDATE` or `DELETE` `WHERE` clause are sent as the plain operators, and PostgreSQL applies its own overflow rules. A write to a Cayenne acceleration is evaluated by Spice and keeps the check.
 
@@ -250,7 +250,7 @@ The negation of `IS DISTINCT FROM`
 +--------------------------------+
 ```
 
-`IS DISTINCT FROM` and `IS NOT DISTINCT FROM` bind more tightly than `AND` and `OR`, as in [PostgreSQL](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE): `a IS DISTINCT FROM b OR c` is `(a IS DISTINCT FROM b) OR c`. Spice v2.4.1 and earlier read the right operand as everything up to the end of the expression, so `a IS DISTINCT FROM b OR c` was `a IS DISTINCT FROM (b OR c)`. On those versions, `SELECT true IS DISTINCT FROM true OR true` returns `false`, a `WHERE` filter of that form can drop rows, and an integer operand fails with `Cannot infer common argument type for logical boolean operation Int64 OR Boolean`. Wrap the comparison in parentheses to get the same result on every version.
+`IS DISTINCT FROM` and `IS NOT DISTINCT FROM` bind more tightly than `AND` and `OR`, as in [PostgreSQL](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE): `a IS DISTINCT FROM b OR c` is `(a IS DISTINCT FROM b) OR c`.
 
 ### `~` {#op_re_match}
 
@@ -374,8 +374,6 @@ SELECT 'abc' SIMILAR TO 'a%' AS prefix,
 
 A pattern such as `'(AUTO|BUILD)%'` matches every string that starts with `AUTO` or `BUILD`. A `SIMILAR TO` with an `ESCAPE` clause is refused with an error that contains `SIMILAR TO does not support escape_char`. Spice evaluates `SIMILAR TO` itself and does not send it to a federated source; see [`SIMILAR TO` and Federation](../../features/query-federation/index.md#similar-to-and-federation).
 
-In v2.4.3 and earlier, `SIMILAR TO` was evaluated as an unanchored regular expression: `%` and `_` were literal characters, `.` matched any character, and a pattern matched anywhere in the string, so `'abc' SIMILAR TO 'a%'` returned `false` and `'abc' SIMILAR TO 'b'` returned `true`. An `ESCAPE` clause was ignored.
-
 ## Logical Operators
 
 - [AND](#and)
@@ -393,7 +391,7 @@ A selected, grouped, or ordered expression, or a `VALUES` cell, has the same 512
 Query rejected: a selected, grouped, ordered, or VALUES expression is nested more than 512 levels deep. Simplify the expression (for example, compute part of a long chain of +, || or AND in a subquery).
 ```
 
-The same expression and data type checks run on a dataset's [`refresh_sql`](../../features/data-acceleration/data-refresh.md#refresh-sql), including an override sent to `POST /v1/datasets/{name}/acceleration/refresh` or `PATCH /v1/datasets/{name}/acceleration`, and on a view's `sql`. Refresh SQL that fails them is refused with an error that contains `The provided Refresh SQL is too complex to run`, and a refused override leaves the dataset's refresh SQL unchanged. A view whose SQL fails them does not load, and the runtime keeps serving its other datasets and views. The SQL parser also refuses an expression or a chain of `UNION`, `INTERSECT`, or `EXCEPT` operations that would build a tree more than 2,048 levels deep, with an error that contains `RecursionLimitExceeded`. In v2.4.3 and earlier, an over-deep refresh SQL, view, or set-operation chain could overflow the thread stack and stop the runtime.
+The same expression and data type checks run on a dataset's [`refresh_sql`](../../features/data-acceleration/data-refresh.md#refresh-sql), including an override sent to `POST /v1/datasets/{name}/acceleration/refresh` or `PATCH /v1/datasets/{name}/acceleration`, and on a view's `sql`. Refresh SQL that fails them is refused with an error that contains `The provided Refresh SQL is too complex to run`, and a refused override leaves the dataset's refresh SQL unchanged. A view whose SQL fails them does not load, and the runtime keeps serving its other datasets and views. The SQL parser also refuses an expression or a chain of `UNION`, `INTERSECT`, or `EXCEPT` operations that would build a tree more than 2,048 levels deep, with an error that contains `RecursionLimitExceeded`.
 
 Subqueries and common table expressions that read one another have a separate limit of 64 levels. See [Nesting depth limit](./subqueries.md#nesting-depth-limit).
 

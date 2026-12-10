@@ -23,6 +23,8 @@ When configuring datasets to be accelerated with CDC, ensure that the [data conn
 
 The startup time for CDC-accelerated datasets may be longer than for non-CDC-accelerated datasets due to the initial synchronization.
 
+When a change from Debezium, Kafka, DynamoDB, MySQL replication, or PostgreSQL replication fails to decode, the error describes the failure, such as the column and the kind of failure, without the values of the change, so a source row's contents do not reach the log.
+
 :::tip
 
 It is recommended to use CDC-accelerated datasets with persistent data accelerator configurations (`file` mode for [`Cayenne`](../components/data-accelerators/cayenne)). This ensures that when Spice restarts, it can resume from the last known state of the dataset instead of re-fetching the entire dataset.

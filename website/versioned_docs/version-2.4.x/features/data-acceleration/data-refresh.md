@@ -67,7 +67,7 @@ datasets:
 ```
 
 :::info Readiness with snapshots
-An append-mode acceleration that defines a `time_column` and meets the conditions in [Serving an Existing Acceleration While the Source Is Unavailable](#serving-an-existing-acceleration-while-the-source-is-unavailable) is served as soon as its existing acceleration is available, whether it was reopened from disk or restored by [snapshot bootstrap](./snapshots), including while the source is unavailable. The first append refresh then catches up from the newest `time_column` value in the acceleration. [`last_refresh`](#monitoring-freshness) does not show how current the data is until a refresh completes: a dataset that creates acceleration snapshots or was restored from one does not restore `last_refresh` from its checkpoint at startup, so while the source is unavailable it serves the persisted data without reporting it. In v2.4.0-rc.3 and earlier, such a dataset with snapshots enabled waited to report ready until its first append refresh completed.
+An append-mode acceleration that defines a `time_column` and meets the conditions in [Serving an Existing Acceleration While the Source Is Unavailable](#serving-an-existing-acceleration-while-the-source-is-unavailable) is served as soon as its existing acceleration is available, whether it was reopened from disk or restored by [snapshot bootstrap](./snapshots), including while the source is unavailable. The first append refresh then catches up from the newest `time_column` value in the acceleration. [`last_refresh`](#monitoring-freshness) does not show how current the data is until a refresh completes: a dataset that creates acceleration snapshots or was restored from one does not restore `last_refresh` from its checkpoint at startup, so while the source is unavailable it serves the persisted data without reporting it.
 :::
 
 If late arriving data or clock-skew needs to be accounted for, an optional overlap can also be specified. See [`acceleration.refresh_append_overlap`](../../reference/spicepod/datasets#accelerationrefresh_append_overlap).
@@ -94,7 +94,7 @@ Spice can automatically detect and append only newly created or updated files fr
 
 Enable this feature by setting `time_column` to `_last_modified` and `time_format` to `timestamptz`. When configured this way with `refresh_mode: append`, Spice will use the file/object's metadata to determine which files are new or have been updated.
 
-The metadata column was renamed from `last_modified` to `_last_modified` in v2.0. Set `time_format: timestamptz` because the column is `Timestamp(µs, "UTC")`. `refresh_mode: append` still requires a `time_column` or a `primary_key`; `time_partition_column` alone is not enough.
+Set `time_format: timestamptz` because the column is `Timestamp(µs, "UTC")`. `refresh_mode: append` still requires a `time_column` or a `primary_key`; `time_partition_column` alone is not enough.
 
 This approach can drastically speed up incremental updates for large datasets, as Spice only needs to process the new files rather than scanning the entire dataset for changes to a column. This optimization is particularly valuable for datasets with many files or large file sizes.
 
@@ -227,7 +227,7 @@ When queries must be served from a loaded acceleration, keep the defaults: datas
 
 ### Serving an Existing Acceleration While the Source Is Unavailable
 
-When an accelerated dataset already has data on disk from a previous run and meets the conditions below, Spice registers the dataset from that acceleration at startup and connects to the source in the background. Queries return the persisted data while the source is unavailable or slow to respond, and refreshes resume once the source is reached. This includes connectors that connect to their source when the dataset is created, such as [PostgreSQL](../../components/data-connectors/postgres), [MySQL](../../components/data-connectors/mysql), and [DynamoDB](../../components/data-connectors/dynamodb). In Spice v2.3 and earlier, these datasets were not registered until the source answered: queries failed with `table ... not found`, and [`/v1/ready`](../../api/HTTP/ready) returned `503`.
+When an accelerated dataset already has data on disk from a previous run and meets the conditions below, Spice registers the dataset from that acceleration at startup and connects to the source in the background. Queries return the persisted data while the source is unavailable or slow to respond, and refreshes resume once the source is reached. This includes connectors that connect to their source when the dataset is created, such as [PostgreSQL](../../components/data-connectors/postgres), [MySQL](../../components/data-connectors/mysql), and [DynamoDB](../../components/data-connectors/dynamodb).
 
 ```yaml
 datasets:
@@ -249,7 +249,7 @@ A dataset is served from its existing acceleration this way when its configurati
 
 - The acceleration persists across restarts: the `postgres` engine, or another engine with `mode: file` or `mode: file_update`. With engines other than `postgres`, `mode: memory` keeps no data across restarts.
 - For every engine, including `postgres`, `mode` is not `file_create`, and `mode: file_update` is used only with `refresh_mode: disabled`.
-- The acceleration checkpoint records the acceleration's primary key. Checkpoints written by Spice v2.3 and earlier do not; see [Upgrading from Earlier Versions](#upgrading-from-earlier-versions).
+- The acceleration checkpoint records the acceleration's primary key. See [Checkpoints Without a Primary Key](#checkpoints-without-a-primary-key).
 - The dataset is read-only: `access` is not `read_write`.
 - `refresh_mode` is not `changes` or `caching`, and `append` is used only with a `time_column`. An unset `refresh_mode` resolves to `changes` for the `debezium` and `cdc` connectors.
 - The dataset has no embedding columns or full-text search columns, and Drasi forwarding is not enabled.
@@ -258,7 +258,7 @@ A dataset is served from its existing acceleration this way when its configurati
 
 A snapshot reader whose first [acceleration snapshot](./snapshots) download is still pending at startup is also not served this way.
 
-Connectors that reach their source only when the dataset is first read, such as [HTTP(S)](../../components/data-connectors/https) and [S3](../../components/data-connectors/s3), already fell back to the existing acceleration when that first read failed, and they keep doing so, except while the checkpoint was written by an earlier version (see [Upgrading from Earlier Versions](#upgrading-from-earlier-versions)).
+Connectors that reach their source only when the dataset is first read, such as [HTTP(S)](../../components/data-connectors/https) and [S3](../../components/data-connectors/s3), fall back to the existing acceleration when that first read fails, except while the checkpoint does not record the acceleration's primary key (see [Checkpoints Without a Primary Key](#checkpoints-without-a-primary-key)).
 
 A dataset with no existing acceleration to serve, such as one starting for the first time, is registered once its source is reached. Until then, its status is `Error`, queries fail with `table ... not found`, and `/v1/ready` returns `503`. Spice retries the source with a backoff that starts at about one second and grows to at most five minutes between attempts, with no limit on attempts, and loads the dataset when the source answers. Rejected credentials and TLS failures are configuration errors: Spice logs them as an error and does not retry.
 
@@ -300,7 +300,7 @@ INFO Dataset 'orders' waits for its source before serving because it uses `refre
 Not served: waits for its source because it uses `refresh_mode: changes`. Cause: <cause>
 ```
 
-A dataset that waits only because its checkpoint was written by an earlier version produces neither message. Its `error_message` is the connector's error, and the checkpoint is reported only in a `DEBUG` log: `The acceleration checkpoint for dataset orders does not record its primary key (written by an earlier version), so it waits for its source before serving.`
+A dataset that waits only because its checkpoint does not record the acceleration's primary key produces neither message. Its `error_message` is the connector's error, and the checkpoint is reported only in a `DEBUG` log: `The acceleration checkpoint for dataset orders does not record its primary key (written by an earlier version), so it waits for its source before serving.`
 
 #### Monitoring Freshness
 
@@ -323,11 +323,9 @@ For example, with other fields omitted:
 ]
 ```
 
-#### Upgrading from Earlier Versions
+#### Checkpoints Without a Primary Key
 
-Acceleration checkpoints written by Spice v2.3 and earlier do not record the acceleration's primary key. A dataset with such a checkpoint waits for its source at startup, including a dataset whose connector previously fell back to its acceleration when the first read failed. This continues on every restart until the checkpoint is rewritten with the primary key. A completed refresh rewrites it, and so does a snapshot created by the [`snapshots_trigger: time_interval`](./snapshots#snapshot-triggers) trigger, which checkpoints on its own schedule. Reconnecting to the source does not rewrite it. A `refresh_mode: full` dataset with `refresh_on_startup: auto`, no `refresh_check_interval` or `refresh_cron`, unchanged `refresh_sql`, and no time-interval snapshot creation does not rewrite its checkpoint after startup, so the checkpoint stays in the old format. To migrate such a dataset, run a refresh while the source is available, for example with [Refresh On-Demand](#refresh-on-demand), or start it once with `refresh_on_startup: always`. After a refresh completes, later restarts serve the existing acceleration without waiting.
-
-`ready_state: on_schema_resolved` now keeps `/v1/ready` at `503` until the source is reached, including for connectors that reach their source on first read. In Spice v2.3 and earlier, a dataset whose connector reaches its source on first read, such as HTTP, reported `Ready` and `/v1/ready` returned `200` once it fell back to its acceleration, even though the source was unavailable. A deployment that uses `/v1/ready` to admit traffic keeps that instance out of rotation until the source is reached. Use `ready_state: on_load` or `on_registration` when readiness should depend on the existing acceleration rather than the source.
+A dataset whose acceleration checkpoint does not record the acceleration's primary key waits for its source at startup, including a dataset whose connector reaches its source on first read. This continues on every restart until the checkpoint is rewritten with the primary key. A completed refresh rewrites it, and so does a snapshot created by the [`snapshots_trigger: time_interval`](./snapshots#snapshot-triggers) trigger, which checkpoints on its own schedule. Reconnecting to the source does not rewrite it. A `refresh_mode: full` dataset with `refresh_on_startup: auto`, no `refresh_check_interval` or `refresh_cron`, unchanged `refresh_sql`, and no time-interval snapshot creation does not rewrite its checkpoint after startup, so the checkpoint stays without the primary key. To rewrite the checkpoint of such a dataset, run a refresh while the source is available, for example with [Refresh On-Demand](#refresh-on-demand), or start it once with `refresh_on_startup: always`. After a refresh completes, later restarts serve the existing acceleration without waiting.
 
 ## Fast Cold Starts with Snapshots
 
@@ -416,6 +414,8 @@ acceleration:
 In this example, `refresh_data_window` is converted into an effective Refresh SQL of `SELECT * FROM my_dataset WHERE column_one = 'value' AND column_time > (now() - interval '1' day)`. The `time_column` column can be specified in the `refresh_sql` in conjunction with the `refresh_data_window`, and both filters are combined with `AND`.
 
 This parameter relies on the `time_column` dataset parameter specifying a column that is a timestamp type. Optionally, the `time_format` can be specified to instruct the Spice runtime on how to interpret timestamps in the `time_column`.
+
+When `refresh_data_window` is not set and [`retention_period`](#time-based-retention) is, Spice uses the retention period as the refresh window, so a refresh does not load rows that retention would delete. That window also loads rows whose `time_column` is `NULL`, because retention never deletes them: the effective filter is `column_time > (now() - <retention_period>) OR column_time IS NULL`. The window applies to `full` refreshes, and to an [`append`](./refresh-modes/append) refresh while the acceleration holds no `time_column` value to use as a high-water mark, such as the first load. Once it holds one, `append` refreshes compare `time_column` with the high-water mark instead, so they do not load `NULL`-time rows that reach the source after that. An explicit `refresh_data_window` does not load `NULL`-time rows. Both exclusions apply only to refreshes that filter on `time_column`. An `append` refresh that [follows Iceberg table snapshots](./refresh-modes/append#iceberg-sources-follow-table-snapshots) reads the rows each new snapshot added, whatever their `time_column`, so it loads `NULL`-time rows in either case. To exclude them, add `WHERE column_time IS NOT NULL` to [`refresh_sql`](#refresh-sql).
 
 _Example with `refresh_sql`:_
 
@@ -534,8 +534,6 @@ Failed to register dataset 'user_events' (mysql): `on_zero_results: use_source` 
 
 To resolve it, remove `on_zero_results: use_source`, or use a `retention_sql` or `retention_period` policy that can be evaluated as a filter on the source columns.
 
-Spice v2.4.0-rc.1 and earlier releases do not apply the retention policy to the fallback query, so on those releases `on_zero_results: use_source` can return soft-deleted and expired rows from the source.
-
 ## Refresh on Startup
 
 | Parameter                   | Value  |
@@ -638,6 +636,18 @@ date: Thu, 11 Apr 2024 20:11:18 GMT
 :::warning[Note]
 On-demand refresh always initiates a new refresh, terminating any in-progress refresh for the dataset.
 :::
+
+A request can override the refresh for that one run with `refresh_sql`, `refresh_mode`, and `refresh_jitter_max` in its JSON body, which `spice refresh --refresh-sql` and `--refresh-mode` send. Send the body with `Content-Type: application/json`; a body without a `Content-Type` is not read, and the refresh runs with the dataset's configuration. A body with another `Content-Type`, such as `text/plain`, is refused with `415 Unsupported Media Type`. An empty or whitespace-only body is the same as `{}` whatever its `Content-Type`. The runtime checks the overrides before it queues the refresh and returns `400 Bad Request`, leaving the acceleration unchanged, when:
+
+- `refresh_mode` is `changes`, `caching`, `snapshot`, or `disabled`. The message contains `refresh_mode '<mode>' is not supported for an on-demand refresh. Valid modes are 'full' or 'append'.` A value that is not a refresh mode at all is refused with `422 Unprocessable Entity`.
+- `refresh_sql` does not parse, or the dataset has a [`time_column`](../../reference/spicepod/datasets#time_column) and `refresh_sql` does not select it. The message contains `Invalid refresh_sql:`.
+- `refresh_mode` is `append`, the dataset is not configured with `refresh_mode: append`, and it has neither a `time_column` nor a primary key. Without either, an append reads the whole source and inserts every row again. The message is the one Spice gives at startup for an `append` dataset with neither: ``Append mode requires either `time_column` or `primary_key` to be specified in the dataset configuration.``
+
+```bash
+curl -i -XPOST 127.0.0.1:8090/v1/datasets/eth_recent_blocks/acceleration/refresh \
+  -H 'Content-Type: application/json' \
+  -d '{"refresh_sql": "SELECT * FROM eth_recent_blocks WHERE number > 100", "refresh_mode": "full"}'
+```
 
 ## Refresh Schedules
 

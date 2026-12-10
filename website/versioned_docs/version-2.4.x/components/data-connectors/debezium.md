@@ -42,6 +42,16 @@ datasets:
 
 Upon startup, Spice subscribes to the specified Debezium-managed Kafka topic using either a uniquely generated consumer group or a custom one specified via `kafka_consumer_group_id`. If a persistent acceleration engine is used (with `mode: file`), data is fetched starting from the last processed record, so Spice can resume without reprocessing all historical change events.
 
+## Change Events That Fail to Decode
+
+Spice decodes each change event in a batch read from Kafka on its own. When an event cannot be decoded, for example because it is missing a required field, Spice skips that event and applies the other events of the batch in order. Each skipped event:
+
+- Logs an error that names the dataset, the Kafka topic, partition, and offset, and the kind of decode error. The log does not include the row or its field values.
+- Increments the `dataset_acceleration_cdc_decode_errors` counter, labeled by `dataset`. See [Observability](../../features/observability/index.md).
+- Sets the dataset's status to `Error`. The status stays `Error` while later events apply, because the acceleration is missing the skipped change, and returns to `Ready` only after a full refresh or an acceleration snapshot load succeeds, or after the runtime restarts.
+
+An event that does not carry a required column, such as an event written before the source table gained a `NOT NULL DEFAULT` column, takes the default that the dataset's Debezium schema declares for the column. A missing nullable column is `NULL`, and a missing required column without a declared default fails to decode.
+
 ## Consumer Group Management
 
 The Debezium connector manages consumer groups to ensure data consistency across restarts. Offsets are committed to Kafka, so Spice can track consumption progress.

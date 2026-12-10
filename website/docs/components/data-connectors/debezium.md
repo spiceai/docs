@@ -42,7 +42,7 @@ datasets:
 
 Upon startup, Spice subscribes to the specified Debezium-managed Kafka topic using either a uniquely generated consumer group or a custom one specified via `kafka_consumer_group_id`. If a persistent acceleration engine is used (with `mode: file`), data is fetched starting from the last processed record, so Spice can resume without reprocessing all historical change events.
 
-When its changes stream starts, Spice reads the newest offset of each partition of the topic, and reports the dataset ready only after it has applied every change event up to those offsets. After a restart with a persistent acceleration, the first query after the dataset is ready therefore returns each row's state as of the latest change event on the topic when Spice started, not an older version. Change events produced after the stream starts do not delay readiness. Until the broker returns those offsets, Spice retries with backoff and the dataset stays not ready. A change event that fails to convert counts as applied: Spice reports it as an error rather than waiting for it. In v2.4.2 and earlier, the dataset reported ready after its first batch and could serve older rows while it applied the rest of the topic.
+When its changes stream starts, Spice reads the newest offset of each partition of the topic, and reports the dataset ready only after it has applied every change event up to those offsets. After a restart with a persistent acceleration, the first query after the dataset is ready therefore returns each row's state as of the latest change event on the topic when Spice started, not an older version. Change events produced after the stream starts do not delay readiness. Until the broker returns those offsets, Spice retries with backoff and the dataset stays not ready. A change event that fails to convert counts as applied: Spice reports it as an error rather than waiting for it.
 
 ## Change Events That Fail to Decode
 
@@ -52,13 +52,13 @@ Spice decodes each change event in a batch read from Kafka on its own. When an e
 - Increments the `dataset_acceleration_cdc_decode_errors` counter, labeled by `dataset`. See [Observability](../../features/observability/index.md).
 - Sets the dataset's status to `Error`. The status stays `Error` while later events apply, because the acceleration is missing the skipped change, and returns to `Ready` only after a full refresh or an acceleration snapshot load succeeds, or after the runtime restarts.
 
-In v2.4.3 and earlier, one event that failed to decode failed every event in the same batch.
+An event that does not carry a required column, such as an event written before the source table gained a `NOT NULL DEFAULT` column, takes the default that the dataset's Debezium schema declares for the column. A missing nullable column is `NULL`, and a missing required column without a declared default fails to decode.
 
 ## Consumer Group Management
 
 The Debezium connector manages consumer groups to ensure data consistency across restarts. Offsets are committed to Kafka, so Spice can track consumption progress.
 
-With a persistent acceleration, Spice stores the offset of the last message it processed in each partition with the accelerated rows and, after a restart, resumes from those stored offsets rather than from the consumer group's committed offsets. When the group assigns it partitions, Spice starts fetching each one at the message after its stored offset (the stored offset plus one) and commits that position to the group, so the group's committed offsets match the acceleration. In v2.4.1 and earlier, a restart resumed from the group's committed offsets instead. Spice commits those asynchronously after it stores the rows, so when a commit was lost, for example around a broker restart, the restart read again and applied again change events the acceleration had already applied.
+With a persistent acceleration, Spice stores the offset of the last message it processed in each partition with the accelerated rows and, after a restart, resumes from those stored offsets rather than from the consumer group's committed offsets. When the group assigns it partitions, Spice starts fetching each one at the message after its stored offset (the stored offset plus one) and commits that position to the group, so the group's committed offsets match the acceleration.
 
 **Default behavior:** When no `kafka_consumer_group_id` is specified, Spice automatically generates a unique consumer group ID and stores it in the acceleration metadata. On subsequent restarts, Spice retrieves and reuses this stored consumer group ID to maintain offset tracking and resume consumption from where it left off.
 
@@ -178,8 +178,6 @@ Spice checks for a key when the dataset loads. A topic with no messages at that 
 
 With a persistent acceleration (`mode: file`), the first load stores the dataset's Debezium metadata, including its key columns, before the key check runs, and later loads reuse the stored metadata. A dataset that failed the check therefore keeps failing after the source is fixed, or after `acceleration.primary_key` is added, until its acceleration starts again from empty state.
 
-In v2.4.2 and earlier, the `arrow` engine loaded a keyless topic and applied updates and deletes by matching whole rows.
-
 ## Timestamp Columns
 
 A column declared in `columns` with `type: timestamptz` or `type: timestamp` holds nanoseconds, and a column declared as `Timestamp(Microsecond)` or `Timestamp(Millisecond)` holds that unit. Spice converts each change event's timestamp value into the declared column's unit:
@@ -193,8 +191,6 @@ A change event fails, with an error that names the column, instead of loading a 
 ```text
 Failed to ingest a change event: the integer value 1795035600123456 of column 'at' has no Debezium timestamp type, so its unit is unknown. Send change events with their schema, or declare the column with the unit of its values, such as `Timestamp(Microsecond)` or `Timestamp(Microsecond, UTC)`. See: https://spiceai.org/docs/components/data-connectors/debezium
 ```
-
-In v2.4.3 and earlier, a column declared `timestamptz` or `timestamp` failed every change event with `Timestamp type (Nanosecond, …) not supported yet`, and an integer timestamp was read in the column's unit whatever its Debezium type, so a millisecond value in a microsecond column loaded as a wrong timestamp.
 
 ## JSON Nesting
 

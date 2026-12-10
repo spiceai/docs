@@ -43,6 +43,8 @@ The model name. This will be used as the model ID within Spice and Spice's endpo
 | `tools`         | Which [tools] should be made available to the model. Set to `auto` to use all available tools.                                                                                            | -       |
 | `system_prompt` | An additional system prompt used for all chat completions to this model.                                                                                                                  | -       |
 
+A Hugging Face model serves a context of 8192 tokens, or the model's own maximum when it is smaller, and refuses a request whose prompt fills it. See [Context and Output Limits](../../../features/large-language-models/serving.md#context-and-output-limits).
+
 ### `files`
 
 The specific file path for Huggingface model. For example, GGUF model formats require a specific file path, other varieties (e.g. `.safetensors`) are inferred.

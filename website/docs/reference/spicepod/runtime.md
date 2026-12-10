@@ -173,7 +173,7 @@ In addition to the common cache configuration parameters, `sql_results` also sup
 
 Use `sql` for the lowest latency with identical queries that do not include dynamic functions. Use `plan` for greater flexibility.
 
-A Flight SQL request that carries a Substrait plan, as a [sidecar](../../cli/reference/spiced.md#sidecar-role) sends, has no SQL text. With `cache_key_type: plan`, it is cached under a hash of its serialized plan, so identical plan bytes share an entry within the caller's cache namespace. With `cache_key_type: sql`, or with a client-supplied `Spice-Cache-Key` header, the request bypasses the results cache. In v2.4.1 and earlier, a Substrait request is cached under its logical plan with `plan`, and under a key derived from the plan bytes with `sql`.
+A Flight SQL request that carries a Substrait plan, as a [sidecar](../../cli/reference/spiced.md#sidecar-role) sends, has no SQL text. With `cache_key_type: plan`, it is cached under a hash of its serialized plan, so identical plan bytes share an entry within the caller's cache namespace. With `cache_key_type: sql`, or with a client-supplied `Spice-Cache-Key` header, the request bypasses the results cache.
 
 ### Choosing a `hashing_algorithm`
 
@@ -368,7 +368,7 @@ Setting `adaptive_tuning` under `runtime.params` has no effect; it must be set d
 
 ### Migrating from `cayenne_tuning` and `cayenne_goal_*` {#migrate-from-cayenne-tuning}
 
-Earlier releases, including v2.4.0-rc.1, configured adaptive tuning with the `cayenne_tuning` and `cayenne_goal_*` parameters on each dataset or catalog, and with `cayenne_goal_*` under `runtime.params`. These names are no longer read. Spice logs one startup warning for each old name still in use, naming its replacement, and does not apply the value. The warning covers each name with or without the `cayenne_` prefix.
+Spice does not read the `cayenne_tuning` and `cayenne_goal_*` parameters, whether set on a dataset or catalog or, for `cayenne_goal_*`, under `runtime.params`. Spice logs one startup warning for each such name still in use, naming its replacement, and does not apply the value. The warning covers each name with or without the `cayenne_` prefix.
 
 | Old setting                                                     | Replacement                                                      |
 | --------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -380,7 +380,7 @@ Earlier releases, including v2.4.0-rc.1, configured adaptive tuning with the `ca
 | `cayenne_goal_qph`                                              | `runtime.params.target_qph`                                      |
 | Dataset `cayenne_goal_convergence_window`                       | `runtime.params.target_convergence_window`                       |
 
-Adaptive tuning and its targets are now runtime-wide, so per-dataset overrides are no longer supported. Only `runtime.adaptive_tuning` selects the tuning mode. A Spicepod that relies on `cayenne_tuning: adaptive` runs with static tuning until `runtime.adaptive_tuning: enabled` is set. A Spicepod that already sets `runtime.adaptive_tuning: enabled` but still carries an old `cayenne_goal_*` key runs adaptive tuning, and only that old target is ignored.
+Adaptive tuning and its targets are runtime-wide and have no per-dataset overrides. Only `runtime.adaptive_tuning` selects the tuning mode. A Spicepod that relies on `cayenne_tuning: adaptive` runs with static tuning until `runtime.adaptive_tuning: enabled` is set. A Spicepod that already sets `runtime.adaptive_tuning: enabled` but still carries an old `cayenne_goal_*` key runs adaptive tuning, and only that old target is ignored.
 
 ## `runtime.source_rate_control`
 
@@ -408,19 +408,19 @@ When instances coordinate limits, the configured per-second and per-minute quota
 
 The shared state records request outcomes one `refresh_interval` window at a time, so a `rate_control_window` shorter than `refresh_interval` is raised to it, and Spice logs an informational line saying so.
 
-:::warning[Breaking change]
+:::warning
 
-`runtime.source_rate_control` no longer accepts `state_location` or `params`, and a Spicepod that still sets either fails to load. Move them to [`runtime.state`](#runtimestate):
+`runtime.source_rate_control` does not accept `state_location` or `params`, and a Spicepod that sets either fails to load. Set them in [`runtime.state`](#runtimestate) instead:
 
 ```yaml
-# Before
+# Fails to load
 runtime:
   source_rate_control:
     state_location: s3://my-bucket/spice/
     params:
       s3_region: us-east-1
 
-# After
+# Loads
 runtime:
   state:
     location: s3://my-bucket/spice/
@@ -637,7 +637,7 @@ Enables or disables CORS for the HTTP endpoint. Defaults to `false`.
 
 A list of allowed origins for CORS requests. Defaults to `["*"]`, which permits all origins.
 
-This list is also the source for the MCP Streamable HTTP `Origin` check on `/v1/mcp`, where `["*"]` behaves differently: it is not a valid origin, so it expands to the localhost defaults (`http://localhost:*`, `http://127.0.0.1:*`, `http://[::1]:*` and their `https://` forms, where `:*` matches any port) instead of accepting every origin. An empty list expands the same way. A concrete list rejects a mismatched `Origin` with `403 Forbidden`; an entry without a port matches only the scheme's default port, and an entry ending in `:*` matches any port. Spice v2.4.3 and earlier do not recognize the `:*` suffix, so do not use it in an `allowed_origins` list for those releases. Their localhost defaults are written without a port and match any port. A request with no `Origin` header always passes. See [Allowed Origins](../../features/large-language-models/mcp#allowed-origins).
+This list is also the source for the MCP Streamable HTTP `Origin` check on `/v1/mcp`, where `["*"]` behaves differently: it is not a valid origin, so it expands to the localhost defaults (`http://localhost:*`, `http://127.0.0.1:*`, `http://[::1]:*` and their `https://` forms, where `:*` matches any port) instead of accepting every origin. An empty list expands the same way. A concrete list rejects a mismatched `Origin` with `403 Forbidden`; an entry without a port matches only the scheme's default port, and an entry ending in `:*` matches any port. A request with no `Origin` header always passes. See [Allowed Origins](../../features/large-language-models/mcp#allowed-origins).
 
 Example:
 
@@ -786,12 +786,6 @@ Behavior:
 - If not set, the bound is sized from the CPU entitlement at **four concurrent plans per core** — `16` on a 4-core budget. A runtime started with [`--role sidecar`](../../cli/reference/spiced.md#sidecar-role) admits sixteen per core, `64` on its 4-core maximum, because each sidecar plan runs on one target partition and mostly waits on the upstream. Above one per core so a query blocked on I/O does not idle its core, and low enough that the query memory pool is shared between a countable number of plans. See [`runtime.cpu`](#runtimecpu).
 - `max_concurrent_queries: 0` opts out and leaves concurrency **unbounded**. Every other configured value is a limit, applied verbatim.
 
-:::warning Behavior change
-
-Prior to this release the default was **unbounded**, and an explicit `0` was clamped to a minimum of `1` (a single concurrent query). Both have changed: an unset value is now bounded by the CPU entitlement, and `0` now means unbounded rather than maximally throttled. A deployment that set `0` to disable admission control gets the behavior it intended; one that set `0` expecting a throttle gets the opposite.
-
-:::
-
 ## `runtime.query.timeout`
 
 The `timeout` parameter sets a maximum wall-clock duration a query may run before it is automatically cancelled, expressed as a human-readable duration (for example `30s` or `5m`). The clock covers the query's full lifetime: planning, admission-control waits (`max_concurrent_queries`), execution, and streaming results to the client.
@@ -808,7 +802,7 @@ Behavior:
 - Enforcement is cooperative (best-effort): the query is cancelled at its next cancellation checkpoint, so actual runtime can slightly exceed the configured value.
 - On expiry, the query fails with a timeout error. If the timeout is observed before the response starts, the client receives an HTTP `504` / gRPC `DEADLINE_EXCEEDED`. If results are already streaming, the status can no longer change, so the in-progress stream is terminated with the error — data streamed before expiry will have been delivered, but the stream never ends silently as if complete. On Flight SQL that is a long `DoGet`: the stream ends with an error rather than a clean completion. Short-query tuning (prepared statements, partition fan-out) is separate — see [Arrow Flight SQL](../../api/arrow-flight-sql#short-queries).
 - If not set, queries run with **no timeout** (the default behavior). The value must be a positive duration greater than `0`.
-- An asynchronous query submitted to [`POST /v1/queries`](../../features/distributed-query/index.md#submit-query) is a job, and the rules above for `504` responses, streams, and closed connections do not apply to it. `runtime.query.timeout` is the job's timeout when the request sets no `timeout_seconds`, a longer `timeout_seconds` is refused with `400`, and a job that reaches its deadline fails with the `TIMEOUT` error code. Closing the submission response does not cancel the job. v2.4.x and earlier do not apply `runtime.query.timeout` to asynchronous jobs.
+- An asynchronous query submitted to [`POST /v1/queries`](../../features/distributed-query/index.md#submit-query) is a job, and the rules above for `504` responses, streams, and closed connections do not apply to it. `runtime.query.timeout` is the job's timeout when the request sets no `timeout_seconds`, a longer `timeout_seconds` is refused with `400`, and a job that reaches its deadline fails with the `TIMEOUT` error code. Closing the submission response does not cancel the job.
 
 `runtime.query.timeout` is what bounds work the runtime has already started. When the duration elapses, the runtime cancels the query, including one still waiting for a concurrency slot, and releases that slot when the result stream ends. A client close cancels the same work only when it drops the response or sends a cancel. Dropping the HTTP response body, or the Flight response stream, fires the request's cancellation token, and the query uses a child of that token. `POST /v1/sql/{query_id}/cancel` and the Flight `CancelQuery` action cancel that token directly. A client that abandons the result without closing the connection does not drop the body, so the query keeps its slot until the timeout, a later write fails, or the client closes. Set the timeout even when each client has its own deadline: the client disconnects when it no longer needs the result, and the server timeout is what frees the slot if that close never arrives.
 
@@ -1002,7 +996,7 @@ An invalid prefix fails fast with an actionable error rather than producing malf
 
 ### `runtime.telemetry.properties` {#runtimetelemetryproperties}
 
-Map of custom key/value attributes attached to telemetry metrics emitted by `spiced`. Applied as OpenTelemetry resource attributes on the runtime's `MeterProvider`, so they appear as dimensions/tags on every metric exported via the Prometheus scrape endpoint, the cluster on-demand OTLP reader, and the `otel_exporter` push exporter. Log records that `otel_exporter` sends carry the same resource attributes. Defaults to empty.
+Map of custom key/value attributes attached to the telemetry `spiced` exports. Applied as OpenTelemetry resource attributes on the runtime's `MeterProvider`, so they appear as dimensions/tags on every metric exported via the cluster on-demand OTLP reader and the `otel_exporter` push exporter. Log records that `otel_exporter` sends carry the same resource attributes. The Prometheus scrape endpoint does not carry resource attributes. Defaults to empty.
 
 ```yaml
 runtime:
@@ -1013,7 +1007,17 @@ runtime:
       team: data-platform
 ```
 
-The standard OpenTelemetry environment variables (`OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`) are still honored and act as defaults; explicit `properties` entries take precedence on key conflicts.
+The standard OpenTelemetry environment variables (`OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`) are honored and act as defaults; explicit `properties` entries take precedence on key conflicts.
+
+Exported metrics and log records name the service and the instance with these resource attributes, so records from different instances can be told apart. Each attribute takes its value from the first source that sets it, in the order listed:
+
+| Attribute             | Sources, highest precedence first                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `service.name`        | `properties`, `OTEL_SERVICE_NAME`, `service.name` in `OTEL_RESOURCE_ATTRIBUTES`, then the default `spiced`                          |
+| `service.version`     | `properties`, `OTEL_RESOURCE_ATTRIBUTES`, then the default: the version of the `spiced` build                                       |
+| `service.instance.id` | `properties`, `OTEL_RESOURCE_ATTRIBUTES`, then the default: the [instance identity](#instance-identity), such as the pod name on Kubernetes |
+
+When host names repeat across instances, for example StatefulSets of the same name in several clusters, or pods with `hostNetwork: true`, set `SPICE_INSTANCE_ID` or `service.instance.id` so that each instance exports its own `service.instance.id`.
 
 For backends that map OTLP resource attributes to tags through additional configuration (e.g. Datadog), see the [Datadog OTLP guide](/docs/next/monitoring/datadog#opentelemetry-otlp-export).
 
@@ -1141,7 +1145,7 @@ The records are the lines `spiced` prints to stdout, at the same level (`runtime
 | Instrumentation scope name         | The module that logged the record, such as `runtime::init::dataset`                                                                                                                                                                       |
 | `trace_id`                         | For a record logged during a query, the query's trace id: the `spice-trace-id` the response returns and the `trace_id` in [`runtime.task_history`](../task_history), including an id the client pinned. For another task that task history records, that task's trace id. Otherwise empty. |
 | `span_id`                          | The `span_id` of the task's `runtime.task_history` row, when task history is enabled. Otherwise empty.                                                                                                                                    |
-| Resource                           | The same attributes as exported metrics: [`runtime.telemetry.properties`](#runtimetelemetryproperties), `OTEL_SERVICE_NAME`, and `OTEL_RESOURCE_ATTRIBUTES`                                                                              |
+| Resource                           | The same attributes as exported metrics: `service.name`, `service.version`, `service.instance.id`, and the attributes from [`runtime.telemetry.properties`](#runtimetelemetryproperties) and `OTEL_RESOURCE_ATTRIBUTES` |
 
 What the export itself logs, on the threads that send records (its gRPC or HTTP client, connections, TLS handshakes, and failure reports), is printed to stdout but not exported, so that the export cannot feed back into itself. `runtime.task_history` bookkeeping is neither printed nor exported.
 
@@ -1215,11 +1219,11 @@ runtime:
 | `batch_size`                | Yes      | `mode: adaptive`, `max: 131072` | Record batch size of Arrow Flight and Flight SQL query responses. With `mode: adaptive`, Spice raises the batch size of a response whose planner estimate is large, up to `max` rows. With `mode: default`, every response uses the query engine's configured batch size. |
 | `ipc_compression`           | Yes      | `none`  | Compression of the Arrow IPC record batches in Arrow Flight and Flight SQL responses: `none`, `lz4_frame`, or `zstd`. The client must support the codec to read the response. |
 
-Spice sends each record batch of an Arrow Flight or Flight SQL response, and of a `DoExchange` change stream, as one or more Flight messages of about 2 MiB at most. A batch over that size is split into row slices, each sent as its own message, so a client that keeps gRPC's default 4 MiB receive limit can read wide rows, such as lists, structs, or large JSON strings. A single row is never split, so a row over 4 MiB still needs a client with a larger receive limit, and so does a dictionary over 4 MiB, which is sent in its own message. In v2.4.x and earlier, each record batch is one message, and a batch of wide rows can exceed 4 MiB; a client then fails with an error such as `decoded message length too large: found 7604497 bytes, the limit is 4194304` until its receive limit is raised.
+Spice sends each record batch of an Arrow Flight or Flight SQL response, and of a `DoExchange` change stream, as one or more Flight messages of about 2 MiB at most. A batch over that size is split into row slices, each sent as its own message, so a client that keeps gRPC's default 4 MiB receive limit can read wide rows, such as lists, structs, or large JSON strings. A single row is never split, so a row over 4 MiB still needs a client with a larger receive limit, and so does a dictionary over 4 MiB, which is sent in its own message.
 
 The `DoPut` rate limit admits 100 writes per minute, shared by all clients of the runtime. Arrow Flight data writes, Flight SQL bulk ingestion (`CommandStatementIngest`), and Flight SQL statement updates (`CommandStatementUpdate`, sent by a Flight SQL client's execute-update call) count against it. Prepared statement calls, including parameter binding, do not. A write over the limit fails with the gRPC status `RESOURCE_EXHAUSTED`.
 
-Spice refuses a compressed Arrow IPC batch that a client sends, such as a `DoPut` write, Flight SQL bulk ingestion, or bound prepared statement parameters, when the decompressed size its buffers declare is more than 64 MiB and more than 100 times the size of its compressed body. The request fails with the gRPC status `INVALID_ARGUMENT` and a message that contains `compressed Arrow IPC message declares`. Compressed data under either bound decodes as before, and uncompressed messages are not checked. The [Spice.ai](../../components/data-connectors/spiceai) and [Flight SQL](../../components/data-connectors/flightsql) data connectors apply the same check to the batches a remote server returns. v2.4.x and earlier do not check the declared size.
+Spice refuses a compressed Arrow IPC batch that a client sends, such as a `DoPut` write, Flight SQL bulk ingestion, or bound prepared statement parameters, when the decompressed size its buffers declare is more than 64 MiB and more than 100 times the size of its compressed body. The request fails with the gRPC status `INVALID_ARGUMENT` and a message that contains `compressed Arrow IPC message declares`. Compressed data under either bound decodes as before, and uncompressed messages are not checked. The [Spice.ai](../../components/data-connectors/spiceai) and [Flight SQL](../../components/data-connectors/flightsql) data connectors apply the same check to the batches a remote server returns.
 
 ## `runtime.tracing`
 
@@ -1250,8 +1254,6 @@ Use [`runtime.allowed_hosts`](#allowed_hosts), which applies to the whole HTTP A
 :::
 
 It takes the same entries as `runtime.allowed_hosts` and, like it, applies to every HTTP route, not only `/v1/mcp`. Even with a list, the HTTP API answers to IP addresses and local names (`localhost`, names under `.localhost`), as [`runtime.allowed_hosts`](#allowed_hosts) describes. `/v1/mcp` requires `runtime.auth`, so on a runtime that serves it, the `Host` header is checked only when one of the two lists is set.
-
-In v2.4.3 and earlier, `runtime.mcp.allowed_hosts` applied only to `/v1/mcp`, and the endpoint accepted only `localhost`, `127.0.0.1`, and `::1` when it was not set.
 
 ## `runtime.ready_state`
 
@@ -1286,7 +1288,7 @@ With `allow_unhealthy=true`:
 - When the Spicepod has at least one dataset and every dataset is in `Error`, or is retrying after failing before its first load, the runtime stays not ready, because it has nothing to serve.
 - Under `ready_state: on_registration`, the result is the same as `/v1/ready`.
 
-`/v1/ready` without the parameter keeps reporting full readiness. Spice v2.4.3 and earlier ignore the parameter and answer as `/v1/ready` does.
+`/v1/ready` without the parameter keeps reporting full readiness.
 
 ## `runtime.scheduler`
 
@@ -1352,7 +1354,7 @@ runtime:
       sas_string: ${ secrets:azure_state_sas }
 ```
 
-A blank `sas_string` is ignored. In Spice v2.4.3 and earlier, a `sas_string` did not sign requests, and Spice used another credential, such as Managed Identity. A location that set an expired or too narrow SAS next to a working Managed Identity now fails with the SAS's error; remove `sas_string` or replace the SAS.
+A blank `sas_string` is ignored. A `sas_string` signs requests even when Managed Identity would also work, so a location with an expired or too narrow SAS fails with the SAS's error; remove `sas_string` or replace the SAS.
 
 The following features store their state under `runtime.state` when their own section does not set a location:
 
@@ -1372,21 +1374,21 @@ Each feature writes under its own folder below the `runtime.state` location's pa
 
 A location set in a feature's own section is used as given, without a feature folder. With `runtime.scheduler.state_location`, the scheduler writes `cluster.json` and its other state at the root of that location. For an `abfs://` or `abfss://` `state_location`, that root is the container root, and the URL's path is ignored.
 
-:::warning[Migrating from v2.4.0-rc.1]
+:::warning[State at the location root]
 
-In v2.4.0-rc.1, every feature that used `runtime.state` wrote at the root of the location, and `abfs://` and `abfss://` locations wrote at the container root. Later versions do not read state at those paths. To keep it, stop every rc.1 instance that shares the location, move each feature's objects from the old path into that feature's folder, and upgrade all of those instances before restarting them, so that no instance keeps writing at the old path or reads a different layout than the others:
+Spice does not read a feature's state at the root of the `runtime.state` location, or, for an `abfs://` or `abfss://` location, at the container root. To keep state written there, stop every instance that shares the location, move each feature's objects from the root into that feature's folder, and upgrade every instance that writes at the root before restarting it, so that no instance keeps writing at the root or reads a different layout than the others:
 
-| Feature | Objects at the old path | Move into |
+| Feature | Objects at the root | Move into |
 | ------- | ----------------------- | --------- |
 | Cluster scheduler | `cluster.json`, `heartbeats/`, `jobs/`, and `scheduler/` | `cluster/` |
-| HTTP rate control | One folder per spicepod, with a name derived from the spicepod's `name` (for example, `my_app/` for `name: my app`). To find it, list the old path for objects named `<origin>-<16 hex digits>.json`. | `rate-control/` |
+| HTTP rate control | One folder per spicepod, with a name derived from the spicepod's `name` (for example, `my_app/` for `name: my app`). To find it, list the root for objects named `<origin>-<16 hex digits>.json`. | `rate-control/` |
 | SQL results cache warmup | `results_cache_warmup.json` | `results-cache/` |
 
 For example, `spice-state/cluster.json` moves to `spice-state/cluster/cluster.json`, and `spice-state/my_app/` moves to `spice-state/rate-control/my_app/`.
 
 Move the rate-control objects first, one spicepod folder at a time, and move only the objects named `<origin>-<16 hex digits>.json` in that folder. A spicepod name can match another folder in the table, such as `heartbeats`, `jobs`, `scheduler`, `cluster`, `rate-control`, or `results-cache`, and moving whole folders would then mix rate-control objects with scheduler objects. Move the scheduler and warmup objects after that.
 
-To keep the scheduler's previous layout instead of moving its objects, set the deprecated `runtime.scheduler.state_location` to the old location. A scheduler with its own `state_location` does not use `runtime.state.params`, so also copy any parameters the location needs, such as credentials or an endpoint, into `runtime.scheduler.params`. Rate control and warmup have no location of their own, so their objects must be moved. Otherwise, the scheduler starts with fresh cluster state, rate control starts with no shared usage, and warmup records new query shapes.
+To keep the scheduler's state at the root instead of moving its objects, set the deprecated `runtime.scheduler.state_location` to that root. A scheduler with its own `state_location` does not use `runtime.state.params`, so also copy any parameters the location needs, such as credentials or an endpoint, into `runtime.scheduler.params`. Rate control and warmup have no location of their own, so their objects must be moved. Otherwise, the scheduler starts with fresh cluster state, rate control starts with no shared usage, and warmup records new query shapes.
 
 :::
 
@@ -1403,8 +1405,6 @@ Spice stops at startup and exits with an error in these cases:
 - The store does not support conditional writes, or accepts a write whose condition does not hold. Instances that share such a store could overwrite each other's state. Amazon S3, Azure Blob Storage and ADLS Gen2, Google Cloud Storage, and a local `file://` directory enforce conditional writes. An S3-compatible store must honor `If-None-Match` and `If-Match` on `PUT`.
 - `_spice/format.json` records a newer format version than this version of Spice supports, because a newer version of Spice wrote to the location. Upgrade Spice.
 - `_spice/format.json` is not valid.
-
-v2.4.0-rc.1 did not check the location. After an upgrade from rc.1, an instance whose `runtime.state` credentials are read-only does not become ready until they can write, and an instance whose store does not enforce conditional writes stops at startup.
 
 ### Metrics for the state location
 
@@ -1433,13 +1433,15 @@ Every feature that coordinates with other instances through shared state names t
 | [HTTP rate control](#limits-across-instances) | The name of each process's share of the per-window budget, paired with a per-process ID so that a restarted instance does not reuse its earlier run's share. |
 | [PostgreSQL replication](../../features/cdc/postgres-replication#multi-replica-deployments) | The default replication slot name. |
 
+The same identity names the instance, by default, in the `service.instance.id` resource attribute of [exported telemetry](#runtimetelemetryproperties).
+
 Give each instance that shares state its own identity. On Kubernetes, `HOSTNAME` defaults to the pod name, which is already distinct. Instances on one host share its host name, so two schedulers or two executors started on the same machine each need their own `SPICE_INSTANCE_ID`. When Spice finds another running process with the same identity, it logs an error such as:
 
 ```text
 Another running instance uses SPICE_INSTANCE_ID 'spice-0' at state location 's3://my-bucket/spice-state/'. Give each instance its own SPICE_INSTANCE_ID (for example the pod name).
 ```
 
-A scheduler logs this error, and its registration is refused, when the scheduler already registered under its identity keeps sending heartbeats. A scheduler restarted after a crash is not reported as a duplicate, because the heartbeat its predecessor left stops advancing. It waits until it has seen that heartbeat unchanged for 30 seconds, then registers in its predecessor's place. In v2.4.0-rc.2 and earlier, a scheduler restarted within 30 seconds of its predecessor's last heartbeat failed to register and exited. A scheduler also logs the error when a second executor process connects under an ID that a running executor already uses, and a snapshot writer logs it when another process renews its lease. HTTP rate control does not detect a shared identity.
+A scheduler logs this error, and its registration is refused, when the scheduler already registered under its identity keeps sending heartbeats. A scheduler restarted after a crash is not reported as a duplicate, because the heartbeat its predecessor left stops advancing. It waits until it has seen that heartbeat unchanged for 30 seconds, then registers in its predecessor's place. A scheduler also logs the error when a second executor process connects under an ID that a running executor already uses, and a snapshot writer logs it when another process renews its lease. HTTP rate control does not detect a shared identity.
 
 ### State location parameters
 

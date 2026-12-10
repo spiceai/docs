@@ -145,6 +145,8 @@ In addition to the common cache configuration parameters, `sql_results` also sup
 
 Use `sql` for the lowest latency with identical queries that do not include dynamic functions. Use `plan` for greater flexibility.
 
+A Flight SQL request that carries a Substrait plan, as a [sidecar](../../cli/reference/spiced.md#sidecar-role) sends, has no SQL text. With `cache_key_type: plan`, it is cached under a hash of its serialized plan, so identical plan bytes share an entry within the caller's cache namespace. With `cache_key_type: sql`, or with a client-supplied `Spice-Cache-Key` header, the request bypasses the results cache.
+
 ### Choosing a `hashing_algorithm`
 
 - **`xxh3` (Default):** Uses the [XXH3](https://cyan4973.github.io/xxHash/) algorithm for hashing the cache keys. XXH3 is a fast, non-cryptographic hash algorithm that provides high performance and good distribution. It is suitable for scenarios where speed is critical and cryptographic security is not required.
@@ -337,7 +339,7 @@ Setting `adaptive_tuning` under `runtime.params` has no effect; it must be set d
 
 ### Migrating from `cayenne_tuning` and `cayenne_goal_*` {#migrate-from-cayenne-tuning}
 
-Earlier releases, including v2.4.0-rc.1, configured adaptive tuning with the `cayenne_tuning` and `cayenne_goal_*` parameters on each dataset or catalog, and with `cayenne_goal_*` under `runtime.params`. These names are no longer read. Spice logs one startup warning for each old name still in use, naming its replacement, and does not apply the value. The warning covers each name with or without the `cayenne_` prefix.
+Spice does not read the `cayenne_tuning` and `cayenne_goal_*` parameters, whether they are set on a dataset or catalog or under `runtime.params`. Spice logs one startup warning for each of these names in use, naming its replacement, and does not apply the value. The warning covers each name with or without the `cayenne_` prefix.
 
 | Old setting                                                     | Replacement                                                      |
 | --------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -349,7 +351,7 @@ Earlier releases, including v2.4.0-rc.1, configured adaptive tuning with the `ca
 | `cayenne_goal_qph`                                              | `runtime.params.target_qph`                                      |
 | Dataset `cayenne_goal_convergence_window`                       | `runtime.params.target_convergence_window`                       |
 
-Adaptive tuning and its targets are now runtime-wide, so per-dataset overrides are no longer supported. Only `runtime.adaptive_tuning` selects the tuning mode. A Spicepod that relies on `cayenne_tuning: adaptive` runs with static tuning until `runtime.adaptive_tuning: enabled` is set. A Spicepod that already sets `runtime.adaptive_tuning: enabled` but still carries an old `cayenne_goal_*` key runs adaptive tuning, and only that old target is ignored.
+Adaptive tuning and its targets are runtime-wide, with no per-dataset overrides. Only `runtime.adaptive_tuning` selects the tuning mode. A Spicepod that sets `cayenne_tuning: adaptive` runs with static tuning until `runtime.adaptive_tuning: enabled` is set. A Spicepod that already sets `runtime.adaptive_tuning: enabled` but also sets a `cayenne_goal_*` key runs adaptive tuning, and only that `cayenne_goal_*` target is ignored.
 
 ## `runtime.source_rate_control`
 
@@ -377,19 +379,19 @@ When instances coordinate limits, the configured per-second and per-minute quota
 
 The shared state records request outcomes one `refresh_interval` window at a time, so a `rate_control_window` shorter than `refresh_interval` is raised to it, and Spice logs an informational line saying so.
 
-:::warning[Breaking change]
+:::warning
 
-`runtime.source_rate_control` no longer accepts `state_location` or `params`, and a Spicepod that still sets either fails to load. Move them to [`runtime.state`](#runtimestate):
+`runtime.source_rate_control` does not accept `state_location` or `params`, and a Spicepod that sets either fails to load. Move them to [`runtime.state`](#runtimestate):
 
 ```yaml
-# Before
+# Fails to load
 runtime:
   source_rate_control:
     state_location: s3://my-bucket/spice/
     params:
       s3_region: us-east-1
 
-# After
+# Loads
 runtime:
   state:
     location: s3://my-bucket/spice/
@@ -672,6 +674,8 @@ A process that declares **no** CPU request skips rung 2 entirely and is sized fo
 
 If the host or cgroup metadata reports more CPUs than the process should use, set `runtime.cpu.cores` explicitly to the process allocation. This keeps thread pools and CPU-derived defaults sized to the deployment's intended CPU budget instead of the host total.
 
+A runtime started with [`--role sidecar`](../../cli/reference/spiced.md#sidecar-role) caps the entitlement at **4 cores**, whatever was detected or configured, because it shares its host with the application it serves. The startup log then reports `source: the sidecar maximum of 4 cores`. A `--cpu-cores`, `SPICE_CPU_CORES`, or `runtime.cpu.cores` value above 4, including `all` on a larger host, is capped with a warning that names the setting; a value of 4 or less applies as configured.
+
 #### Sizing from a CPU request
 
 A pod that sets `resources.requests.cpu` without `resources.limits.cpu` has no cgroup quota. Sizing for the whole node would build thread pools and query fan-out for a machine the pod does not own, so the entitlement is derived from the request instead — as a **bounded multiple** of it, currently 2×.
@@ -718,6 +722,7 @@ The following warnings identify CPU configuration issues and remedies:
 | CPU request present but not passed through      | Running under Kubernetes with a cgroup share but no `SPICE_CPU_REQUEST_MILLICORES` — the deployment surface is not emitting the block above, so sizing fell through to the machine. |
 | Declared request implausibly small              | A declared request below 10 millicores, which is what a `resourceFieldRef` missing its `divisor: 1m` produces for a request of one to nine cores. |
 | Configured cores above the real ceiling         | The explicit CPU entitlement exceeds the cgroup or affinity limit. The configured value remains unchanged; the warning identifies the limit so the entitlement or limit can be adjusted. |
+| Sidecar configured above 4 cores                | A runtime started with `--role sidecar` has a `--cpu-cores`, `SPICE_CPU_CORES`, or `runtime.cpu.cores` setting above 4 cores. The warning quotes the setting and states that the sidecar runs on 4 cores. |
 | CPU share changed after startup                 | The cgroup share moved from its value at startup — the pod was resized in place. The entitlement cannot change without a restart, so this reports the drift rather than acting on it. |
 
 The `spiced_cpu_budget_cores`, `spiced_cpu_budget_millicores`, `spiced_cpu_limit_millicores`, and `spiced_cpu_request_millicores` gauges report the same figures — see [Observability](../../features/observability). The `source` label on `spiced_cpu_budget_cores` is the authority on which rung won, which is what makes a fleet greppable for pods that resolved somewhere unexpected. `tokio_runtime_workers` is the cross-check on the thread pools the entitlement sized.
@@ -752,14 +757,8 @@ Behavior:
 
 - Applies to ordinary queries, DDL/DML, and `EXECUTE`. Lightweight session-state statements (`PREPARE`, `DEALLOCATE`, `SET`) are not gated.
 - A permit is held for the plan's full execution and result-streaming lifetime. A results-cache hit is never gated.
-- If not set, the bound is sized from the CPU entitlement at **four concurrent plans per core** — `16` on a 4-core budget. Above one per core so a query blocked on I/O does not idle its core, and low enough that the query memory pool is shared between a countable number of plans. See [`runtime.cpu`](#runtimecpu).
+- If not set, the bound is sized from the CPU entitlement at **four concurrent plans per core** — `16` on a 4-core budget. A runtime started with [`--role sidecar`](../../cli/reference/spiced.md#sidecar-role) admits sixteen per core, `64` on its 4-core maximum, because each sidecar plan runs on one target partition and mostly waits on the upstream. Above one per core so a query blocked on I/O does not idle its core, and low enough that the query memory pool is shared between a countable number of plans. See [`runtime.cpu`](#runtimecpu).
 - `max_concurrent_queries: 0` opts out and leaves concurrency **unbounded**. Every other configured value is a limit, applied verbatim.
-
-:::warning Behavior change
-
-Prior to this release the default was **unbounded**, and an explicit `0` was clamped to a minimum of `1` (a single concurrent query). Both have changed: an unset value is now bounded by the CPU entitlement, and `0` now means unbounded rather than maximally throttled. A deployment that set `0` to disable admission control gets the behavior it intended; one that set `0` expecting a throttle gets the opposite.
-
-:::
 
 ## `runtime.query.timeout`
 
@@ -954,7 +953,7 @@ An invalid prefix fails fast with an actionable error rather than producing malf
 
 ### `runtime.telemetry.properties` {#runtimetelemetryproperties}
 
-Map of custom key/value attributes attached to telemetry metrics emitted by `spiced`. Applied as OpenTelemetry resource attributes on the runtime's `MeterProvider`, so they appear as dimensions/tags on every metric exported via the Prometheus scrape endpoint, the cluster on-demand OTLP reader, and the `otel_exporter` push exporter. Log records that `otel_exporter` sends carry the same resource attributes. Defaults to empty.
+Map of custom key/value attributes attached to the telemetry `spiced` exports. Applied as OpenTelemetry resource attributes on the runtime's `MeterProvider`, so they appear as dimensions/tags on every metric exported via the cluster on-demand OTLP reader and the `otel_exporter` push exporter. Log records that `otel_exporter` sends carry the same resource attributes. The Prometheus scrape endpoint does not carry resource attributes. Defaults to empty.
 
 ```yaml
 runtime:
@@ -965,7 +964,17 @@ runtime:
       team: data-platform
 ```
 
-The standard OpenTelemetry environment variables (`OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`) are still honored and act as defaults; explicit `properties` entries take precedence on key conflicts.
+The standard OpenTelemetry environment variables (`OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`) are honored and act as defaults; explicit `properties` entries take precedence on key conflicts.
+
+Exported metrics and log records name the service and the instance with these resource attributes, so records from different instances can be told apart. Each attribute takes its value from the first source that sets it, in the order listed:
+
+| Attribute             | Sources, highest precedence first                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `service.name`        | `properties`, `OTEL_SERVICE_NAME`, `service.name` in `OTEL_RESOURCE_ATTRIBUTES`, then the default `spiced`                          |
+| `service.version`     | `properties`, `OTEL_RESOURCE_ATTRIBUTES`, then the default: the version of the `spiced` build                                       |
+| `service.instance.id` | `properties`, `OTEL_RESOURCE_ATTRIBUTES`, then the default: the [instance identity](#instance-identity), such as the pod name on Kubernetes |
+
+When host names repeat across instances, for example StatefulSets of the same name in several clusters, or pods with `hostNetwork: true`, set `SPICE_INSTANCE_ID` or `service.instance.id` so that each instance exports its own `service.instance.id`.
 
 For backends that map OTLP resource attributes to tags through additional configuration (e.g. Datadog), see the [Datadog OTLP guide](/docs/next/monitoring/datadog#opentelemetry-otlp-export).
 
@@ -1093,7 +1102,7 @@ The records are the lines `spiced` prints to stdout, at the same level (`runtime
 | Instrumentation scope name         | The module that logged the record, such as `runtime::init::dataset`                                                                                                                                                                       |
 | `trace_id`                         | For a record logged during a query, the query's trace id: the `spice-trace-id` the response returns and the `trace_id` in [`runtime.task_history`](../task_history), including an id the client pinned. For another task that task history records, that task's trace id. Otherwise empty. |
 | `span_id`                          | The `span_id` of the task's `runtime.task_history` row, when task history is enabled. Otherwise empty.                                                                                                                                    |
-| Resource                           | The same attributes as exported metrics: [`runtime.telemetry.properties`](#runtimetelemetryproperties), `OTEL_SERVICE_NAME`, and `OTEL_RESOURCE_ATTRIBUTES`                                                                              |
+| Resource                           | The same attributes as exported metrics: `service.name`, `service.version`, `service.instance.id`, and the attributes from [`runtime.telemetry.properties`](#runtimetelemetryproperties) and `OTEL_RESOURCE_ATTRIBUTES` |
 
 What the export itself logs, on the threads that send records (its gRPC or HTTP client, connections, TLS handshakes, and failure reports), is printed to stdout but not exported, so that the export cannot feed back into itself. `runtime.task_history` bookkeeping is neither printed nor exported.
 
@@ -1220,7 +1229,7 @@ runtime:
 
 Each entry can be a bare hostname (`example.com`), a host-port pair (`example.com:8090`), or a full origin URL (`https://example.com`).
 
-Only `["*"]` disables the check. An empty list (`allowed_hosts: []`) uses the defaults. In `v2.4.0-rc.1`, an empty list disabled host checking; set `allowed_hosts: ["*"]` to keep that behavior.
+Only `["*"]` disables the check. An empty list (`allowed_hosts: []`) uses the defaults.
 
 ## `runtime.ready_state`
 
@@ -1307,21 +1316,21 @@ Each feature writes under its own folder below the `runtime.state` location's pa
 
 A location set in a feature's own section is used as given, without a feature folder. With `runtime.scheduler.state_location`, the scheduler writes `cluster.json` and its other state at the root of that location. For an `abfs://` or `abfss://` `state_location`, that root is the container root, and the URL's path is ignored.
 
-:::warning[Migrating from v2.4.0-rc.1]
+:::warning[State at the root of the location]
 
-In v2.4.0-rc.1, every feature that used `runtime.state` wrote at the root of the location, and `abfs://` and `abfss://` locations wrote at the container root. Later versions do not read state at those paths. To keep it, stop every rc.1 instance that shares the location, move each feature's objects from the old path into that feature's folder, and upgrade all of those instances before restarting them, so that no instance keeps writing at the old path or reads a different layout than the others:
+Spice does not read state that a feature keeps at the root of the `runtime.state` location, or at the container root of an `abfs://` or `abfss://` location. To keep state stored at those paths, stop every instance that shares the location, move each feature's objects from the root into that feature's folder, and restart them only when every one of them runs this version of Spice, so that no instance keeps writing at the root or reads a different layout than the others:
 
-| Feature | Objects at the old path | Move into |
+| Feature | Objects at the root | Move into |
 | ------- | ----------------------- | --------- |
 | Cluster scheduler | `cluster.json`, `heartbeats/`, `jobs/`, and `scheduler/` | `cluster/` |
-| HTTP rate control | One folder per spicepod, with a name derived from the spicepod's `name` (for example, `my_app/` for `name: my app`). To find it, list the old path for objects named `<origin>-<16 hex digits>.json`. | `rate-control/` |
+| HTTP rate control | One folder per spicepod, with a name derived from the spicepod's `name` (for example, `my_app/` for `name: my app`). To find it, list the root for objects named `<origin>-<16 hex digits>.json`. | `rate-control/` |
 | SQL results cache warmup | `results_cache_warmup.json` | `results-cache/` |
 
 For example, `spice-state/cluster.json` moves to `spice-state/cluster/cluster.json`, and `spice-state/my_app/` moves to `spice-state/rate-control/my_app/`.
 
 Move the rate-control objects first, one spicepod folder at a time, and move only the objects named `<origin>-<16 hex digits>.json` in that folder. A spicepod name can match another folder in the table, such as `heartbeats`, `jobs`, `scheduler`, `cluster`, `rate-control`, or `results-cache`, and moving whole folders would then mix rate-control objects with scheduler objects. Move the scheduler and warmup objects after that.
 
-To keep the scheduler's previous layout instead of moving its objects, set the deprecated `runtime.scheduler.state_location` to the old location. A scheduler with its own `state_location` does not use `runtime.state.params`, so also copy any parameters the location needs, such as credentials or an endpoint, into `runtime.scheduler.params`. Rate control and warmup have no location of their own, so their objects must be moved. Otherwise, the scheduler starts with fresh cluster state, rate control starts with no shared usage, and warmup records new query shapes.
+To keep the scheduler's objects at the root instead of moving them, set the deprecated `runtime.scheduler.state_location` to that root. A scheduler with its own `state_location` does not use `runtime.state.params`, so also copy any parameters the location needs, such as credentials or an endpoint, into `runtime.scheduler.params`. Rate control and warmup have no location of their own, so their objects must be moved. Otherwise, the scheduler starts with fresh cluster state, rate control starts with no shared usage, and warmup records new query shapes.
 
 :::
 
@@ -1338,8 +1347,6 @@ Spice stops at startup and exits with an error in these cases:
 - The store does not support conditional writes, or accepts a write whose condition does not hold. Instances that share such a store could overwrite each other's state. Amazon S3, Azure Blob Storage and ADLS Gen2, Google Cloud Storage, and a local `file://` directory enforce conditional writes. An S3-compatible store must honor `If-None-Match` and `If-Match` on `PUT`.
 - `_spice/format.json` records a newer format version than this version of Spice supports, because a newer version of Spice wrote to the location. Upgrade Spice.
 - `_spice/format.json` is not valid.
-
-v2.4.0-rc.1 did not check the location. After an upgrade from rc.1, an instance whose `runtime.state` credentials are read-only does not become ready until they can write, and an instance whose store does not enforce conditional writes stops at startup.
 
 ### Metrics for the state location
 
@@ -1367,13 +1374,15 @@ Every feature that coordinates with other instances through shared state names t
 | [HTTP rate control](#limits-across-instances) | The name of each process's share of the per-window budget, paired with a per-process ID so that a restarted instance does not reuse its earlier run's share. |
 | [PostgreSQL replication](../../features/cdc/postgres-replication#multi-replica-deployments) | The default replication slot name. |
 
+The same identity names the instance in the `Spice-Instance-Id` header of HTTP and Arrow Flight responses (see [Request Correlation](../../api/overview.md#request-correlation)) and, by default, in the `service.instance.id` resource attribute of [exported telemetry](#runtimetelemetryproperties).
+
 Give each instance that shares state its own identity. On Kubernetes, `HOSTNAME` defaults to the pod name, which is already distinct. Instances on one host share its host name, so two schedulers or two executors started on the same machine each need their own `SPICE_INSTANCE_ID`. When Spice finds another running process with the same identity, it logs an error such as:
 
 ```text
 Another running instance uses SPICE_INSTANCE_ID 'spice-0' at state location 's3://my-bucket/spice-state/'. Give each instance its own SPICE_INSTANCE_ID (for example the pod name).
 ```
 
-A scheduler logs this error, and its registration is refused, when the scheduler already registered under its identity keeps sending heartbeats. A scheduler restarted after a crash is not reported as a duplicate, because the heartbeat its predecessor left stops advancing. It waits until it has seen that heartbeat unchanged for 30 seconds, then registers in its predecessor's place. In v2.4.0-rc.2 and earlier, a scheduler restarted within 30 seconds of its predecessor's last heartbeat failed to register and exited. A scheduler also logs the error when a second executor process connects under an ID that a running executor already uses, and a snapshot writer logs it when another process renews its lease. HTTP rate control does not detect a shared identity.
+A scheduler logs this error, and its registration is refused, when the scheduler already registered under its identity keeps sending heartbeats. A scheduler restarted after a crash is not reported as a duplicate, because the heartbeat its predecessor left stops advancing. It waits until it has seen that heartbeat unchanged for 30 seconds, then registers in its predecessor's place. A scheduler also logs the error when a second executor process connects under an ID that a running executor already uses, and a snapshot writer logs it when another process renews its lease. HTTP rate control does not detect a shared identity.
 
 ### State location parameters
 
