@@ -104,6 +104,8 @@ Spice serves a GGUF model on a single node, from the [`file`][file] or [`hugging
 
 The OpenAI-compatible API works the same way on both engines: streaming, `usage`, `finish_reason`, `reasoning_effort` and `reasoning_content` are unchanged, and so are the GGUF's own chat template and the `chat_template` and `context_length` parameters. Prompts are rendered and tool calls are parsed with the same code as on mistral.rs, so a GLM-5.3 tool call, which that parser does not read, stays unparsed on both engines. Each streamed tool call carries its own `index`.
 
+On llama.cpp, a chat completion's `usage.completion_tokens_details.reasoning_tokens` reports how many of its `completion_tokens` the model spent on reasoning, and is `0` for a reply with no reasoning.
+
 On one node, llama.cpp decodes up to 8 requests to a model at once. When llama.cpp cannot create a context for 8 requests, or creating it would leave less than 2 GiB of memory free, the model serves fewer: 4, 2, or 1. The model logs how many it serves when it loads:
 
 ```text

@@ -27,13 +27,13 @@
     "@radix-ui/react-visually-hidden": "^1.2.13",
     "@signalwire/docusaurus-plugin-llms-txt": "^1.2.2",
     "@tailwindcss/postcss": "^4.3.5",
-    "autoprefixer": "^10.7.0",
+    "autoprefixer": "^10.7.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "docusaurus-plugin-openapi-docs": "^5.2.0",
     "docusaurus-theme-openapi-docs": "^5.2.0",
     "embla-carousel-react": "^8.6.0",
-    "postcss": "^8.5.33",
+    "postcss": "^8.5.34",
     "prism-react-renderer": "^2.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -50,7 +50,7 @@
     "@docusaurus/tsconfig": "^3.10.2",
     "@docusaurus/types": "^3.10.2",
     "typescript": "^7.0.2",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.169.1"
   },
   "overrides": {
     "tinypool@<2.1.2": "^2.2.0",

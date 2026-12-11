@@ -160,6 +160,12 @@ For complete rerank syntax and parameters, see [Search SQL Reference](../referen
 
 Build full-text and vector indexes on the central acceleration tier, and let application sidecars answer repeats from the [search results cache](./caching) (`runtime.caching.search_results`). The in-memory full-text index is rebuilt on every start; a file-backed one is a separate directory and is not part of an [acceleration snapshot](./data-acceleration/snapshots#best-practices). A DuckDB HNSW index lives in the DuckDB file, so it travels with that file's snapshot. See [Cluster-Sidecar](../deployment/architectures/cluster-sidecar).
 
+## Search Results and Dataset Refresh
+
+`POST /v1/search` results are stored in the [search results cache](../caching/index.md) (`runtime.caching.search_results`), and an accelerated refresh of a dataset evicts them. A SQL query that calls `text_search` or `vector_search` is stored in the SQL results cache (`runtime.caching.sql_results`) and follows its `item_ttl`, like other SQL. A refresh does not evict it, so it does not see the refresh until the entry expires: right after a refresh, `/v1/search` can return a new match while the same search through `/v1/sql` returns the result cached before the refresh, as a `HIT`, for up to `item_ttl`. See [Cached Results and Dataset Refresh](../caching/index.md#cached-results-and-dataset-refresh).
+
+To read a search's current results through SQL, send the request with `Cache-Control: no-cache`, or set `item_ttl` to how long a search result may be served after a refresh. `rrf` and `rerank` results are never stored in the SQL results cache, so they always read the current data.
+
 ## Dataset Readiness
 
 An accelerated dataset cannot be searched until its initial load completes. With the default [`ready_state: on_load`](../reference/spicepod/datasets#ready_state), searching a dataset that is still loading fails with the same error a SQL query returns:

@@ -1,13 +1,118 @@
 ---
 title: 'Snapshots'
 sidebar_label: 'Snapshots'
-description: 'Bootstrap file-mode accelerations from managed snapshots to eliminate cold starts.'
+description: 'Acceleration snapshots are deprecated and disabled in v2.5. Share an acceleration between instances with an object-native Cayenne acceleration in runtime.state.location instead.'
 sidebar_position: 3
 ---
 
 :::note[Enterprise edition]
 Acceleration Snapshots are available in the Spice [Enterprise edition](https://docs.spice.ai/docs/enterprise/getting-started/distributions).
 :::
+
+> **Deprecated in v2.5**: Acceleration snapshots are deprecated and disabled in v2.5. A v2.5 runtime does not create, download, or serve snapshots. See the [v2.4 docs](https://github.com/spiceai/docs/blob/trunk/website/versioned_docs/version-2.4.x/features/data-acceleration/snapshots.md) for documentation of this feature.
+
+## Removal
+
+Object-native Cayenne accelerations stored in [`runtime.state.location`](../../reference/spicepod/runtime.md#runtimestate) replace acceleration snapshots. A v2.5 runtime handles each snapshot setting as follows:
+
+| Configuration | v2.5 behavior |
+| --- | --- |
+| Any `acceleration.snapshots*` setting on an enabled acceleration, including `snapshots: enabled`, `snapshots_trigger`, `snapshots_location`, and `snapshots_params` | Ignored. The dataset loads and is accelerated as if the setting were absent. |
+| The top-level `snapshots:` section | Ignored. |
+| `refresh_mode: snapshot` on an enabled acceleration | The dataset fails to load. |
+| `file_format: snapshot` | The dataset fails to load. |
+| `refresh_mode: snapshot` on an acceleration with `enabled: false` | Ignored, as the acceleration's other settings are. The dataset is served from its source. |
+
+At startup and on each Spicepod hot reload, Spice logs a warning that names the datasets whose snapshot settings it ignores (the first five, then a count of the rest), and a second warning when the Spicepod has the top-level section:
+
+```text
+Acceleration snapshots are disabled, so dataset 'orders' ignores its snapshot settings. Remove the snapshot settings. See: https://spiceai.org/docs/features/data-acceleration/snapshots#removal
+The top-level `snapshots` section is ignored because acceleration snapshots are disabled. Remove the section. See: https://spiceai.org/docs/features/data-acceleration/snapshots#removal
+```
+
+A dataset that reads only snapshots has no data to serve, so it fails to load with an error that names the setting. The other components in the Spicepod load normally:
+
+```text
+Failed to load dataset 'orders': acceleration snapshots are disabled, so `refresh_mode: snapshot` has no data to serve. To serve an acceleration that another instance writes, give both instances the same dataset definition with Cayenne `mode: file`, the same `runtime.state.location`, and `runtime.params.cayenne_vnext: enabled`. Cluster mode is not supported yet. See: https://spiceai.org/docs/features/data-acceleration/snapshots#removal
+```
+
+The snapshot HTTP routes, `/v1/datasets/{name}/acceleration/snapshots`, `/v1/datasets/{name}/acceleration/snapshots/{id}`, and `/v1/datasets/{name}/acceleration/snapshots/current`, are removed and answer `404 Not Found`. The [`spice acceleration`](../../cli/reference/acceleration.md) subcommands exit with status 1. No snapshot is created, so the `dataset_acceleration_snapshot_*` metrics are not published.
+
+### Share an acceleration between instances
+
+To serve one acceleration from several instances, which `refresh_mode: snapshot` readers did, give every instance the same dataset definition with Cayenne `mode: file`, the same `runtime.state.location`, and `runtime.params.cayenne_vnext: enabled`. Cluster mode does not support this configuration yet.
+
+Check these conditions before enabling it:
+
+- **The flag applies to every file-mode Cayenne dataset in the instance**, not only the ones that used snapshots; `mode: memory` datasets are not affected. Under the flag, a file-mode Cayenne dataset that sets `partition_by`, `cayenne_s3_zone_ids`, `cayenne_datalake_location`, or a `cayenne_file_path` in an object store fails to load. Remove those settings, or keep such datasets on an instance without the flag, before enabling it. A dataset that moves to the new location ignores a `cayenne_file_path` on local disk and logs a warning. Keep the `cayenne_file_path` and `cayenne_metadata_dir` of a `refresh_mode: disabled` dataset, such as a `sink`, unchanged: Spice finds the copy an earlier release stored through them, as the last item describes.
+- **Refresh modes.** `refresh_mode: full`, `append`, `changes`, `caching`, and `disabled` are supported under the flag, and `refresh_mode: snapshot` fails to load. A `caching` dataset is not shared: each instance keeps its own cached rows in a catalog under its `.spice/data/.instance/` directory, never in `runtime.state.location`, so a cache miss on one instance does not involve the instance that writes the shared location. With the flag off, a `caching` dataset starts again on the SQLite metastore. For this reason, a `runtime.state.location` that points at the instance's own `.spice/data/.instance/` directory fails to load.
+- **The state location must be an `s3://` or `file://` URI.** A dataset whose `runtime.state.location` uses another scheme, such as a `gs://` or `abfss://` location that snapshots accepted, fails to load with this configuration.
+- **Existing accelerations reload from their sources.** With `cayenne_vnext: enabled`, Spice does not read a Cayenne acceleration that an earlier release stored. The dataset loads from its source into the new location, and the earlier copy stays on disk unchanged, so a rollback can still serve it. Until the load completes the dataset has no accelerated data, and an unavailable source keeps it that way. An `append` or `changes` dataset gets only the rows its source still holds, so rows the source has since dropped are not carried over. A dataset with `refresh_mode: disabled`, such as a `sink`, is the exception: it keeps serving the copy an earlier release stored, because its source cannot return the rows written to it.
+
+```yaml
+runtime:
+  params:
+    cayenne_vnext: enabled
+  state:
+    location: s3://some_bucket/some_folder/
+    params:
+      s3_region: us-east-1
+
+datasets:
+  - from: s3://spiceai-demo-datasets/taxi_trips/2024/
+    name: taxi_trips
+    params:
+      file_format: parquet
+    acceleration:
+      enabled: true
+      engine: cayenne
+      mode: file
+```
+
+One instance at a time writes each dataset's acceleration. Every other instance refuses a change to the acceleration before it changes anything: a SQL `INSERT`, `UPDATE`, or `DELETE` on a dataset whose [`acceleration.write_mode`](../../reference/spicepod/datasets.md#accelerationwrite_mode) is `write_back` or `acceleration`, and a push to `POST /v1/datasets/{name}/cdc` for a `from: cdc:` dataset, which answers `409 Conflict`. Both name the instance that writes the dataset:
+
+```text
+Failed to write dataset 'orders' (cayenne): instance 'spice-b' writes it, so this instance accepts no change to it and nothing was changed. Send the write to instance 'spice-b'; `/v1/datasets?status=true` shows each dataset's writer. See: https://spiceai.org/docs/components/data-accelerators/cayenne
+```
+
+When no instance holds the dataset's writer lease yet, the message says "another Spice instance" in place of the instance name. The message says nothing was changed only for a write refused before it started. A streaming `INSERT` that loses the writer lease partway through can keep the segments it committed before the takeover, and its error does not say that nothing was changed, so check which rows arrived before sending it again to the writer. A write to a dataset with the default `write_mode: write_through` changes only the source, so every instance accepts it, and the writer's refresh or change stream brings the rows into the acceleration.
+
+When the state location cannot be reached at startup, such as during an object store outage, a dataset keeps retrying its initialization with a backoff of at most 300 seconds between attempts and loads once the store answers, without a restart. Spice retries when the error keeps the object store's connection failure, timeout, or server error as its cause. Any other failure, such as a configuration error, refused credentials or permissions, or a local location the file system refuses to write, fails the dataset, and a restart once the cause is fixed loads it. A dataset changed in the Spicepod while it retries is retried with the new definition.
+
+Each instance is identified by its [instance identity](../../reference/spicepod/runtime#instance-identity): the `SPICE_INSTANCE_ID` environment variable, else `HOSTNAME`, else `COMPUTERNAME`, else the host name. When a second process starts with the identity of a running writer, for example two instances on one host without `SPICE_INSTANCE_ID`, it does not write. It stands by until the writer lease has gone unrenewed for the lease duration, 30 seconds, and logs this error once while the other process keeps renewing it:
+
+```text
+Another running instance uses SPICE_INSTANCE_ID 'spice-1' at state location 's3://some_bucket/some_folder/'. Give each instance its own SPICE_INSTANCE_ID (for example the pod name).
+```
+
+A restarted pod keeps its identity but runs as a new process, so after its previous process was killed, it waits out the lease that process held before it writes, and no instance writes in the gap.
+
+### Cache object-native data on local disk
+
+Each read of an object-native acceleration that misses the in-memory caches goes to the object store. With an `s3://` state location, a node disk cache keeps the data files Cayenne reads and writes on local disk, so later reads, including reads after a restart, come from the disk. Turn it on with `runtime.params.cayenne_vnext_disk_cache: enabled`:
+
+```yaml
+runtime:
+  params:
+    cayenne_vnext: enabled
+    cayenne_vnext_disk_cache: enabled
+    cayenne_disk_cache_path: /mnt/nvme/spice-cache # optional, defaults to .spice/data/cache/objects
+    cayenne_disk_cache_mb: 65536 # optional, sized from the volume when unset
+  state:
+    location: s3://some_bucket/some_folder/
+    params:
+      s3_region: us-east-1
+```
+
+The cache keeps only data files and deletion vectors, which Cayenne writes once under unique names, and checks each cached block with a CRC32C checksum. The object store stays the only durable copy: a cache error falls back to the object store, and a lost cache directory costs only fetches. The cache is off by default, and it applies only to an `s3://` state location with `cayenne_vnext: enabled` outside cluster mode. Enabled anywhere else, it stays off, and the runtime logs why. The cache needs a Unix platform. It leaves free space on its volume for other writers, 15% of the volume and at least 4 GiB, at most 64 GiB on a host and with no maximum in a container, and shrinks below its budget when the volume has less room. See [Runtime parameters](../../components/data-accelerators/cayenne/index.md#runtime-parameters-runtimeparams) for how `cayenne_disk_cache_mb` and `cayenne_disk_cache_path` size and place it, and [spiceai/spiceai#15971](https://github.com/spiceai/spiceai/issues/15971) for the work that remains.
+
+### What happens to existing snapshots
+
+A v2.5 runtime does not read, change, or delete the snapshot files that earlier releases wrote under the snapshot location, which is the `snapshots/` folder of `runtime.state.location` unless the Spicepod set `snapshots_location` or the top-level `snapshots.location`. Delete them with the object store's own tools once no v2.4 instance reads them.
+
+A dataset whose local acceleration file is missing at startup, which a v2.4 instance filled from a snapshot, loads from its source instead. Until that load completes, the dataset has no accelerated data, and a dataset whose source is unavailable stays without it.
+
+The rest of this page describes acceleration snapshots as they worked in v2.4.
 
 ## Spicepod Example
 

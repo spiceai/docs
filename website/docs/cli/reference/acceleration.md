@@ -5,6 +5,16 @@ pagination_prev: null
 pagination_next: null
 ---
 
+> **Deprecated in v2.5**: Acceleration snapshots are disabled in v2.5, so each `spice acceleration` subcommand fails without contacting the runtime and exits with status 1.
+
+```text
+Acceleration snapshots are disabled. See: https://spiceai.org/docs/features/data-acceleration/snapshots#removal
+```
+
+With `--machine`, the error code is `acceleration_snapshots_disabled`. See [Removal](../../features/data-acceleration/snapshots.md#removal) for how a v2.5 runtime handles snapshot settings.
+
+The rest of this page describes the command as it worked in v2.4.
+
 Lists the [acceleration snapshots](../../features/data-acceleration/snapshots) of a dataset loaded by the Spice runtime, shows one snapshot, and sets the current snapshot to roll a dataset back.
 
 :::note[Enterprise edition]

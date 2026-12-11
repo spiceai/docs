@@ -203,6 +203,7 @@ EXPLAIN SELECT count(id) FROM my_dataset;
 
 - In open source, distributed query targets partitioned data lake sources (e.g. Parquet, Delta Lake, Iceberg) and unaccelerated [HTTP/HTTPS](../../components/data-connectors/https/index.md) datasets, whose scan each executor issues with its own client, credentials and headers, preserving the connector's pagination. Distributing **accelerated** datasets across executors is a Spice.ai Enterprise feature (see below).
 - As a preview feature, clusters may encounter stability or performance issues.
+- An accelerated dataset or view without `partition_by` is not partition-sharded. Each executor loads it whole, and a query over `/v1/sql` or Flight SQL reads it from one executor. The scheduler starts with such accelerations and logs their names at `info`, and an acceleration with `enabled: false` is ignored. Async queries reject them (see [Defaults and Limitations](#defaults-and-limitations)). In v2.4.3 and earlier, the scheduler refused to start with an error that the dataset `has no partition keys configured`.
 
 :::
 
@@ -730,6 +731,7 @@ Each scheduler deletes, with their result chunks, the jobs whose results have ex
 - Result TTL is not yet configurable per-query (fixed at 12 hours)
 - Chunk size is not yet configurable per-query (fixed at 10,000 rows)
 - Async queries reject locally accelerated datasets, Cayenne catalog tables, and `runtime.task_history` (including `runtime.local_task_history`), because task history is read only on the scheduler. Run these queries through `/v1/sql` or Flight SQL. A rejected query fails with the error code `EXECUTION_FAILED`.
+- An async query with `NOT IN (subquery)` runs across executors: the scheduler rewrites the predicate into an anti join. A subquery that does not return the same rows each time it is read, one with `random()`, a `LIMIT`, a window function, or `first_value`, is not rewritten. It runs as a null-aware anti join in a single task, and the job fails at planning when that join's build side is larger than `ballista.optimizer.broadcast_join_threshold_bytes`, with an error that names the setting.
 - Async queries cannot read a file whose rows a per-file filter removes, such as a [Delta Lake](../../components/data-connectors/delta-lake/index.md) data file with a deletion vector, because executors cannot apply the filter. Such a query fails with an error that names the first such file, and asks you to run it through `/v1/sql` or Flight SQL instead. Files without deletion vectors are still read by executors. In v2.4.3 and earlier, an async query returned the rows that a deletion vector had removed.
 
 ## High Availability

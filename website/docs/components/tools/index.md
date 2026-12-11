@@ -110,7 +110,7 @@ When the list would take more than about 2,000 tokens (8 KiB), the message inste
 {"datasets": [{"table": "spice.docs.pages", "description": "Product docs", "can_search_documents": true}], "total": 992, "has_more": true}
 ```
 
-`can_search_documents` appears only when `search` can query the dataset, and `description` and `metadata` only when the dataset has them.
+`can_search_documents` appears only when `search` can query the dataset: a dataset with an [embedding column](../../features/search/vector-search.md) or a column with [`full_text_search.enabled`](../../features/search/full-text.md). The same datasets carry the `[searchable]` marker in the system message. Views and catalog tables never carry either. `description` and `metadata` appear only when the dataset has them.
 
 `table_schema` lists each table's columns, one per line, with its SQL type and `NOT NULL`. With `output: full` (the default), it adds column descriptions and the table's keys:
 

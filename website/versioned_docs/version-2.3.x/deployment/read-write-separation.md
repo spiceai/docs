@@ -38,6 +38,10 @@ The two tiers communicate through two channels:
 
 Most production deployments use both: snapshots for the steady-state working set, and live delegation for the long tail.
 
+:::note[Enterprise edition]
+Acceleration Snapshots are available in the Spice [Enterprise edition](https://spice.ai/docs/enterprise/getting-started/distributions). The open-source `spiced` build and the `spiceai/spiceai` image do not include them, and ignore snapshot settings with a warning, so both the cluster, which creates snapshots, and the read instances, which bootstrap from them, need the Enterprise distribution.
+:::
+
 ```mermaid
 flowchart LR
     subgraph Sources["Data Sources"]
@@ -215,12 +219,13 @@ When a read instance starts:
 
 1. For each accelerated dataset, Spice checks for the local file (`duckdb_file` / `sqlite_file`).
 2. If absent and snapshots are enabled, Spice lists the snapshot prefix, downloads the newest snapshot for that dataset, and the dataset goes ready immediately.
-3. If no snapshot is found, behavior is governed by `bootstrap_on_failure_behavior`:
-   - `warn` (default) — boot empty and refresh from the source. Avoid in read-tier instances that should not have source access.
+3. If no snapshot exists yet, the dataset starts without one, whatever `bootstrap_on_failure_behavior` is set to.
+4. If a snapshot exists but downloading it fails, behavior is governed by `bootstrap_on_failure_behavior`:
+   - `warn` (default) — log a warning and continue without a snapshot. Avoid in read-tier instances that should not have source access.
    - `fallback` — try older snapshots until one loads.
-   - `retry` — keep retrying the newest snapshot.
+   - `retry` — keep retrying the download.
 
-For zero-source-credentials read instances, set `bootstrap_on_failure_behavior: fallback` or `retry` and ensure the dataset is **never** configured with usable source credentials.
+For zero-source-credentials read instances, set `bootstrap_on_failure_behavior: fallback` or `retry` and ensure the dataset is **never** configured with usable source credentials. Neither setting waits for a first snapshot, so start read instances only after the cluster has published one.
 
 Steady-state refresh on read instances is configured per dataset:
 
@@ -265,13 +270,15 @@ Use either path when it fits the workload. Neither path bootstraps a file-mode a
 The cluster and the read instances share dataset _names_ but not full Spicepods. Two patterns work well:
 
 - **Fork two Spicepods from a common base.** Keep `datasets:` definitions in a shared file and merge the cluster-only and read-only fields at deploy time (Helm value overlays, Kustomize, Jsonnet).
-- **Single Spicepod, role-based behavior.** Use [Spicepod includes](https://docs.spice.ai/docs/reference/spicepod/dependencies) and environment-specific values to switch `snapshots: enabled` (cluster) vs `snapshots: bootstrap_only` (reads) per role.
+- **Single Spicepod, role-based behavior.** Use [Spicepod dependencies](../reference/spicepod#dependencies) and environment-specific values to switch `snapshots: enabled` (cluster) vs `snapshots: bootstrap_only` (reads) per role.
 
 Whichever approach is chosen, treat schema changes as backward-compatible by default — read instances may be running snapshots from a previous cluster version during a rollout.
 
 ## Deploy on Kubernetes
 
 The reference topology runs the cluster as a `StatefulSet` (or [`SpicepodSet`](https://docs.spice.ai/docs/enterprise/kubernetes-operator/spicepodset) on Spice.ai Enterprise) and the read instances as sidecars in application pods. Both use the same [Spice Helm chart](./kubernetes/helm).
+
+The examples below use the open-source `spiceai/spiceai:2.3.4` image, which runs without snapshots. For the snapshot workflow, replace it on both tiers with the Spice.ai Enterprise image from the [Enterprise distribution](https://spice.ai/docs/enterprise/getting-started/distributions): in the cluster release, set the chart's `image.repository` and `image.tag`, and `imagePullSecrets` when the registry needs credentials; in each application pod, set the sidecar container's `image` and the pod's `imagePullSecrets`.
 
 ### Cluster release
 

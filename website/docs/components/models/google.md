@@ -40,3 +40,9 @@ See [Large Language Models](../../features/large-language-models) for additional
 - [Tools](../../features/large-language-models/tools)
 - [Memory](../../features/large-language-models/memory)
 - [Parameter overrides](../../features/large-language-models/parameter_overrides)
+
+## Reasoning
+
+Gemini returns its thinking only when the request includes thoughts. Spice includes them when the request, or the model's `reasoning_effort` [parameter override](../../features/large-language-models/parameter_overrides), sets `reasoning_effort` to a value other than `none`. Without `reasoning_effort`, or with `none`, Spice sends no thinking configuration and the response carries no reasoning.
+
+The thinking text is returned in `reasoning_content`, apart from the answer in `content`: in `choices[].message.reasoning_content` when the response is not streamed, and in `choices[].delta.reasoning_content` when it is. A streamed chunk carries reasoning or answer text, never both, and no reasoning follows the answer. In v2.4.3 and earlier, a response carried no reasoning in either mode.

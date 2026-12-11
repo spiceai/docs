@@ -32,7 +32,7 @@ A multi-tenant application where each customer has a dedicated Spice Runtime ins
 
 Sharding splits load across **multiple Spice instances**, each backing a logical slice of the system (a customer, a region, a workload). Each shard runs an independent runtime with its own datasets, accelerations, and resources.
 
-Within a single Spice instance, [acceleration partitioning](../../features/data-acceleration/partitioning) splits a single dataset into multiple physical units (files, tables, or in-memory tables) so that filtered queries only read the relevant subset. The two are complementary: a shard can also use partitioning internally to keep individual datasets pruneable.
+Within a single Spice instance, [acceleration partitioning](../../features/data-acceleration/partitioning) splits a single accelerated dataset into partitions so that filtered queries only read the partitions that can match. The partitioning page lists the acceleration engines and modes that support it. The two are complementary: a shard can also use partitioning internally to keep individual datasets pruneable.
 
 | Concern                    | Sharded deployment                                       | Acceleration partitioning                                       |
 | -------------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |

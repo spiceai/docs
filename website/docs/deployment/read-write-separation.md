@@ -24,6 +24,10 @@ tags:
   - helm
 ---
 
+:::warning[Snapshots are disabled in v2.5]
+Acceleration snapshots are disabled in v2.5, and Spice ignores snapshot settings with a warning, so the snapshot steps on this page do not apply to this release. See [Removal](../features/data-acceleration/snapshots#removal) for what replaces them, and [Share an acceleration between instances](../features/data-acceleration/snapshots#share-an-acceleration-between-instances). Select v2.4 in the version menu for the snapshot workflow.
+:::
+
 Production data and AI applications typically have two very different workloads on the same data:
 
 - **Writes / ingest** — pulling from source systems, normalizing, accelerating, indexing, and refreshing. CPU-, network-, and memory-heavy. Bursty. Doesn't need to be co-located with the application.
@@ -265,7 +269,7 @@ Use either path when it fits the workload. Neither path bootstraps a file-mode a
 The cluster and the read instances share dataset _names_ but not full Spicepods. Two patterns work well:
 
 - **Fork two Spicepods from a common base.** Keep `datasets:` definitions in a shared file and merge the cluster-only and read-only fields at deploy time (Helm value overlays, Kustomize, Jsonnet).
-- **Single Spicepod, role-based behavior.** Use [Spicepod includes](https://docs.spice.ai/docs/reference/spicepod/dependencies) and environment-specific values to switch `snapshots: enabled` (cluster) vs `snapshots: bootstrap_only` (reads) per role.
+- **Single Spicepod, role-based behavior.** Use [Spicepod dependencies](../reference/spicepod#dependencies) and environment-specific values to switch `snapshots: enabled` (cluster) vs `snapshots: bootstrap_only` (reads) per role.
 
 Whichever approach is chosen, treat schema changes as backward-compatible by default — read instances may be running snapshots from a previous cluster version during a rollout.
 

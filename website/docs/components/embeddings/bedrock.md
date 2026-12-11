@@ -19,8 +19,10 @@ To use an embedding model deployed to [AWS Bedrock service](https://aws.amazon.c
 | `aws_secret_access_key`      | Optional. AWS secret access key for authentication. If not provided, credentials will be loaded from environment variables or IAM roles |
 | `aws_session_token`          | Optional. AWS session token for authentication                                                                                          |
 | `aws_iam_role_source`        | Optional. IAM role credential source. `auto` (default) uses the default AWS credential chain, `metadata` uses only web identity (EKS IRSA), container (ECS, EKS Pod Identity), and EC2 instance metadata credentials, `env` uses only environment variables. An access key pair takes precedence over every source; see [Authentication](#authentication). |
-| `max_concurrent_invocations` | Optional. The maximum number of concurrent API invocations. Defaults to `40`                                                            |
-| `requests_per_min_limit`     | Optional. The maximum number of requests made per minute. Defaults to `1500`                                                            |
+| `max_concurrent_invocations` | Optional. The maximum number of concurrent API invocations. Must be at least `1`. Defaults to `40`                                      |
+| `requests_per_min_limit`     | Optional. The maximum number of requests made per minute. Must be at least `1`. Defaults to `1500`                                      |
+
+With either limit set to `0`, no Bedrock call could start, so the embedding fails to load at once with an error that names the parameter, and the load is not retried. In v2.4.3 and earlier, both parameters accepted `0`.
 
 #### AWS Titan Models
 

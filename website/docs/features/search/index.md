@@ -161,6 +161,15 @@ For complete rerank syntax and parameters, see [Search SQL Reference](../referen
 
 Build full-text and vector indexes on the central acceleration tier, and let application sidecars answer repeats from the [search results cache](./caching) (`runtime.caching.search_results`). The in-memory full-text index is rebuilt on every start; a file-backed one is a separate directory and is not part of an [acceleration snapshot](./data-acceleration/snapshots#best-practices). See [Cluster-Sidecar](../deployment/architectures/cluster-sidecar).
 
+## Search Results and Dataset Refresh
+
+`POST /v1/search` results are stored in the [search results cache](../caching/index.md) (`runtime.caching.search_results`). A SQL query that calls `text_search` or `vector_search` is stored in the SQL results cache (`runtime.caching.sql_results`), like any other query. An accelerated refresh of a dataset evicts both: the search results for that dataset, and the SQL results that read it through `text_search` or `vector_search`, including a call in a subquery or a join. The next request after the refresh is a `MISS` that returns the refreshed rows. A client write to the dataset, such as `INSERT INTO`, evicts them too.
+
+SQL that only scans the dataset, without a search function, keeps the documented behavior: a refresh does not evict it, and it is replaced once it ages past `item_ttl`. See [Cached Results and Dataset Refresh](../caching/index.md#cached-results-and-dataset-refresh).
+
+- `rrf` and `rerank` results are never stored in the SQL results cache, so they always read the current data.
+- A `LATERAL` call, such as `CROSS JOIN LATERAL text_search(docs, q.term)`, is not evicted by a refresh. It is replaced once it ages past `item_ttl`.
+
 ## Dataset Readiness
 
 An accelerated dataset cannot be searched until its initial load completes. With the default [`ready_state: on_load`](../reference/spicepod/datasets#ready_state), searching a dataset that is still loading fails with the same error a SQL query returns:

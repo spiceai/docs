@@ -562,6 +562,10 @@ For the per-engine adjustments each profile applies, and for guidance on choosin
 
 ## `acceleration.snapshots`
 
+:::warning[Deprecated]
+Acceleration snapshots are disabled in v2.5. A v2.5 runtime ignores `acceleration.snapshots` and every other `acceleration.snapshots_*` field on an enabled acceleration, and logs a warning that names the dataset. A dataset whose enabled acceleration sets `refresh_mode: snapshot` fails to load. See [Removal](../../features/data-acceleration/snapshots.md#removal). The `acceleration.snapshots*` sections below describe v2.4 behavior.
+:::
+
 Optional. Controls how this dataset participates in managed acceleration snapshots. Requires a snapshot location, from [`runtime.state.location`](./runtime.md#runtimestate), [`acceleration.snapshots_location`](#accelerationsnapshots_location), or the deprecated top-level [`snapshots.location`](./index.md#snapshotslocation), the acceleration engine to be `cayenne`, and `mode: file`.
 
 Supported values:

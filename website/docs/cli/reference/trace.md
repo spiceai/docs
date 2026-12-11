@@ -59,6 +59,8 @@ These tasks are from the `task` column in the Spice SQL `runtime.task_history` t
 
 The latest trace for the task will be used if neither `--trace-id` nor `--id` is specified.
 
+The trace prints as a tree: each task is indented under its parent with `├── ` and `└── `, and trees and siblings are ordered by start time. A task whose parent is not in the trace starts a tree of its own. That covers the root task of a request that sent a [`traceparent`](https://www.w3.org/TR/trace-context/#traceparent-header) header, whose parent is the caller's span, and a task whose parent `runtime.task_history` no longer holds. Several requests that sent the same trace ID print as separate trees. In v2.4.3 and earlier, `spice trace` started the tree only from a task with no parent, so it printed an empty table for a request that sent a `traceparent`.
+
 ### Examples
 
 #### Retrieve the trace for the last text-to-SQL operation

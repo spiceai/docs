@@ -65,7 +65,7 @@ In Spice v2.4 and earlier, a key written with a literal `:admin` ending is a rea
 
 :::
 
-The built-in [`sql` tool](../../components/tools/index.md) writes data only for a request authenticated with a read-write key, or with a verified client certificate when client certificates identify callers, and only to a dataset or catalog configured with write access, such as `access: read_write`. Every other request, including a request to a runtime without `runtime.auth`, runs the tool read-only. This applies to tool calls a model makes from `/v1/chat/completions`, `/v1/responses`, [`/v1/messages`](../../features/large-language-models/messages.md), and the `ai()` SQL function, to `/v1/tools`, and to [MCP](../../features/large-language-models/mcp.md). Scheduled [worker](../../reference/spicepod/workers.md) prompts run as the runtime acting for the operator, with write access, so their `sql` tool calls can write. In v2.4.3 and earlier, worker prompts ran without an API key, and their `sql` tool calls were read-only.
+The built-in [`sql` tool](../../components/tools/index.md) writes data only for a request authenticated with a read-write key, or with a verified client certificate when client certificates identify callers, and only to a dataset or catalog configured with write access, such as `access: read_write`. On a runtime without `runtime.auth`, a request without credentials on a listener bound only to loopback is served as the local operator, with write access, so its `sql` tool calls can write; see [Runtimes without authentication](#runtimes-without-authentication). Every other request runs the tool read-only. This applies to tool calls a model makes from `/v1/chat/completions`, `/v1/responses`, [`/v1/messages`](../../features/large-language-models/messages.md), and the `ai()` SQL function, to `/v1/tools`, and to [MCP](../../features/large-language-models/mcp.md). Scheduled [worker](../../reference/spicepod/workers.md) prompts run as the runtime acting for the operator, with write access, so their `sql` tool calls can write. In v2.4.3 and earlier, worker prompts ran without an API key, and their `sql` tool calls were read-only.
 
 ### Tools that need a read-write key
 
@@ -77,7 +77,9 @@ On a runtime with `runtime.auth`, only a request authenticated with a read-write
 {"message":"Failed to call tool 'store_memory': the tool can change data or act outside Spice, and the credentials on this request do not allow write access. Retry with a read-write API key (a `runtime.auth.api-key.keys` entry ending in `:rw`). See https://spiceai.org/docs/api/auth"}
 ```
 
-MCP returns the same message in the tool result with `isError: true`, and a model receives it as the tool's result. On a runtime without `runtime.auth`, the tool check refuses no caller, so a model's tool calls may use read-write tools. The [`/v1/mcp`](../../features/large-language-models/mcp.md) endpoint is separate: it rejects every request with `401 Unauthorized` when `runtime.auth` is not configured.
+MCP returns the same message in the tool result with `isError: true`, and a model receives it as the tool's result. On a runtime without `runtime.auth`, the tool check refuses a request without credentials unless it arrives on a listener bound only to loopback and not through a proxy, as [Runtimes without authentication](#runtimes-without-authentication) describes. The [`/v1/mcp`](../../features/large-language-models/mcp.md) endpoint is separate: it rejects every request with `401 Unauthorized` when `runtime.auth` is not configured.
+
+Each caller is offered only the tools it may call: the tools sent to a model, `GET /v1/tools`, `GET /v1/tools/search`, MCP `tools/list`, and `tool_search` leave out the read-write tools of a caller without write access, and a request to a model sends no `tools` when none is left. An MCP server whose tools only read can declare them with [`access` or `read_only_tools`](../../components/tools/mcp.md#access-and-read_only_tools).
 
 In v2.4.3 and earlier, a read-only key could call an MCP server's tools, and `POST /v1/tools/store_memory` with a read-only key answered `500`. Give callers that need MCP tools a read-write key.
 
@@ -102,7 +104,13 @@ A request to one of these routes with a read-only key gets `403 Forbidden` with 
 
 The OpenTelemetry gRPC export services on the Flight port, `MetricsService/Export` and `LogsService/Export`, also need a read-write key. They refuse a read-only key with the gRPC status `PERMISSION_DENIED` and the message `API key does not allow write access`, and store nothing from that export.
 
-When `runtime.auth` is not configured, a request carries no API key, and none of these routes refuses it for lack of write access.
+When `runtime.auth` is not configured, a request without credentials is refused on these routes with `403 Forbidden` on a listener bound beyond loopback, and on a loopback-only listener when it carries a proxy's forwarding header, as [Runtimes without authentication](#runtimes-without-authentication) describes:
+
+```json
+{"message":"This route changes data, and the request has no credentials, which this runtime serves read-only because it reached Spice over the network or through a proxy and `runtime.auth` is not configured. Configure `runtime.auth` with a read-write API key (a `runtime.auth.api-key.keys` entry ending in `:rw`) and send it with the request. See https://spiceai.org/docs/api/auth"}
+```
+
+The OpenTelemetry gRPC export services refuse it with `PERMISSION_DENIED` and the same message.
 
 ## HTTP
 
@@ -147,13 +155,38 @@ spice refresh taxi_trips --api-key 1234567890
 
 ## Runtimes without authentication
 
-When `runtime.auth` is not configured, `spiced` logs a warning at startup if the Spicepod has data that callers can change. The warning names each dataset or catalog with `access: read_write` or `access: read_write_create`, and each accelerated dataset, which callers can change, for example by requesting a refresh. For a Spicepod with a dataset `orders` that has `access: read_write`, an accelerated dataset `trips`, and a catalog `lake` that has `access: read_write_create`, the message reads:
+When `runtime.auth` is not configured, a request without credentials (no API key and no verified client certificate) gets one of two levels of access, decided by the listener it arrives on:
+
+| Listener | Access for a request without credentials |
+| --- | --- |
+| Bound only to loopback (`127.0.0.0/8` or `::1`), such as the default `127.0.0.1:8090` | Full access, as the local operator, so `spice run` works as before. |
+| Bound to any other address, such as `0.0.0.0`, `::`, or a host or pod address | Read-only, as a read-only key is served: SQL runs read-only on `/v1/sql`, `/v1/queries`, Flight SQL, and the `sql` tool, and Flight `DoPut`, the [routes that need a read-write key](#routes-that-need-a-read-write-key), and [read-write tools](#tools-that-need-a-read-write-key) are refused. |
+
+A request on a loopback-only listener that carries a `Forwarded`, `X-Forwarded-For`, `X-Real-IP`, or `Via` header or gRPC metadata entry, which proxies add, is served read-only. Requests with a verified client certificate, and every request to a runtime with `runtime.auth`, are unaffected.
+
+:::warning
+
+Spice recognizes a proxied request only by those headers. A TCP proxy, or an HTTP proxy that adds none of them, that forwards network traffic to a loopback-only listener gives every caller it forwards full access, as the local operator. Configure `runtime.auth` before exposing a loopback listener through any proxy, tunnel, or port forward.
+
+:::
+
+Each listener logs at startup how it serves requests without credentials, at `INFO` on loopback and as a warning beyond it, unless [`runtime.tls.client_auth_mode`](../../reference/spicepod/runtime.md#runtimetlsclient_auth_mode) is `required`. For an HTTP listener on `0.0.0.0:8090`:
 
 ```text
-`runtime.auth` is not configured, so any caller who can reach this runtime can modify dataset 'orders' (`access: read_write`), dataset 'trips' (accelerated), catalog 'lake' (`access: read_write_create`). Configure `runtime.auth` with a read-write API key, or restrict network access to authorized callers. See https://spiceai.org/docs/api/auth
+Spice Runtime HTTP on 0.0.0.0:8090 serves requests without credentials read-only, because it listens beyond loopback (0.0.0.0 is not a loopback address) and `runtime.auth` is not configured: any caller who can reach it can query every dataset, but cannot write data or call read-write tools. To allow writes, configure `runtime.auth` with an API key ending in `:rw`. See https://spiceai.org/docs/api/auth
 ```
 
-The warning itself does not change runtime behavior. It is not logged when [`runtime.tls.client_auth_mode`](../../reference/spicepod/runtime.md#runtimetlsclient_auth_mode) is `required`. To resolve it, configure `runtime.auth` with a [read-write key](#read-only-read-write-and-admin-keys) for callers that need to write, or restrict network access to the runtime to authorized callers.
+To accept writes on a listener beyond loopback, configure `runtime.auth` with a [read-write key](#read-only-read-write-and-admin-keys) and send it with each write.
+
+In v2.4.3 and earlier, a runtime without `runtime.auth` did not distinguish listeners: SQL writes and the HTTP write routes accepted a request without credentials on every listener, including `0.0.0.0`. A runtime that listens beyond loopback and takes writes from callers without credentials needs `runtime.auth` after upgrading.
+
+When a listener is bound only to loopback, `spiced` also logs a warning at startup if the Spicepod has data that the local operator can change. The warning names each dataset or catalog with `access: read_write` or `access: read_write_create`, and each accelerated dataset, which callers can change, for example by requesting a refresh. For a Spicepod with a dataset `orders` that has `access: read_write`, an accelerated dataset `trips`, and a catalog `lake` that has `access: read_write_create`, the message reads:
+
+```text
+`runtime.auth` is not configured, so any process on this machine can modify dataset 'orders' (`access: read_write`), dataset 'trips' (accelerated), catalog 'lake' (`access: read_write_create`). Configure `runtime.auth` with a read-write API key, or restrict network access to authorized callers. See https://spiceai.org/docs/api/auth
+```
+
+The warning itself does not change runtime behavior. It is not logged when [`runtime.tls.client_auth_mode`](../../reference/spicepod/runtime.md#runtimetlsclient_auth_mode) is `required`. To resolve it, configure `runtime.auth` with a [read-write key](#read-only-read-write-and-admin-keys) for callers that need to write.
 
 ## Cookbook
 

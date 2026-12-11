@@ -1,11 +1,15 @@
 ---
 title: 'Snapshot Refresh Mode'
 sidebar_label: 'Snapshot'
-description: 'Reload acceleration data exclusively from the snapshot store.'
+description: 'The snapshot refresh mode is deprecated in v2.5, and a dataset that sets it fails to load.'
 sidebar_position: 5
 pagination_prev: null
 pagination_next: null
 ---
+
+> **Deprecated in v2.5**: Acceleration snapshots are disabled in v2.5, so a dataset whose enabled acceleration sets `refresh_mode: snapshot`, or that sets `file_format: snapshot`, fails to load. See [Removal](../snapshots.md#removal) for the error, and for how to serve one acceleration from several instances instead. See the [v2.4 docs](https://github.com/spiceai/docs/blob/trunk/website/versioned_docs/version-2.4.x/features/data-acceleration/refresh-modes/snapshot.md) for documentation of this feature.
+
+The rest of this page describes the `snapshot` refresh mode as it worked in v2.4.
 
 The `snapshot` refresh mode creates a read-only acceleration that reloads exclusively from the [snapshot store](../snapshots). The federated source is never queried for refreshes — instead, the runtime polls the snapshot store on a configurable interval and atomically swaps in newer snapshots when available.
 
