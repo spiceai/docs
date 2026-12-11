@@ -1121,12 +1121,12 @@ runtime:
 
 #### Endpoint from the environment
 
-When `endpoint` is omitted, the exporter reads the standard [OpenTelemetry exporter variables](https://opentelemetry.io/docs/specs/otel/protocol/exporter/), so a deployment can set the collector address per cluster without editing the Spicepod:
+When `endpoint` is omitted, the exporter reads the collector address from the standard [OpenTelemetry exporter variables](https://opentelemetry.io/docs/specs/otel/protocol/exporter/), so a deployment can set it per cluster without editing the Spicepod:
 
-- `OTEL_EXPORTER_OTLP_ENDPOINT`: the collector URL, such as `http://otel-collector:4317`. Over HTTP, metrics go to `/v1/metrics` and logs to `/v1/logs` under it. `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` take precedence for one signal and are used as the full URL.
-- `OTEL_EXPORTER_OTLP_PROTOCOL`: `grpc` or `http/protobuf` (default). `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` and `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` take precedence for one signal.
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: the collector address, in the same forms as `endpoint`. No scheme means gRPC (`otel-collector:4317`), and `http://` or `https://` means HTTP (`http://otel-collector:4318`). `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` take precedence for one signal; over HTTP they are used as the full URL.
+- `OTEL_EXPORTER_OTLP_PROTOCOL`: `grpc` or `http/protobuf`. When set, it overrides the protocol the address implies, so `http://otel-collector:4317` with `grpc` is sent over gRPC. `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` and `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` take precedence for one signal.
 
-A Spicepod `endpoint`, including one set with `--set-runtime`, always takes precedence, and the variables do not change its protocol. If neither is set, `spiced` does not start. In a cluster, each executor reads the variables from its own environment, so set them on every pod.
+A Spicepod `endpoint`, including one set with `--set-runtime`, always takes precedence, and the protocol variables do not change its protocol. If neither is set, `spiced` does not start. In a cluster, each executor reads the variables from its own environment, so set them on every pod.
 
 ```yaml
 runtime:
@@ -1136,7 +1136,7 @@ runtime:
 ```
 
 ```bash
-OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317 OTEL_EXPORTER_OTLP_PROTOCOL=grpc spiced
+OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317 spiced
 ```
 
 #### Exporting logs
