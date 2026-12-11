@@ -416,7 +416,16 @@ The following `Cache-Control` directives are supported:
 | [`no-cache`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#no-cache)             | Skips the cache for the current request but caches the results for future requests.                                                                                                                                                                |
 | [`min-fresh`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#min-fresh)           | Specifies the minimum time (in seconds) that a cached response must remain fresh. For example, `min-fresh=60` requires the cached entry to be fresh for at least 60 more seconds.                                                                  |
 | [`max-stale`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#max-stale)           | Indicates the client will accept a stale response. An optional value in seconds specifies the maximum staleness accepted. For example, `max-stale=30` accepts responses stale for up to 30 seconds. It can only narrow what the cache serves: an entry older than `item_ttl + stale_while_revalidate_ttl` is never served, so with `stale_while_revalidate_ttl` unset, `max-stale` cannot return an entry past `item_ttl`. A stale entry served this way returns `STALE` and starts a background revalidation. |
-| [`only-if-cached`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#only-if-cached) | Returns only cached responses. If no cached response is available, returns an error instead of fetching fresh data.                                                                                                                                |
+| [`only-if-cached`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#only-if-cached) | Returns only cached responses. On a SQL query whose result is not cached, the query is not run: the HTTP API returns `504 Gateway Timeout`, as [RFC 9111 §5.2.1.7](https://www.rfc-editor.org/rfc/rfc9111#section-5.2.1.7) specifies, and Arrow Flight returns `FAILED_PRECONDITION`. |
+
+A `no-cache` request stores its result under the key a plain request with the same headers reads: the logical plan by default, the SQL text with `cache_key_type: sql`, or the request's `Spice-Cache-Key`. When that result is stored, the next plain request for the same query is served it.
+
+:::info[Changed in v2.4.4]
+In v2.4.3 and earlier:
+
+- a `no-cache` request stored its result under the SQL text key, so with the default `cache_key_type: plan` later plain requests kept being served the older entry until it expired;
+- the SQL results cache ignored `min-fresh` and `only-if-cached`: a `min-fresh` request could be served an entry that expired sooner than it asked for, and an `only-if-cached` request that missed ran the query against the source.
+:::
 
 #### HTTP Example
 
@@ -498,7 +507,20 @@ against the HTTP or Arrow Flight API.
 
 ## Custom Cache Keys
 
-Set the `Spice-Cache-Key` header to supply a custom cache key. When set, a supplied cache key takes precedence over `caching.sql_results.cache_key_type`.
+Set the `Spice-Cache-Key` header to add a custom key to a request's cache entry. A custom key partitions entries; it does not replace the request's own key. Spice hashes the custom key together with:
+
+- for SQL queries, the raw SQL text and the value of each bound parameter;
+- for search requests, the full search request.
+
+When the header is set, `caching.sql_results.cache_key_type` does not apply to that request. As a result:
+
+- Requests with the same custom key, the same SQL text, and the same parameters share one entry.
+- A different query, or the same query with a different parameter value, gets its own entry, even under the same custom key.
+- Queries that differ only in whitespace, formatting, or form (for example, two semantically equivalent queries) do not share an entry. To share one, send the same SQL text.
+
+:::warning[Changed in v2.4.4]
+In v2.4.3 and earlier, the custom key was the whole cache key. Different queries, or one parameterized query with different parameter values, sent with the same `Spice-Cache-Key` shared one entry and returned whichever result was cached first. From v2.4.4, a custom key no longer spans different SQL text or bound parameters. Clients that relied on sharing a result across equivalent queries now get a miss for each distinct SQL text; send the same SQL text to share an entry.
+:::
 
 :::info[Info]
 A valid cache key consists of up to 128 alphanumeric characters (and the characters `-` and `_`).
@@ -506,29 +528,7 @@ A valid cache key consists of up to 128 alphanumeric characters (and the charact
 
 ### HTTP Example
 
-Consider the case of two semantically equivalent queries:
-
-```
-Time: 0.0251325 seconds. 2 rows.
-sql> select * from users where org_id = 1;
-+----+--------+-------+----------------+
-| id | org_id | name  | email          |
-+----+--------+-------+----------------+
-| 1  | 1      | Jane  | jane@spice.ai  |
-| 2  | 1      | Sarah | sarah@spice.ai |
-+----+--------+-------+----------------+
-
-Time: 0.008993042 seconds. 2 rows.
-sql> select * from users where split_part(email, '@', 2) = 'spice.ai';
-+----+--------+-------+----------------+
-| id | org_id | name  | email          |
-+----+--------+-------+----------------+
-| 1  | 1      | Jane  | jane@spice.ai  |
-| 2  | 1      | Sarah | sarah@spice.ai |
-+----+--------+-------+----------------+
-```
-
-To share a cache key for these queries, set `Spice-Cache-Key`. The first request is a cache miss:
+The first request under a custom key is a cache miss:
 
 ```bash
 $ curl -i -XPOST http://localhost:8090/v1/sql -H"spice-cache-key: users_spiceai" -d "select * from users where org_id = 1;"
@@ -537,45 +537,40 @@ content-type: application/json
 x-cache: Miss from spiceai
 results-cache-status: MISS
 vary: Spice-Cache-Key
-vary: origin, access-control-request-method, access-control-request-headers
-content-length: 119
-date: Thu, 24 Jul 2025 14:15:53 GMT
+...
 
 [{"id":1,"org_id":1,"name":"Jane","email":"jane@spice.ai"},{"id":2,"org_id":1,"name":"Sarah","email":"sarah@spice.ai"}]
 ```
 
-The subsequent request with the different (but semantically equivalent) query is a cache hit:
+The same SQL text under the same key is a cache hit:
 
 ```bash
-$ curl -i -XPOST http://localhost:8090/v1/sql -H"spice-cache-key: users_spiceai" -d "select * from users where split_part(email, '@', 2) = 'spice.ai';"
+$ curl -i -XPOST http://localhost:8090/v1/sql -H"spice-cache-key: users_spiceai" -d "select * from users where org_id = 1;"
 HTTP/1.1 200 OK
 content-type: application/json
 x-cache: Hit from spiceai
 results-cache-status: HIT
 vary: Spice-Cache-Key
-vary: origin, access-control-request-method, access-control-request-headers
-content-length: 119
-date: Thu, 24 Jul 2025 14:18:00 GMT
+...
+
+[{"id":1,"org_id":1,"name":"Jane","email":"jane@spice.ai"},{"id":2,"org_id":1,"name":"Sarah","email":"sarah@spice.ai"}]
 ```
 
-:::warning[Note]
-When supplying a custom cache key, **ensure the semantic equivalence of queries**. For example, this is expected behavior:
+A different query under the same key is its own entry, so it is a miss and returns its own result:
 
 ```bash
 $ curl -i -XPOST http://localhost:8090/v1/sql -H"spice-cache-key: users_spiceai" -d "select 1"
 HTTP/1.1 200 OK
 content-type: application/json
-x-cache: Hit from spiceai
-results-cache-status: HIT
+x-cache: Miss from spiceai
+results-cache-status: MISS
 vary: Spice-Cache-Key
-vary: origin, access-control-request-method, access-control-request-headers
-content-length: 119
-date: Thu, 24 Jul 2025 14:21:32 GMT
+...
 
-[{"id":1,"org_id":1,"name":"Jane","email":"jane@spice.ai"},{"id":2,"org_id":1,"name":"Sarah","email":"sarah@spice.ai"}]
+[{"Int64(1)":1}]
 ```
 
-:::
+The same holds for parameterized queries. With one `Spice-Cache-Key`, `SELECT * FROM users WHERE org_id = $1` with `$1 = 1` and with `$1 = 2` are two entries.
 
 ## Metrics
 
