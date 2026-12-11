@@ -1126,7 +1126,7 @@ When `endpoint` is omitted, the exporter reads the collector address from the st
 - `OTEL_EXPORTER_OTLP_ENDPOINT`: the collector address, in the same forms as `endpoint`. No scheme means gRPC (`otel-collector:4317`), and `http://` or `https://` means HTTP (`http://otel-collector:4318`). `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` take precedence for one signal; over HTTP they are used as the full URL.
 - `OTEL_EXPORTER_OTLP_PROTOCOL`: `grpc` or `http/protobuf`. When set, it overrides the protocol the address implies, so `http://otel-collector:4317` with `grpc` is sent over gRPC. `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` and `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` take precedence for one signal.
 
-A Spicepod `endpoint`, including one set with `--set-runtime`, always takes precedence, and the protocol variables do not change its protocol. If neither is set, `spiced` does not start. In a cluster, each executor reads the variables from its own environment, so set them on every pod.
+A Spicepod `endpoint`, including one set with `--set-runtime`, always takes precedence over the address variables; the protocol variables apply to it as well. If neither is set, `spiced` does not start. In a cluster, each executor reads the variables from its own environment, so set them on every pod.
 
 ```yaml
 runtime:
