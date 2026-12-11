@@ -1024,7 +1024,7 @@ Configures an [OpenTelemetry](https://opentelemetry.io/) exporter that pushes me
 | Parameter name  | Optional | Default | Description                                                                                                                                                                                                                                                   |
 | --------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`       | Yes      | `true`  | Whether the OpenTelemetry exporter is enabled.                                                                                                                                                                                                                |
-| `endpoint`      | No       | -       | The OpenTelemetry collector endpoint. Protocol is inferred from the format (see examples below).                                                                                                                                                              |
+| `endpoint`      | Yes      | -       | The OpenTelemetry collector endpoint. Protocol is inferred from the format (see examples below). When omitted, the address comes from the standard [OpenTelemetry environment variables](#endpoint-from-the-environment).                                   |
 | `push_interval` | Yes      | `60s`   | How frequently metrics are pushed to the collector. Specify as a [duration](../duration).                                                                                                                                                                     |
 | `temporality`   | Yes      | `delta` | Aggregation temporality of exported metrics: `delta`, `cumulative`, or `low_memory` (delta for synchronous counters and histograms, cumulative for observable counters, up-down counters, and gauges). Datadog requires `delta`. Use `cumulative` for a collector that forwards to Prometheus. Applies to the OTLP exporter only; the Prometheus `/metrics` endpoint always reports cumulative values. |
 | `metrics`       | Yes      | `[]`    | List of metric names to export. When empty (default), all metrics are exported.                                                                                                                                                                               |
@@ -1117,6 +1117,26 @@ runtime:
       endpoint: 'otel-collector.internal:4317'
       headers:
         api-key: ${secrets:collector_api_key}
+```
+
+#### Endpoint from the environment
+
+When `endpoint` is omitted, the exporter reads the collector address from the standard [OpenTelemetry exporter variables](https://opentelemetry.io/docs/specs/otel/protocol/exporter/), so a deployment can set it per cluster without editing the Spicepod:
+
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: the collector address, in the same forms as `endpoint`. No scheme means gRPC (`otel-collector:4317`), and `http://` or `https://` means HTTP (`http://otel-collector:4318`). `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` take precedence for one signal; over HTTP they are used as the full URL.
+- `OTEL_EXPORTER_OTLP_PROTOCOL`: `grpc` or `http/protobuf`. When set, it overrides the protocol the address implies, so `http://otel-collector:4317` with `grpc` is sent over gRPC. `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` and `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` take precedence for one signal.
+
+A Spicepod `endpoint`, including one set with `--set-runtime`, always takes precedence over the address variables; the protocol variables apply to it as well. If neither is set, `spiced` does not start. In a cluster, each executor reads the variables from its own environment, so set them on every pod.
+
+```yaml
+runtime:
+  telemetry:
+    otel_exporter:
+      signals: [metrics, logs]
+```
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317 spiced
 ```
 
 #### Exporting logs
