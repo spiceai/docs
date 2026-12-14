@@ -56,7 +56,7 @@ Any other Spicepods added using `spice add` are placed in the `spicepods` direct
  name: quickstart
 
  datasets:
-   - from: s3://spiceai-demo-datasets/taxi_trips/2024/
+   - from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
      name: taxi_trips
      description: taxi trips in s3
      params:

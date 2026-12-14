@@ -38,7 +38,7 @@ Data connectors federate SQL queries across AWS data sources without data moveme
 
 ```yaml
 datasets:
-  - from: s3://spiceai-demo-datasets/taxi_trips/2024/
+  - from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
     name: taxi_trips
     params:
       file_format: parquet
@@ -373,7 +373,7 @@ kind: Spicepod
 name: aws_quickstart
 
 datasets:
-  - from: s3://spiceai-demo-datasets/taxi_trips/2024/
+  - from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
     name: taxi_trips
     params:
       file_format: parquet

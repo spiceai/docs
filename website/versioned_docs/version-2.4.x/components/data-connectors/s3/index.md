@@ -20,7 +20,7 @@ kind: Spicepod
 name: s3_demo
 
 datasets:
-  - from: s3://spiceai-demo-datasets/taxi_trips/2024/
+  - from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
     name: taxi_trips
     params:
       file_format: parquet
@@ -302,7 +302,7 @@ Refer to [Object Store Data Types](../../reference/datatypes/object_store) for d
 Create a dataset named `taxi_trips` from a public S3 folder.
 
 ```yaml
-- from: s3://spiceai-demo-datasets/taxi_trips/2024/
+- from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
   name: taxi_trips
   params:
     file_format: parquet
@@ -353,11 +353,11 @@ datasets:
 Use `schema_source_path` to speed up dataset registration by specifying a URL to use to infer the schema.
 
 ```yaml
-- from: s3://spiceai-demo-datasets/taxi_trips/
+- from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
   name: taxi_trips
   params:
     file_format: parquet
-    schema_source_path: s3://spiceai-demo-datasets/taxi_trips/2014/1/trips_01.parquet # or s3://spiceai-demo-datasets/taxi_trips/2014/1/
+    schema_source_path: s3://spice-datasets-gjezag77s0hu/nyc_taxi_2014/1/trips_01.parquet # or s3://spice-datasets-gjezag77s0hu/nyc_taxi_2014/1/
 ```
 
 ### Metadata Columns Example

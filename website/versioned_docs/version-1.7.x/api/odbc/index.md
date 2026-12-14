@@ -112,7 +112,7 @@ spiced --flight 0.0.0.0:50051
 2024-10-06T20:06:50.308803Z  INFO runtime: Tool [table_schema] ready to use
 2024-10-06T20:06:50.308814Z  INFO runtime: Tool [sql] ready to use
 2024-10-06T20:06:50.308829Z  INFO runtime: Tool [list_datasets] ready to use
-2024-10-06T20:06:50.921420Z  INFO runtime: Dataset taxi_trips registered (s3://spiceai-demo-datasets/taxi_trips/2024/), results cache enabled.
+2024-10-06T20:06:50.921420Z  INFO runtime: Dataset taxi_trips registered (s3://spice-datasets-gjezag77s0hu/taxi_trips/), results cache enabled.
 ```
 
 Configure the client app to use `Arrow Flight SQL ODBC Driver`.
