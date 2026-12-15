@@ -54,13 +54,11 @@ curl -X POST http://localhost:8090/v1/sql \
   -d '{"sql": "SELECT 1 AS one"}'
 ```
 
-In v2.4.3 and earlier, a JSON body without `parameters` was refused with `400 Bad Request` (``Invalid JSON: missing field `parameters` ``), and a JSON body sent with a `charset` parameter or another letter case was read as SQL text and failed to parse.
-
 ### HTTP SQL Response Formats
 
 `POST /v1/sql` returns results in the format named by the `Accept` header: `application/json` (default), `application/vnd.spiceai.sql.v1+json`, `text/csv`, or `text/plain`. `POST /v1/nsql` accepts the same formats.
 
-`application/vnd.spiceai.sql.v1+json` returns a single JSON object with the result schema, the rows, the row count, and, when requested, the SQL that ran. Starting in v2.5, the keys are written in the order `schema`, `data`, `row_count`, `sql`, and the response streams rows as the query produces them, as `application/json` and `text/csv` do. `row_count` follows `data` because the count is known only after the last row is sent. Earlier versions buffered the whole result and wrote `row_count` first.
+`application/vnd.spiceai.sql.v1+json` returns a single JSON object with the result schema, the rows, the row count, and, when requested, the SQL that ran. The keys are written in the order `schema`, `data`, `row_count`, `sql`, and the response streams rows as the query produces them, as `application/json` and `text/csv` do. `row_count` follows `data` because the count is known only after the last row is sent.
 
 ```json
 {
@@ -80,11 +78,11 @@ In v2.4.3 and earlier, a JSON body without `parameters` was refused with `400 Ba
 }
 ```
 
-JSON object keys are unordered, so clients that parse the response as an object, including the Spice SDKs, are unaffected. Clients that read the body as text or match on key positions should parse it as JSON instead. Starting in v2.5, `DECIMAL` values in this format keep their exact digits and scale, the same as `application/json`. Earlier versions converted them to floating-point numbers.
+JSON object keys are unordered, so clients should parse the response as a JSON object, as the Spice SDKs do, rather than read the body as text or match on key positions. `DECIMAL` values in this format keep their exact digits and scale, the same as `application/json`.
 
-`application/json`, `application/vnd.spiceai.sql.v1+json`, and `text/csv` responses stream. A `text/plain` response, a `text/csv` response whose result has a nested column such as a list or struct, a response in any format whose result has a union column, and the final result of a `BEGIN … COMMIT` [transaction](../components/data-accelerators/cayenne/index.md#transactions) body are buffered: the whole result is collected before the body is written. A buffered result, and for `text/plain` an estimate of the rendered table, is reserved from the query memory pool that [`runtime.query.memory_limit`](../reference/memory.md#memory-limit-configuration) bounds. When the pool cannot hold it, the request fails with `503 Service Unavailable` and a body that starts with `The query result is too large to buffer in memory for this response.`, and a transaction is aborted before any of its writes are committed. That message is only for a result the pool cannot hold. A query that runs out of memory while it executes, such as a large join or aggregate, fails with its own `Resources exhausted` error in every format, as a streamed response does, and fetching fewer rows does not avoid it. For a large result, request `application/json` or `text/csv` rather than `text/plain`, and `application/json` when the result has nested columns, which CSV cannot represent. In v2.4.2 and earlier, buffered results are not reserved from the pool and can use memory beyond `runtime.query.memory_limit`.
+`application/json`, `application/vnd.spiceai.sql.v1+json`, and `text/csv` responses stream. A `text/plain` response, a `text/csv` response whose result has a nested column such as a list or struct, a response in any format whose result has a union column, and the final result of a `BEGIN … COMMIT` [transaction](../components/data-accelerators/cayenne/index.md#transactions) body are buffered: the whole result is collected before the body is written. A buffered result, and for `text/plain` an estimate of the rendered table, is reserved from the query memory pool that [`runtime.query.memory_limit`](../reference/memory.md#memory-limit-configuration) bounds. When the pool cannot hold it, the request fails with `503 Service Unavailable` and a body that starts with `The query result is too large to buffer in memory for this response.`, and a transaction is aborted before any of its writes are committed. That message is only for a result the pool cannot hold. A query that runs out of memory while it executes, such as a large join or aggregate, fails with its own `Resources exhausted` error in every format, as a streamed response does, and fetching fewer rows does not avoid it. For a large result, request `application/json` or `text/csv` rather than `text/plain`, and `application/json` when the result has nested columns, which CSV cannot represent.
 
-`POST /v1/nsql` buffers the result of the SQL it generates and reserves it from the same pool, in every format except `Accept: application/sql`, which returns the generated SQL without running it. A result that does not fit returns the same `503` response, and the model is not asked for another query. In v2.4.3 and earlier, `/v1/nsql` results were not reserved from the pool.
+`POST /v1/nsql` buffers the result of the SQL it generates and reserves it from the same pool, in every format except `Accept: application/sql`, which returns the generated SQL without running it. A result that does not fit returns the same `503` response, and the model is not asked for another query.
 
 ### Text-to-SQL Context
 

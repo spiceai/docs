@@ -104,7 +104,7 @@ helm repo update
 
 helm upgrade --install spiceai spiceai/spiceai \
   --namespace spiceai --create-namespace \
-  --version 2.4.3 \
+  --version 2.4.4 \
   -f values.yaml
 ```
 
@@ -112,7 +112,7 @@ For declarative GitOps, swap this command for an Argo CD `Application` or a Flux
 
 #### 4. Storage and ingress
 
-For stateful acceleration with Cayenne (the other file-based engines, DuckDB and SQLite, are deprecated in v2.4):
+For stateful acceleration with Cayenne (the other file-based engines, DuckDB and SQLite, are deprecated):
 
 - **Local SSD (recommended)** — Spice acceleration is latency- and IOPS-sensitive, so the lowest-latency option is a node-local NVMe SSD on a machine type with attached [Local SSD](https://cloud.google.com/compute/docs/disks/local-ssd) (`n2-standard-*-lssd`, `c3-standard-*-lssd`, `z3` series). Expose Local SSDs through GKE's [Local SSD raw block / ephemeral storage](https://cloud.google.com/kubernetes-engine/docs/how-to/persistent-volumes/local-ssd) provisioner. Local SSDs do not survive node replacement, so pair with a refresh strategy or a re-hydration source. [Local NVMe Storage](kubernetes/local-nvme) walks through the GKE setup step by step — the `--local-nvme-ssd-block` node pool, Google's provisioner manifests, the `nvme-ssd-block` class in the chart values, and verification.
 - **Hyperdisk Extreme / Balanced** — when shared, replica-attachable persistence is required, [Hyperdisk](https://cloud.google.com/compute/docs/disks/hyperdisk) provides high IOPS and configurable throughput. Use the [Compute Engine persistent disk CSI driver](https://cloud.google.com/kubernetes-engine/docs/how-to/persistent-volumes/gce-pd-csi-driver) with a custom StorageClass (`type: hyperdisk-balanced` or `hyperdisk-extreme`).
@@ -170,7 +170,7 @@ Cloud Run pulls the [Spice.ai container image](https://hub.docker.com/r/spiceai/
 gcloud run deploy spiceai \
   --project $PROJECT \
   --region $REGION \
-  --image spiceai/spiceai:2.4.3 \
+  --image spiceai/spiceai:2.4.4 \
   --port 8090 \
   --service-account spiceai-runtime@${PROJECT}.iam.gserviceaccount.com \
   --min-instances 1 --max-instances 5 \

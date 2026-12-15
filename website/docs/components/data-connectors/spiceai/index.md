@@ -292,7 +292,20 @@ The upstream Spice runtime for dataset '<dataset>' does not support the required
 
 On the upstream, a Substrait request is cached under a hash of its serialized plan when `runtime.caching.sql_results.cache_key_type` is `plan`, the default. It is not cached when the upstream uses `cache_key_type: sql`. See [Choosing a `cache_key_type`](../../../reference/spicepod/runtime.md#choosing-a-cache_key_type).
 
-Sidecar mode is not available in v2.4.1 and earlier.
+#### Search through a sidecar
+
+When a sidecar's `spice.ai` dataset is not accelerated and has no local embeddings or full-text index, [`vector_search`](../../../features/search/vector-search.md) and [`text_search`](../../../features/search/full-text.md) run on the upstream runtime, against its embeddings and indexes, with no search configuration in the sidecar:
+
+```sql
+SELECT id, label, _score FROM vector_search(docs, 'snow') WHERE value > 0 LIMIT 5;
+SELECT * FROM rrf(vector_search(docs, 'snow'), text_search(docs, 'snow', label));
+```
+
+The sidecar sends each search to the upstream as one Substrait plan, with the filters and limit the upstream can evaluate, and receives the dataset's columns plus `_score`. A filter with a subquery is evaluated in the sidecar, against the sidecar's own catalog. The upstream embeds the query text, so the sidecar needs no embedding model. `rrf` combines delegated searches in the sidecar. An accelerated dataset is searched only through a local index, because a search on the upstream would return rows that the sidecar's acceleration does not hold.
+
+The [`/v1/search`](../../api/HTTP/post-search) endpoint of a sidecar delegates vector search over every column the upstream embeds. Full-text search through `/v1/search` needs a local full-text index, so use `text_search` in SQL for a delegated dataset. As a result, `/v1/search` on a sidecar does not combine vector and full-text results as the upstream's own `/v1/search` does, and its results carry key columns in `data` rather than in `primary_key`. Delegated search requires an upstream running Spice v2.4.4 or later; an older upstream returns an error that names the dataset.
+
+Each remote read names only the columns the query uses. An upstream embedding column (`<column>_embedding`, a fixed-size list) is read only when the query selects it, and selecting one through a sidecar is not supported, because Substrait has no fixed-size list type. Search results include embedding columns.
 
 ## Cookbook
 
