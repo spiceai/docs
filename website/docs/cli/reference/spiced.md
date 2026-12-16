@@ -57,6 +57,9 @@ These configure TLS for the HTTP and Flight servers.
 - `--tls-certificate-file <PATH>` — Path to a PEM-encoded certificate file.
 - `--tls-key <PEM>` — TLS private key as an inline PEM string.
 - `--tls-key-file <PATH>` — Path to a PEM-encoded private key file.
+- `--tls-client-auth-mode <MODE>` — How the HTTP and Flight servers treat client certificates: `none` (default) asks for none, `request` asks for a certificate but accepts a connection without one, and `required` rejects a connection without a valid certificate signed by the client CA. See [Mutual TLS (mTLS)](../../api/tls/index.md#mutual-tls-mtls).
+- `--tls-client-auth-ca-file <PATH>` — Path to a PEM-encoded CA bundle that verifies client certificates when the mode is `request` or `required`. The file is reloaded when it changes.
+- `--tls-client-auth-ca <PEM>` — The client CA bundle as an inline PEM string. Not reloaded. Use either this flag or `--tls-client-auth-ca-file`, not both.
 
 ### Cluster flags
 

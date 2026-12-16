@@ -238,7 +238,7 @@ Changes a project's configuration. Takes `--description`, `--visibility`, `--rep
 
 #### `project delete`
 
-Deletes a project. Prompts for confirmation unless `--yes` is passed. Alias: `rm`.
+Deletes a project. Prompts for confirmation unless `--yes` is passed.
 
 ## Deploying
 
@@ -361,7 +361,7 @@ spice cloud secrets get "<NAME>"
 spice cloud secrets delete "<NAME>"
 ```
 
-Manages a project's secrets. Every subcommand takes `--project <ORG/PROJECT>` and `-o`. `list` has the alias `ls`.
+Manages a project's secrets. Every subcommand takes `--project <ORG/PROJECT>` and `-o`. `delete` has the alias `rm`.
 
 ## Service
 
