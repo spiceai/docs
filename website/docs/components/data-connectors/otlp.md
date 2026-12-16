@@ -152,7 +152,7 @@ The list must keep the time column (and, for metrics, `series_hash`), and name o
 `columns:` keeps only the columns it lists, so 'http_method' must be one of 'timestamp', 'end_timestamp', 'duration_ns', … See: https://spiceai.org/docs/components/data-connectors/otlp
 ```
 
-A column cannot set `embeddings`: a dataset stores the records exported to it as they arrive, with no column computed from them, so it fails to load:
+A dataset cannot compute embeddings, in a column's `embeddings` or in the dataset's `embeddings:` list: it stores the records exported to it as they arrive, with no column computed from them, so it fails to load:
 
 ```text
 OpenTelemetry logs datasets do not support `embeddings`, set on column 'body'. Remove it. See: https://spiceai.org/docs/components/data-connectors/otlp
