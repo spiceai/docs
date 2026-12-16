@@ -150,6 +150,8 @@ The list must keep the time column (and, for metrics, `series_hash`), and name o
 `columns:` keeps only the columns it lists, so 'http_method' must be one of 'timestamp', 'end_timestamp', 'duration_ns', … See: https://spiceai.org/docs/components/data-connectors/otlp
 ```
 
+A dataset in `mode: file` keeps the columns its table was created with. When `columns:` later adds or removes a column, the table and its stored rows stay as they are, and exports keep storing in the table's columns. To store a different set of columns, give the dataset a new `name`, which starts a new table.
+
 ## Schemas
 
 - [Logs schema](../../features/data-ingestion/index.md#logs-schema)
