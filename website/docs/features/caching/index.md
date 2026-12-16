@@ -283,6 +283,12 @@ The scope header indicates the cache namespace:
 | `user` | The cache entry is scoped to the authenticated principal. When the scope is `user`, the response also includes `Vary: Authorization`. |
 | `system` | The cache entry is in the system/background namespace. |
 
+A response served from the SQL results cache also carries an [`Age`](https://www.rfc-editor.org/rfc/rfc9111#section-5.1) header: the whole seconds since the query that produced the cached result started, the instant `item_ttl` counts from. `Age` is sent on `/v1/sql`, `/v1/nsql`, and Arrow Flight `DoGet` responses whose status is `HIT` or `STALE`, and on no other response. A result less than a second old has `Age: 0`. `Age` is the age of the result, not of the data it read: an accelerated dataset can hold data older than that (see [Cached Results and Dataset Refresh](#cached-results-and-dataset-refresh)).
+
+When `stale_while_revalidate_ttl` is set, query responses also carry `Cache-Control: max-age=<item_ttl>, stale-while-revalidate=<stale_while_revalidate_ttl>`, in whole seconds. A `STALE` response carries the same `max-age` as a `HIT`, so for a `STALE` response, `Age` minus `max-age` is how far into the stale-while-revalidate window it was served.
+
+Arrow Flight responses carry these values as gRPC metadata, under the lowercase names `results-cache-status`, `age`, and `cache-control`. HTTP and Arrow Flight responses also name the instance that served them in `Spice-Instance-Id`. See [Request Correlation](../../api/overview.md#request-correlation).
+
 ### Examples
 
 #### Cached Response
