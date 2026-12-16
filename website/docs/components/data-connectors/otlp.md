@@ -99,7 +99,9 @@ An `append` refresh needs a `time_column` or a `primary_key`, and a dataset that
 
 `refresh_sql` reads the same empty source, so a dataset that sets it fails to load; list the columns to keep in [`columns`](#columns) instead.
 
-Until every dataset of a signal has loaded, every export of that signal is refused with gRPC `UNAVAILABLE` (HTTP `503`), which exporters retry, so no dataset misses an export. That holds while a dataset loads, for example during startup, and while its load has failed: a failed dataset can load later, after a retry or a restart, and Spice logs a warning naming it. Its status names the cause. A dataset that fails to load for one of the configuration errors on this page holds no export back, since it cannot load until its configuration changes. When an edit to a running dataset fails one of them, the edit is not applied, and the dataset keeps serving and storing exports as before.
+Until every dataset of a signal has loaded, every export of that signal is refused with gRPC `UNAVAILABLE` (HTTP `503`), which exporters retry, so no dataset misses an export. That holds while a dataset loads, for example during startup, and while its load has failed for a reason a retry or a restart can clear, such as a directory it cannot write. Spice logs a warning naming the dataset, and its status names the cause.
+
+A dataset whose configuration fails to load holds no export back, since it cannot load until its configuration changes. That covers the errors on this page and those the acceleration reports, such as a `time_column` the dataset does not have, full-text search without a primary key, or an index on a column that cannot be indexed. When an edit to a running dataset fails to load this way, the edit is not applied: the dataset keeps serving, and keeps storing the signal it stored, until its configuration is fixed.
 
 A metrics dataset sets `primary_key: (time_unix_nano, series_hash)`, which identifies a data point, so a retried export stores each data point once. Logs and traces have no key: delivery is at least once, and a log record or span an exporter retries is stored again.
 
@@ -148,6 +150,12 @@ The list must keep the time column (and, for metrics, `series_hash`), and name o
 
 ```text
 `columns:` keeps only the columns it lists, so 'http_method' must be one of 'timestamp', 'end_timestamp', 'duration_ns', … See: https://spiceai.org/docs/components/data-connectors/otlp
+```
+
+A column cannot set `embeddings`: a dataset stores the records exported to it as they arrive, with no column computed from them, so it fails to load:
+
+```text
+OpenTelemetry logs datasets do not support `embeddings`, set on column 'body'. Remove it. See: https://spiceai.org/docs/components/data-connectors/otlp
 ```
 
 A dataset in `mode: file` keeps the columns its table was created with. When `columns:` later adds or removes a column, the table and its stored rows stay as they are, and exports keep storing in the table's columns. To store a different set of columns, give the dataset a new `name`, which starts a new table.
