@@ -99,7 +99,7 @@ An `append` refresh needs a `time_column` or a `primary_key`, and a dataset that
 
 `refresh_sql` reads the same empty source, so a dataset that sets it fails to load; list the columns to keep in [`columns`](#columns) instead.
 
-Until every dataset of a signal has loaded, every export of that signal is refused with gRPC `UNAVAILABLE` (HTTP `503`), which exporters retry, so no dataset misses an export. That holds while a dataset loads, for example during startup, and while its load has failed: a failed dataset can load later, after a retry or a restart, and Spice logs a warning naming it. Its status names the cause. A dataset that fails to load for one of the configuration errors on this page holds no export back, since it cannot load until its configuration changes.
+Until every dataset of a signal has loaded, every export of that signal is refused with gRPC `UNAVAILABLE` (HTTP `503`), which exporters retry, so no dataset misses an export. That holds while a dataset loads, for example during startup, and while its load has failed: a failed dataset can load later, after a retry or a restart, and Spice logs a warning naming it. Its status names the cause. A dataset that fails to load for one of the configuration errors on this page holds no export back, since it cannot load until its configuration changes. When an edit to a running dataset fails one of them, the edit is not applied, and the dataset keeps serving and storing exports as before.
 
 A metrics dataset sets `primary_key: (time_unix_nano, series_hash)`, which identifies a data point, so a retried export stores each data point once. Logs and traces have no key: delivery is at least once, and a log record or span an exporter retries is stored again.
 
@@ -140,7 +140,7 @@ datasets:
       refresh_mode: append
 ```
 
-The list must keep the time column (and, for metrics, `series_hash`), and name only columns of the signal's schema. Otherwise the dataset fails to load:
+The list must keep the time column (and, for metrics, `series_hash`), and name only columns of the signal's schema. A `primary_key` or index must name columns the dataset keeps. Otherwise the dataset fails to load:
 
 ```text
 `columns:` keeps only the columns it lists, so it must include 'timestamp'. See: https://spiceai.org/docs/components/data-connectors/otlp
@@ -160,7 +160,7 @@ Each dataset's table is registered when it loads, so it answers queries before i
 
 ## Migrating from `sink`
 
-Earlier releases stored metrics in a `sink` dataset with `params.otlp_metrics: all`. That dataset still stores metrics, unless its `refresh_mode` or `mode` would delete them or its `append` refresh has neither a time column nor a primary key, which fail to load as above. The runtime logs a warning naming it:
+Earlier releases stored metrics in a `sink` dataset with `params.otlp_metrics: all`. That dataset still stores metrics, unless its acceleration breaks one of the rules above for `refresh_mode`, `mode` or `primary_key`, which fail its load the same way. The runtime logs a warning naming it:
 
 ```text
 Dataset 'otel_metrics' sets the deprecated `params.otlp_metrics: all`. Set `from: otlp:metrics` and remove the param; stored rows are kept. See: https://spiceai.org/docs/components/data-connectors/otlp
