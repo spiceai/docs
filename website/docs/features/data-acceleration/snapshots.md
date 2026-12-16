@@ -87,24 +87,36 @@ Another running instance uses SPICE_INSTANCE_ID 'spice-1' at state location 's3:
 
 A restarted pod keeps its identity but runs as a new process, so after its previous process was killed, it waits out the lease that process held before it writes, and no instance writes in the gap.
 
-### Cache object-native data on local disk
+### Keep object-native data on local disk: the warm tier
 
-Each read of an object-native acceleration that misses the in-memory caches goes to the object store. With an `s3://` state location, a node disk cache keeps the data files Cayenne reads and writes on local disk, so later reads, including reads after a restart, come from the disk. Turn it on with `runtime.params.cayenne_vnext_disk_cache: enabled`:
+Each read of an object-native acceleration that misses the in-memory caches would otherwise go to the object store. With an `s3://` state location, the node's **warm tier** keeps 1 MiB blocks of the data files and deletion vectors Cayenne reads and writes on local disk, so later reads, including the first reads after a restart, come from the disk. The warm tier needs no setting: it is on wherever it applies, in `<data dir>/warm` (`.spice/data/warm` by default), and sized from the disk it sits on. Two optional parameters change its size and place:
 
 ```yaml
 runtime:
   params:
     cayenne_vnext: enabled
-    cayenne_vnext_disk_cache: enabled
-    cayenne_disk_cache_path: /mnt/nvme/spice-cache # optional, defaults to .spice/data/cache/objects
-    cayenne_disk_cache_mb: 65536 # optional, sized from the volume when unset
+    cayenne_warm_tier_path: /mnt/nvme/spice-warm # optional, defaults to .spice/data/warm
+    cayenne_warm_tier_mb: 65536 # optional, sized from the volume when unset
   state:
     location: s3://some_bucket/some_folder/
     params:
       s3_region: us-east-1
 ```
 
-The cache keeps only data files and deletion vectors, which Cayenne writes once under unique names, and checks each cached block with a CRC32C checksum. The object store stays the only durable copy: a cache error falls back to the object store, and a lost cache directory costs only fetches. The cache is off by default, and it applies only to an `s3://` state location with `cayenne_vnext: enabled` outside cluster mode. Enabled anywhere else, it stays off, and the runtime logs why. The cache needs a Unix platform. It leaves free space on its volume for other writers, 15% of the volume and at least 4 GiB, at most 64 GiB on a host and with no maximum in a container, and shrinks below its budget when the volume has less room. See [Runtime parameters](../../components/data-accelerators/cayenne/index.md#runtime-parameters-runtimeparams) for how `cayenne_disk_cache_mb` and `cayenne_disk_cache_path` size and place it, and [spiceai/spiceai#15971](https://github.com/spiceai/spiceai/issues/15971) for the work that remains.
+The warm tier applies only to an `s3://` state location with `cayenne_vnext: enabled`, outside cluster mode. Anywhere else it holds nothing, and a warm tier parameter set there logs a warning that it has no effect. The object store stays the only durable copy: the warm tier keeps only files Cayenne writes once under unique names, checks each block with a CRC32C checksum, falls back to the object store on an error, and a lost warm directory costs only downloads. A block of a file that no committed snapshot names is evicted, and when the warm tier is full it first frees the blocks worth least per byte by how often they are read, so a stream of new data does not push out data that is read often.
+
+When neither parameter is set, the warm tier takes half of its volume. In a container whose warm directory is on the container's root filesystem or a Kubernetes `emptyDir` volume, which report the node's disk rather than the pod's limit, it takes half of the ephemeral-storage limit given in the `SPICE_EPHEMERAL_STORAGE_LIMIT_BYTES` environment variable, and holds nothing when no limit is given. The [Helm chart](../../deployment/kubernetes/helm/index.md) sets that variable when `resources.limits.ephemeral-storage` is set. To use a persistent volume instead, set `cayenne_warm_tier_path` to a folder on it. Whatever its size, the warm tier leaves free space on its volume for other writers, 15% of the volume and at least 4 GiB, at most 64 GiB on a host and with no maximum in a container, and holds less than its size while the volume has less room. A warm directory on an in-memory filesystem such as `tmpfs` or on a network filesystem such as NFS holds nothing. When the warm tier holds nothing, one log line says why and names the parameter to change, and reads go to the object store. Set `cayenne_warm_tier_mb: 0` to turn it off. See [Runtime parameters](../../components/data-accelerators/cayenne/index.md#runtime-parameters-runtimeparams) for both parameters.
+
+Four metrics report the tiers, each with a `tier` label (`hot` for memory, `warm` for the warm tier, `cold` for the object store):
+
+| Metric                   | Description |
+| ------------------------ | ----------- |
+| `cayenne_read_bytes`     | Bytes reads of Cayenne data were served, by `tier` (`hot`, `warm`, `cold`). Published only while the warm tier holds data. |
+| `cayenne_resident_bytes` | Bytes on disk the warm tier's files take (`tier="warm"`). |
+| `cayenne_capacity_bytes` | Bytes the warm tier may hold now (`tier="warm"`): its size, or less while its volume is short of free space; `0` for a warm tier that holds nothing. |
+| `cayenne_tier_errors`    | Warm tier errors by `operation`: `read`, `fill`, `evict`, or `read_timeout` for a block not read from disk within 1 second. Each such read is served from the object store and still succeeds. Published only while the warm tier holds data. |
+
+This warm tier is not the warm tier of the [cold object-store tier](../../components/data-accelerators/cayenne/index.md#cold-object-store-tier), which is the table's own Vortex files on local disk. See [spiceai/spiceai#15971](https://github.com/spiceai/spiceai/issues/15971) for the work that remains.
 
 ### What happens to existing snapshots
 
