@@ -315,6 +315,8 @@ datasets:
       refresh_mode: full
 ```
 
+With `refresh_mode: full`, a full refresh reads the source schema again before it loads, and widens the accelerated table in place when the policy (`append_new_columns`, `sync_all_columns`, or `drop_and_recreate`) evolves the change, so a new or widened source column loads without a restart. An example is a JSON field that held only nulls when the dataset loaded and now holds strings. This applies to a Cayenne table in a file mode outside cluster mode. A dataset in a cluster, a writable dataset, a dataset with `on_zero_results: use_source`, embeddings, or a search index, a partitioned table, and a dataset whose refresh also writes `localpod:` children read the source through the schema they registered with, and take the change at a restart. A change the table cannot take logs a warning, refreshes keep loading the existing columns, and each later full refresh tries the change again. In v2.4.x and earlier, a full refresh takes a source schema change only at a restart.
+
 :::note
 
 In-place evolution is supported by non-partitioned Spice Cayenne
@@ -1052,6 +1054,8 @@ The following values are supported:
 - `return_empty` - Default. Return an empty result set when the accelerated query returns no rows.
 - `use_source` - Fall back to querying the original data source when the accelerated query returns no rows.
 
+When the source is unreachable, a fallback fails with an error rather than waiting for the source. A dataset that registered from its existing acceleration while its source was down asks for one connection attempt and waits for it at most 30 seconds; when the attempt fails, the query fails with an error that names the cause, and a fallback within 1 second of a failed attempt fails at once with the same cause. Queries the acceleration can answer are still served from it. In v2.4.x and earlier, the fallback of a dataset that registered while its source was down waits for the source with no time limit.
+
 The fallback check runs at the accelerator's scan, so a subquery predicate (`IN (SELECT …)`, `EXISTS (…)`, `ANY`/`ALL`, a correlated column reference, or `UNNEST`) does not take part in the zero-results decision. See [Behavior on Zero Results](../../features/data-acceleration/data-refresh#behavior-on-zero-results) for what that means for a partially-populated acceleration.
 
 When `on_zero_results: use_source` is set with `retention_sql` or `retention_period`, the fallback query applies the inverse of the retention policy, so rows that retention removes from the acceleration are not read back from the source. A dataset whose retention policy cannot be evaluated as a filter on the source columns fails to load, as does one whose `retention_sql` compares a string column with a value of another type, which needs a cast that fails on values it cannot convert. In `refresh_mode: caching`, `on_zero_results` is ignored, so neither the filter nor this check applies. See [Fallback with a Retention Policy](../../features/data-acceleration/data-refresh#fallback-with-a-retention-policy).
@@ -1142,6 +1146,8 @@ datasets:
       - name: amount
         type: numeric(18,4)
 ```
+
+For JSON, NDJSON, and CSV files read by a file connector such as `file:` or `s3:`, schema inference reads only a sample of records, so a column that is empty in every sampled record is inferred as `Null`. A declared type also applies when such a column is read: a column inferred as `Null`, or as a list or struct made only of `Null`, is read with its declared type when that type has the same shape. Rows with a value in that column after the sampled records then load. v2.4.x and earlier read such a column with its inferred `Null` type even when its type is declared. A file-mode acceleration built before this change stores the column as `Null`; set [`on_schema_change: sync_all_columns`](#on_schema_change) or rebuild the acceleration to load it with its declared type.
 
 ## `columns[*].nullable`
 
