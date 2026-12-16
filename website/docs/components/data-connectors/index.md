@@ -80,8 +80,10 @@ Supported Data Connectors include:
 | `scylladb`                         | ScyllaDB (Spice.ai Enterprise)        | Alpha             |                              |
 | `smb`                              | SMB 3.1.1                             | Alpha             | SMB                          |
 | `nfs`                              | NFS (Spice.ai Enterprise)             | Alpha             | Parquet, CSV, JSON, ORC      |
+| `otlp`                             | [OpenTelemetry logs, metrics, traces][otlp] | Alpha       | OTLP gRPC, HTTP              |
 
 [databricks]: https://github.com/spiceai/cookbook/tree/trunk/databricks#readme
+[otlp]: ./otlp.md
 [spark]: https://spark.apache.org/docs/latest/spark-connect-overview.html
 [s3]: https://github.com/spiceai/cookbook/tree/trunk/s3#readme
 [spiceai]: https://github.com/spiceai/cookbook/tree/trunk/spiceai#readme
