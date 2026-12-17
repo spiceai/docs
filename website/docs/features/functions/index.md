@@ -276,11 +276,16 @@ functions:
 SELECT * FROM search_cookbook('how does hybrid search work') LIMIT 10;
 ```
 
-Search functions need their query as a string literal while the plan is being built, which is earlier than the `args` table can supply a value. The runtime handles this by substituting the literal into the search function's query position before the body is planned. What that supports, and what it does not:
+Table functions such as the search functions read their arguments as literals while the plan is being built, which is earlier than the `args` table can supply a value. The runtime handles this by writing the function's scalar arguments into the arguments of every table function call in the body before the body is planned. What that supports, and what it does not:
 
-- **The argument must be a declared `utf8` argument, referenced by name.** `vector_search(docs, q)` resolves; an expression built from one — `vector_search(docs, concat(q, ' docs'))` — is not rewritten, and planning still rejects it with `Second argument must be a query string`. Compose the query text in the caller instead.
-- **Both positional and `query =>` forms work.** `text_search(docs, query => q, column => body)` is accepted; the named query argument is moved into the second positional slot, which is where every search function reads it from.
-- **Only the query position is rewritten.** Every other reference to a function argument in the body — a `WHERE` predicate, a `LIMIT`, a join key — still goes through the `args` table as described above.
+- **Any argument position, positional or named.** In every table function call in the body, a `FROM` source, a `LATERAL` call, or a call nested in another call's arguments, such as `text_search(...)` inside `rrf(...)`, an argument that is a bare identifier naming one of the function's scalar arguments, or `args.<name>`, becomes the argument's value. So `text_search(docs, q, limit => k)` with a `k` of type `int64` searches with the caller's limit.
+- **Integer, boolean, finite floating-point, and string arguments are written as literals.** A `NULL` value is written as SQL `NULL`, so the table function reports it with its own error. A value of another type, such as a list or a timestamp, is left as a reference and the table function rejects it while planning.
+- **The function's argument wins over a column or table of the same name.** In a function with an argument named `content`, `text_search(docs, q, content)` passes the argument's value, not the `content` column. Name arguments so they do not collide with the column or table names the body passes to table functions. An argument declared as a table, in `signature.tables`, is never replaced.
+- **The query must be a bare argument name or a string literal.** An expression in the query position, such as `vector_search(docs, concat(q, ' docs'))`, is not a string literal even after `q` is replaced, and planning rejects it with an error that starts `Second argument must be a query string`. Compose the query text in the caller instead.
+- **Both positional and `query =>` forms work for the query.** `text_search(docs, query => q, column => body)` is accepted; the named query argument is moved into the second positional slot, which is where `text_search` and `vector_search` read it from.
+- **References outside table function calls are unchanged.** A reference to a function argument in a `WHERE` predicate, a `LIMIT`, a join key, or a scalar function call in the `SELECT` list still goes through the `args` table as described above.
+
+`text_search`, `vector_search`, `rrf`, and `rerank` fail while planning when an argument is of the wrong kind, such as a non-literal `limit` or `k => 'abc'`, instead of ignoring it and using the default. In v2.4.5 and earlier, only the query position of `text_search` and `vector_search` was rewritten, so `text_search(docs, q, limit => k)` ignored `k` and returned every match.
 
 ## Volatility
 

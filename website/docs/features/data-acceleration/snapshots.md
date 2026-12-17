@@ -79,13 +79,31 @@ When no instance holds the dataset's writer lease yet, the message says "another
 
 When the state location cannot be reached at startup, such as during an object store outage, a dataset keeps retrying its initialization with a backoff of at most 300 seconds between attempts and loads once the store answers, without a restart. Spice retries when the error keeps the object store's connection failure, timeout, or server error as its cause. Any other failure, such as a configuration error, refused credentials or permissions, or a local location the file system refuses to write, fails the dataset, and a restart once the cause is fixed loads it. A dataset changed in the Spicepod while it retries is retried with the new definition.
 
-Each instance is identified by its [instance identity](../../reference/spicepod/runtime#instance-identity): the `SPICE_INSTANCE_ID` environment variable, else `HOSTNAME`, else `COMPUTERNAME`, else the host name. When a second process starts with the identity of a running writer, for example two instances on one host without `SPICE_INSTANCE_ID`, it does not write. It stands by until the writer lease has gone unrenewed for the lease duration, 30 seconds, and logs this error once while the other process keeps renewing it:
+Each instance is identified by its [instance identity](../../reference/spicepod/runtime#instance-identity): the `SPICE_INSTANCE_ID` environment variable, else `HOSTNAME`, else `COMPUTERNAME`, else the host name. When a second process starts with the identity of a running writer, for example two instances on one host without `SPICE_INSTANCE_ID`, the new process takes the writer lease over at once, unless the lease was handed to another instance. Each takeover raises the writer generation recorded in the dataset's head, and the head refuses every commit made at an older generation, so only one process's commits are accepted. The earlier process's next commit fails, and at its next lease renewal it finds the lease changed, stops writing, stands by, and logs this error:
 
 ```text
 Another running instance uses SPICE_INSTANCE_ID 'spice-1' at state location 's3://some_bucket/some_folder/'. Give each instance its own SPICE_INSTANCE_ID (for example the pod name).
 ```
 
-A restarted pod keeps its identity but runs as a new process, so after its previous process was killed, it waits out the lease that process held before it writes, and no instance writes in the gap.
+A process takes its own identity's lease over this way at most once per lease, the first time it decides on that lease, so two processes with one identity do not take the lease back and forth. A restarted pod keeps its identity but runs as a new process, so after its previous process was killed, it takes over the lease that process held and writes at once. Uploads that the earlier process makes before it learns of the takeover are named by no commit, and the [orphan sweep](#unfinished-uploads-and-orphaned-files) removes them. Snapshot writer leases still wait for the lease to lapse, as [Several instances creating one dataset's snapshots](#several-instances-creating-one-datasets-snapshots) describes.
+
+### How current replica reads are
+
+An instance that does not write a dataset (a replica) reuses a view of the dataset that it confirmed against the dataset's head within the last second by default, instead of reading the head from the object store before every query. So a write that one instance acknowledged can be missing from another instance's results for up to that long. The bound is the same one a read-only `refresh_mode: changes` dataset uses, including its tighter bound under a `target_freshness` goal (see [Visibility of applied changes](../../components/data-accelerators/cayenne/index.md#visibility-of-applied-changes)): set the `CAYENNE_SCAN_VIEW_FRESHNESS_MS` environment variable to `0` to read the head on every scan. An instance always sees its own acknowledged writes.
+
+This bound covers scans of the acceleration. A query answered from the instance's [SQL results cache](../caching/index.md) does not scan it, and each instance clears that cache only on its own writes, so a cached result can be older: up to `item_ttl` (1 second by default), plus `stale_while_revalidate_ttl` when that is set. To read the current data on a replica, send the query with `cache-control: no-cache` (see [Cached Responses](../caching/index.md#cached-responses)) in addition to setting `CAYENNE_SCAN_VIEW_FRESHNESS_MS=0`. Write statements (`INSERT ... SELECT`, `UPDATE`, `DELETE`, and `CREATE TABLE ... AS`) and reads inside a `BEGIN ... COMMIT` transaction read every table at its current state on any instance.
+
+### Unfinished uploads and orphaned files
+
+A write that stops partway, because of a crash, a kill, or a shutdown during a refresh, can leave objects and unfinished multipart uploads in the state location that no commit names. The instance that writes the dataset runs an orphan sweep when the dataset opens and then at most every 15 minutes. The sweep removes those objects and aborts those uploads once they are older than one hour, measured on the store's clock. It never aborts an upload that a write of the same process still has open, and replicas do not run it. A graceful shutdown also aborts the uploads of the writes it stops, and an upload it cannot abort before it exits is left to the sweep.
+
+On S3, aborting uploads needs `s3:ListBucketMultipartUploads` on the state location's bucket (`arn:aws:s3:::<bucket>`) and `s3:AbortMultipartUpload` on its objects (`arn:aws:s3:::<bucket>/<prefix>/*`); see [multipart upload permissions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html#mpuAndPermissions). Without them, the rest of the sweep still runs, and Spice logs this warning once per dataset:
+
+```text
+Failed to list the unfinished multipart uploads of dataset 'orders' in its state location, so the parts of writes that stopped mid-upload keep using storage. Allow this instance to list and abort multipart uploads in the location (`s3:ListBucketMultipartUploads` and `s3:AbortMultipartUpload` on S3), or add a lifecycle rule that aborts incomplete multipart uploads (https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html). Cause: <error>
+```
+
+An [S3 lifecycle rule that aborts incomplete multipart uploads](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html) is an alternative to the two permissions.
 
 ### Keep object-native data on local disk: the warm tier
 
