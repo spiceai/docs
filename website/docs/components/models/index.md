@@ -224,8 +224,6 @@ Spice reads such a spelling as text, as the model's own encoder would. Before th
 
 A request fails instead when Spice cannot tell the template's markup from a message's text, for example when a tool parameter's name and the template's text around it would together spell a token. The error says to look in the request's tools and messages for a part of a special token and to rename or remove it.
 
-In v2.4.5 and earlier, a special token spelled in any message reached the model as the token.
-
 ### GGUF architectures
 
 A GGUF model loads when llama.cpp supports its architecture, the `general.architecture` value in the file. For Spice releases that pin llama.cpp b12600, these are the supported architectures:

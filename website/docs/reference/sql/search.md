@@ -169,7 +169,7 @@ Unlike [`text_search`](#full-text-search-text_search), `text_match` does not sco
 ### Arguments
 
 - `column`: A string column (required). A column of another type fails with `text_match needs a string column as its first argument, but got <type>.`
-- `query`: A non-null string literal in the full-text query syntax (required): terms, `+required` and `-excluded` terms, `"phrases"`, `AND`, `OR`, and `NOT`, and regular expressions as `<column>:/pattern/`. Terms without an operator are joined with `OR`, so `'error failed'` matches rows that contain either term. A query made only of excluded terms, such as `'-debug'`, matches every row that does not contain them. A query that cannot be parsed is an error; unlike `text_search`, `text_match` does not fall back to a word search, because that would match a different set of rows. See [Query Syntax](../../features/search/full-text#query-syntax).
+- `query`: A non-null string literal in the full-text query syntax (required): terms, `+required` and `-excluded` terms, `"phrases"`, `AND`, `OR`, and `NOT`, and regular expressions as `<column>:/pattern/`. Terms without an operator are joined with `OR`, so `'error failed'` matches rows that contain either term. A query made only of excluded terms, such as `'-debug'`, matches the rows that do not contain them. A query that cannot be parsed is an error; unlike `text_search`, `text_match` does not fall back to a word search, because that would match a different set of rows. See [Query Syntax](../../features/search/full-text#query-syntax).
 
 The column's text and the query terms are analyzed as the built-in engine analyzes them (see [Text Analysis](../../features/search/full-text#text-analysis)): lowercased and reduced to their English stem. When Spice reads from a column's index, the index's own analysis applies.
 
@@ -180,7 +180,10 @@ The column's text and the query terms are analyzed as the built-in engine analyz
 - The `WHERE` clause filters a table directly, optionally with an alias (`FROM logs AS l`), rather than a subquery or a join.
 - The arguments are a column and a string literal.
 
-Otherwise, Spice builds a temporary in-memory index for each batch of rows it scans, with the `en_stem` analysis. Both paths accept the same query syntax, and the index path is faster. They return the same rows when the column's index uses the same analysis. A [persisted index](../../features/search/full-text#changing-the-configuration-of-a-persisted-index) built before stemming became the default keeps its original analysis, so moving a `text_match` call between the two paths, for example into an `OR`, can change which rows match. Delete the index directory so Spice rebuilds the index with the current analysis.
+Otherwise, Spice builds a temporary in-memory index for each batch of rows it scans, with the `en_stem` analysis. Both paths accept the same query syntax, and the index path is faster. They can return different rows in two cases:
+
+- **A `NULL` value.** The in-memory path returns `NULL` for a row whose column is `NULL`, so the row never matches. With a query made only of excluded terms, the index path can match such a row. Add `AND <column> IS NOT NULL` to leave those rows out on both paths.
+- **An index with older analysis.** A [persisted index](../../features/search/full-text#changing-the-configuration-of-a-persisted-index) built before stemming became the default keeps its original analysis, so moving a `text_match` call between the two paths, for example into an `OR`, can change which rows match. Delete the index directory so Spice rebuilds the index with the current analysis.
 
 ---
 
