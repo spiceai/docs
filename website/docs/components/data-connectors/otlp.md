@@ -71,6 +71,13 @@ Set `read_write`: Spice writes every received record to the dataset. A dataset t
 No dataset stores OpenTelemetry traces, so this export was not stored. Add a dataset with `from: otlp:traces`, `access: read_write` and Cayenne acceleration. See: https://spiceai.org/docs/components/data-connectors/otlp
 ```
 
+When a dataset of the signal is configured but cannot store it, the error names the first such dataset instead: one that is not writable, with the fix, or one whose configuration fails to load, whose error Spice logs:
+
+```text
+The OpenTelemetry logs dataset 'app_logs' has no write access, so this export was not stored. Set `access: read_write` on it. See: https://spiceai.org/docs/components/data-connectors/otlp
+The OpenTelemetry traces dataset 'spans' cannot load until its configuration changes, so this export was not stored. Fix the configuration error Spice logged for the dataset. See: https://spiceai.org/docs/components/data-connectors/otlp
+```
+
 ### `time_column`
 
 `timestamp` for logs and traces, `time_unix_nano` (with `time_format: unix_nanos`) for metrics.
