@@ -148,15 +148,13 @@ The `otlphttp` exporter appends `/v1/metrics` to the endpoint.
 
 A metrics store dataset receives every data point of every export, whatever the metric name. It stores all five OTLP metric types (gauges, sums, histograms, exponential histograms, and summaries) and keeps each metric's type, temporality, monotonicity, and unit. Attributes are stored as JSON, so a new metric or attribute key never changes the table's schema.
 
-Add a `sink:` dataset with the `otlp_metrics: all` param:
+Add a dataset with `from: otlp:metrics` (the [OTLP data connector](../../components/data-connectors/otlp.md)):
 
 ```yaml
 datasets:
-  - from: sink:otel_metrics
+  - from: otlp:metrics
     name: otel_metrics
     access: read_write
-    params:
-      otlp_metrics: all
     time_column: time_unix_nano
     time_format: unix_nanos
     acceleration:
@@ -167,7 +165,7 @@ datasets:
       primary_key: (time_unix_nano, series_hash)
 ```
 
-The metrics store does not default any other setting. The `sink` connector discards what is written to it, so the acceleration holds the stored metrics, and `mode: file` keeps them across restarts. Set `access: read_write`: a store dataset that is not writable is skipped, and the runtime logs a warning once that names the dataset.
+The metrics store does not default any other setting. The connector has no source, so the Cayenne acceleration holds the stored metrics, and `mode: file` keeps them across restarts. Set `access: read_write`: a store dataset that is not writable is skipped, and the runtime logs a warning once that names the dataset. A `sink` dataset with the deprecated `params.otlp_metrics: all` still stores metrics, with a warning; see [Migrating from `sink`](../../components/data-connectors/otlp.md#migrating-from-sink).
 
 `(time_unix_nano, series_hash)` identifies a data point, so the primary key stores a retried export only once. On Cayenne, a table keeps [one row per primary key](../data-acceleration/constraints.md#one-row-per-primary-key-on-spice-cayenne).
 
@@ -176,6 +174,8 @@ The metrics store does not default any other setting. The `sink` connector disca
 Every data point of an export is written to the metrics store before per-metric datasets are considered, so a metric without its own dataset is not rejected. When a per-metric dataset also exists for a metric, it receives that metric too.
 
 Resource and scope attributes are copied onto every stored data point, so an export can expand well past its size on the wire. The metrics store writes an export in batches of at most 256 MiB of string data. An export with a single data point that expands past 256 MiB, or whose data points together expand past 512 MiB, is rejected with gRPC `INVALID_ARGUMENT` (HTTP `400`) before anything is written, and per-metric datasets do not receive it either. The message asks the exporter to send its data points in smaller exports, for example `The OpenTelemetry metrics export expands to more than 536870912 string bytes, with resource and scope attributes repeated on every data point; send its data points in smaller exports`.
+
+While a metrics store dataset is still loading (for example during startup), an export is refused with gRPC `UNAVAILABLE` (HTTP `503`) before anything is written, per-metric datasets included, with the message `The OpenTelemetry metrics dataset '<name>' is not loaded yet, so this export was not stored; retry the export`. Exporters retry on that status. In v2.4.x and earlier, such an export was stored only in per-metric datasets. A metrics store dataset whose load failed holds exports back the same way, since it can load later, with the message `The OpenTelemetry metrics dataset '<name>' failed to load, so this export was not stored. Fix the dataset, whose status names the cause, and retry the export.` A dataset the [OTLP connector](../../components/data-connectors/otlp.md) refuses for its configuration holds nothing back.
 
 When the write to the metrics store fails, the export falls back to per-metric datasets for that request and then fails with gRPC `UNAVAILABLE` (HTTP `503`) and the message `Failed to write to the OpenTelemetry metrics store; retry the export`. Exporters retry on that status, and the primary key keeps a retried batch from being stored twice.
 
@@ -300,26 +300,23 @@ datasets:
 
 ### Logs
 
-Spice stores OpenTelemetry logs in one table. Add a dataset with the `otlp_logs: all` param:
+Spice stores OpenTelemetry logs in one table. Add a dataset with `from: otlp:logs` (the [OTLP data connector](../../components/data-connectors/otlp.md)):
 
 ```yaml
 datasets:
-  - from: sink:otel_logs
+  - from: otlp:logs
     name: otel_logs
-    params:
-      otlp_logs: all
+    access: read_write
+    time_column: timestamp
+    time_format: timestamptz
+    acceleration:
+      enabled: true
+      engine: cayenne
+      mode: file
+      refresh_mode: append
 ```
 
-Every log record received over OTLP is stored in that dataset, whatever service sent it. Nothing is declared per service or per attribute, and a new attribute never changes the table's schema.
-
-`otlp_logs: all` defaults the dataset's other settings:
-
-| Setting | Default |
-| ------- | ------- |
-| `access` | `read_write` |
-| `time_column`, `time_format` | `timestamp`, `timestamptz` |
-| `acceleration` (no block) | Cayenne, `mode: file`, `refresh_mode: append`, so stored logs survive a restart |
-| `acceleration.engine`, `acceleration.refresh_mode` (a block without them) | `cayenne`, `append` |
+Every log record received over OTLP is stored in that dataset, whatever service sent it. Nothing is declared per service or per attribute, and a new attribute never changes the table's schema. `columns` keeps only the columns it lists; see [`columns`](../../components/data-connectors/otlp.md#columns).
 
 Set `acceleration.mode` to choose durability, and `acceleration.retention_period` with `retention_check_enabled: true` to delete logs older than the period on the `retention_check_interval` schedule:
 
@@ -331,14 +328,14 @@ Set `acceleration.mode` to choose durability, and `acceleration.retention_period
       retention_check_interval: 1h
 ```
 
-The logs dataset requires Cayenne. A dataset with `otlp_logs: all` and another engine, or with acceleration disabled, fails to load with a configuration error naming the fix.
+The logs dataset requires Cayenne. A `from: otlp:logs` dataset without Cayenne acceleration fails to load with a configuration error naming the fix.
 
 #### Sending logs
 
 - **OTLP/gRPC**: `opentelemetry.proto.collector.logs.v1.LogsService/Export` on the Flight port (default `127.0.0.1:50051`), the same port as OTLP metrics. gzip is accepted, and messages up to 128 MiB.
 - **OTLP/HTTP**: `POST /v1/logs` on the HTTP port (default `127.0.0.1:8090`), with an `application/x-protobuf` or `application/json` body, optionally `Content-Encoding: gzip`, up to 128 MiB. A JSON or protobuf body has the same 4,194,304-value limits as `POST /v1/metrics`, and an OTLP/gRPC logs export over the protobuf limit gets `INVALID_ARGUMENT`.
 
-The runtime decodes at most four OTLP exports at once, counting `POST /v1/metrics`, `POST /v1/logs`, and OTLP/gRPC metrics and logs exports together, which bounds the memory that concurrent exports use. A further export waits until a decode finishes, so a burst on one transport can delay exports on the other. A gzip body stops decompressing one byte past the 128 MiB limit and gets `413 Payload Too Large`. In v2.4.3 and earlier, every request in flight decoded at once, and a gzip body could use about twice the limit before it was refused.
+The runtime decodes at most four OTLP exports at once, counting `POST /v1/metrics`, `POST /v1/logs`, `POST /v1/traces`, and OTLP/gRPC metrics, logs, and traces exports together, which bounds the memory that concurrent exports use. A further export waits until a decode finishes, so a burst on one transport can delay exports on the other. A gzip body stops decompressing one byte past the 128 MiB limit and gets `413 Payload Too Large`. In v2.4.3 and earlier, every request in flight decoded at once, and a gzip body could use about twice the limit before it was refused.
 
 Both require write access when [API key authentication](../../api/auth/index.md) is enabled. Without `runtime.auth`, a listener bound beyond loopback, such as `0.0.0.0`, refuses an export that carries no credentials, so a collector on another host needs `runtime.auth` and a read-write key ([Runtimes without authentication](../../api/auth/index.md#runtimes-without-authentication)). For example, an OpenTelemetry Collector that sends a read-write key, configured as in the [metrics example](#sending-metrics), over gRPC:
 
@@ -365,8 +362,8 @@ service:
 | Export | gRPC | HTTP |
 | ------ | ---- | ---- |
 | Every record stored | `OK` | 200 |
-| No dataset has `otlp_logs: all` | `UNIMPLEMENTED` | 501 |
-| The logs dataset is still loading (for example during startup), or a write failed | `UNAVAILABLE` | 503 — exporters retry |
+| No writable dataset has `from: otlp:logs` | `UNIMPLEMENTED` | 501 |
+| A logs dataset is still loading (for example during startup) or its load failed, or a write failed | `UNAVAILABLE` | 503 — exporters retry |
 | Malformed body, every record rejected (below), or an export that expands past 512 MiB of string data | `INVALID_ARGUMENT` | 400 |
 | API key without write access, or no credentials on a listener beyond loopback without `runtime.auth` | `PERMISSION_DENIED` | 403 |
 
@@ -423,6 +420,87 @@ FROM otel_logs
 WHERE severity_number >= 17
 GROUP BY 1
 ORDER BY errors DESC;
+```
+
+### Traces
+
+Spice stores OpenTelemetry traces in one table, a row per span. Add a dataset with `from: otlp:traces`:
+
+```yaml
+datasets:
+  - from: otlp:traces
+    name: otel_traces
+    access: read_write
+    time_column: timestamp
+    time_format: timestamptz
+    acceleration:
+      enabled: true
+      engine: cayenne
+      mode: file
+      refresh_mode: append
+```
+
+Spans are received as logs are, with the same limits, authentication, and export outcomes (an export with no writable `from: otlp:traces` dataset gets `UNIMPLEMENTED`, HTTP `501`):
+
+- **OTLP/gRPC**: `opentelemetry.proto.collector.trace.v1.TraceService/Export` on the Flight port (default `127.0.0.1:50051`).
+- **OTLP/HTTP**: `POST /v1/traces` on the HTTP port (default `127.0.0.1:8090`). The `otlphttp` exporter appends `/v1/traces` to its endpoint.
+
+Spans are not deduplicated: delivery is at least once, and a `(trace_id, span_id)` key would merge distinct spans that share an id.
+
+#### Traces schema
+
+| Column | Type | Description |
+| ------ | ---- | ----------- |
+| `timestamp` | `Timestamp(ns, UTC)` | When the span started. A span without a start time takes its end time, and one with neither takes the time Spice received it. |
+| `end_timestamp` | `Timestamp(ns, UTC)` | When the span ended. `NULL` when unset. |
+| `duration_ns` | `Int64` | `end_timestamp - timestamp` in nanoseconds, as sent (negative when the span ends before it starts). `NULL` without both times. |
+| `trace_id`, `span_id`, `parent_span_id` | `Utf8` | Lowercase hex. `NULL` when absent or all zero, so a root span has a `NULL` `parent_span_id`. |
+| `trace_state` | `Utf8` | The W3C `tracestate`. `NULL` when empty. |
+| `flags` | `UInt32` | W3C trace flags in the low 8 bits. |
+| `span_name` | `Utf8` | `NULL` when empty. |
+| `span_kind` | `Utf8` | `internal`, `server`, `client`, `producer`, or `consumer`. `NULL` when unspecified. |
+| `status_code` | `Utf8` | `ok` or `error`. `NULL` when unset. |
+| `status_message` | `Utf8` | `NULL` when empty. |
+| `attributes` | `Utf8` | Span attributes, as a JSON object with sorted keys. |
+| `events` | `Utf8` | A JSON array: `[{"time_unix_nano":"…","name":…,"attributes":{…},"dropped_attributes_count":…}]`. The time is a decimal string, as in OTLP/JSON, because a nanosecond time does not fit a JSON number exactly. |
+| `links` | `Utf8` | A JSON array: `[{"trace_id":…,"span_id":…,"trace_state":…,"flags":…,"attributes":{…},"dropped_attributes_count":…}]`, with empty or all-zero values as `null`. |
+| `dropped_attributes_count`, `dropped_events_count`, `dropped_links_count` | `UInt32` | As sent. |
+| `service_name` | `Utf8` | The `service.name` resource attribute. |
+| `resource_attributes`, `scope_attributes` | `Utf8` | JSON objects. |
+| `resource_schema_url`, `scope_schema_url` | `Utf8` | `NULL` when empty. |
+| `scope_name`, `scope_version` | `Utf8` | The instrumentation scope. `NULL` when empty. |
+
+A span whose start or end time is after 2262-04-11, which no nanosecond timestamp can hold, is rejected, as a log record is. The spans of an export are written in batches of at most 256 MiB of string data, with the same per-span and per-export limits as logs records.
+
+#### Querying traces
+
+```sql
+-- Slowest server spans of one service in the last hour
+SELECT timestamp, span_name, duration_ns / 1e6 AS duration_ms, trace_id
+FROM otel_traces
+WHERE service_name = 'checkout' AND span_kind = 'server'
+  AND timestamp > now() - INTERVAL '1 hour'
+ORDER BY duration_ns DESC
+LIMIT 20;
+
+-- Every span of one trace, with its parent
+SELECT span_id, parent_span_id, span_name, duration_ns, status_code
+FROM otel_traces
+WHERE trace_id = '5b8efff798038103d269b633813fc60c'
+ORDER BY timestamp;
+
+-- Error rate by route
+SELECT json_get_str(attributes, 'http.route') AS route,
+       avg(CASE WHEN status_code = 'error' THEN 1.0 ELSE 0.0 END) AS error_rate
+FROM otel_traces
+WHERE span_kind = 'server'
+GROUP BY 1
+ORDER BY error_rate DESC;
+
+-- Logs of a slow trace
+SELECT l.timestamp, l.body
+FROM otel_logs l JOIN otel_traces t ON l.trace_id = t.trace_id AND l.span_id = t.span_id
+WHERE t.duration_ns > 1e9;
 ```
 
 ## Benefits
