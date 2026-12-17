@@ -45,6 +45,12 @@ The dataset name. This will be used as the table name within Spice. The dataset 
 | `flightsql_tls_client_certificate` | Optional. Inline PEM client certificate chain for mutual TLS (mTLS). Use the [secret replacement syntax](../secret-stores/) to load from a secret store, e.g. `${secrets:my_cert}`. Must be set together with `flightsql_tls_client_key`. Mutually exclusive with `flightsql_tls_client_certificate_file`. |
 | `flightsql_tls_client_key` | Optional. Inline PEM private key for mutual TLS (mTLS). Use the [secret replacement syntax](../secret-stores/) to load from a secret store, e.g. `${secrets:my_key}`. Must be set together with `flightsql_tls_client_certificate`. Mutually exclusive with `flightsql_tls_client_key_file`. |
 
+## Session tokens
+
+With `flightsql_username` and `flightsql_password`, the connector logs in with the Flight `Handshake` call and sends the bearer token the server issues on every later call. A server can stop accepting that token: a Spice server issues a session ID that it holds in memory, so the token stops working when that server restarts or the session expires or is evicted.
+
+When the server rejects a call as `Unauthenticated`, the connector logs in again and retries the call once. It retries only before any rows or errors of the query have been returned, so a query never returns rows twice; a rejection after that fails the query. Concurrent calls that the server rejects share one new login. In v2.4.3 and earlier, the connector logged in only when the dataset loaded, so every query failed after the server restarted until the dataset was recreated, for example by restarting Spice.
+
 ## Endpoint locations
 
 A Flight SQL server can answer a query with endpoint locations, the addresses to read each part of the result from. Spice sends the connection's credentials to a location it connects to, so it checks each location first:

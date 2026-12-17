@@ -121,6 +121,16 @@ SELECT * FROM rerank(
 
 Spice replaces each placeholder one time, so a query or document that contains the text `{document}` is sent as is. A SQL string literal does not convert `\n` to a new line.
 
+### Requests, Metrics, and Task History
+
+Each chat request a rerank sends goes through the same path as a [`/v1/chat/completions`](../../api/HTTP/post-chat-completions) request to the model, with `tool_choice: none`:
+
+- The model's Spicepod `system_prompt` is sent before the prompt, and the model's request defaults apply.
+- No tool is offered, so the candidates, which are untrusted text, cannot start a tool call.
+- The request is counted in the model's `llm_requests`, `llm_prompt_tokens_total`, and `llm_completion_tokens_total` [metrics](../../features/observability/index.md), and each model call is an `ai_completion` row in [`runtime.task_history`](../../reference/task_history.md).
+
+In v2.4.5 and earlier, a chat-model rerank sent its prompt without the model's `system_prompt` or request defaults, and recorded no `llm_*` metrics or `ai_completion` rows.
+
 ### Reading the Reply
 
 Spice removes a Markdown code fence (` ```json ... ``` `) and text before or after the JSON, then reads the JSON.

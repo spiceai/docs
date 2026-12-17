@@ -309,6 +309,16 @@ With the default Tantivy engine, the `query` string is parsed with the [Tantivy 
 
 When the query cannot be parsed, for example because of an unbalanced quote, Spice searches for its words instead: the query is split into lowercase words with punctuation dropped, operator words such as `AND` are searched as ordinary words, and documents that contain any of the words match. A query can nest at most 15 groups (`(...)` or `column:(...)`) and `NOT` prefixes, combined, around a term. A query nested deeper cannot be parsed either, so it also runs as a word search.
 
+### Filtering Rows with `text_match`
+
+To filter rows by a full-text query without scoring or a row limit, use the [`text_match`](../../reference/sql/search#full-text-match-predicate-text_match) scalar function in a `WHERE` clause. It works on any string column and reads from the column's full-text index when it has one. Its query takes the syntax above, plus regular expressions written as `column:/pattern/`. A query that cannot be parsed, including one nested deeper than the limit above, is an error instead of a word search:
+
+```sql
+SELECT count(*)
+FROM doc.pulls
+WHERE text_match(body, '+search +keywords') AND state = 'open';
+```
+
 ## Cookbook
 
 - A cookbook recipe to configure and query full-text search indexes on markdown files. [Full-Text Search with Spice](https://github.com/spiceai/cookbook/tree/trunk/full-text-search#readme)

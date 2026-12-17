@@ -125,6 +125,7 @@ FROM employees;
 
 - [Vector Search (`vector_search`)](sql/search#vector-search-vector_search)
 - [Full-Text Search (`text_search`)](sql/search#full-text-search-text_search)
+- [Full-Text Match Predicate (`text_match`)](sql/search#full-text-match-predicate-text_match)
 - [Reciprocal Rank Fusion (`rrf`)](sql/search#reciprocal-rank-fusion-rrf)
 - [Reranking (`rerank`)](sql/search#reranking-rerank)
 - [Lexical Search: LIKE, =, and Regex](sql/search#lexical-search-like--and-regex)
