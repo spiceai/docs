@@ -1,7 +1,7 @@
 ---
 title: 'Snapshots'
 sidebar_label: 'Snapshots'
-description: 'Acceleration snapshots are deprecated and disabled in v2.5. Share an acceleration between instances with an object-native Cayenne acceleration in runtime.state.location instead.'
+description: 'Acceleration snapshots are deprecated and disabled. Share an acceleration between instances with an object-native Cayenne acceleration in runtime.state.location instead.'
 sidebar_position: 3
 ---
 
@@ -9,13 +9,13 @@ sidebar_position: 3
 Acceleration Snapshots are available in the Spice [Enterprise edition](https://docs.spice.ai/docs/enterprise/getting-started/distributions).
 :::
 
-> **Deprecated in v2.5**: Acceleration snapshots are deprecated and disabled in v2.5. A v2.5 runtime does not create, download, or serve snapshots. See the [v2.4 docs](https://github.com/spiceai/docs/blob/trunk/website/versioned_docs/version-2.4.x/features/data-acceleration/snapshots.md) for documentation of this feature.
+> **Deprecated**: Acceleration snapshots are deprecated and disabled. Spice does not create, download, or serve snapshots. See the [v2.4 docs](https://github.com/spiceai/docs/blob/trunk/website/versioned_docs/version-2.4.x/features/data-acceleration/snapshots.md) for documentation of this feature.
 
 ## Removal
 
-Object-native Cayenne accelerations stored in [`runtime.state.location`](../../reference/spicepod/runtime.md#runtimestate) replace acceleration snapshots. A v2.5 runtime handles each snapshot setting as follows:
+Object-native Cayenne accelerations stored in [`runtime.state.location`](../../reference/spicepod/runtime.md#runtimestate) replace acceleration snapshots. Spice handles each snapshot setting as follows:
 
-| Configuration | v2.5 behavior |
+| Configuration | Behavior |
 | --- | --- |
 | Any `acceleration.snapshots*` setting on an enabled acceleration, including `snapshots: enabled`, `snapshots_trigger`, `snapshots_location`, and `snapshots_params` | Ignored. The dataset loads and is accelerated as if the setting were absent. |
 | The top-level `snapshots:` section | Ignored. |
@@ -87,28 +87,40 @@ Another running instance uses SPICE_INSTANCE_ID 'spice-1' at state location 's3:
 
 A restarted pod keeps its identity but runs as a new process, so after its previous process was killed, it waits out the lease that process held before it writes, and no instance writes in the gap.
 
-### Cache object-native data on local disk
+### Keep object-native data on local disk: the warm tier
 
-Each read of an object-native acceleration that misses the in-memory caches goes to the object store. With an `s3://` state location, a node disk cache keeps the data files Cayenne reads and writes on local disk, so later reads, including reads after a restart, come from the disk. Turn it on with `runtime.params.cayenne_vnext_disk_cache: enabled`:
+Each read of an object-native acceleration that misses the in-memory caches would otherwise go to the object store. With an `s3://` state location, the node's **warm tier** keeps 1 MiB blocks of the data files and deletion vectors Cayenne reads and writes on local disk, so later reads, including the first reads after a restart, come from the disk. The warm tier needs no setting: it is on wherever it applies, in `<data dir>/warm` (`.spice/data/warm` by default), and sized from the disk it sits on. Two optional parameters change its size and place:
 
 ```yaml
 runtime:
   params:
     cayenne_vnext: enabled
-    cayenne_vnext_disk_cache: enabled
-    cayenne_disk_cache_path: /mnt/nvme/spice-cache # optional, defaults to .spice/data/cache/objects
-    cayenne_disk_cache_mb: 65536 # optional, sized from the volume when unset
+    cayenne_warm_tier_path: /mnt/nvme/spice-warm # optional, defaults to .spice/data/warm
+    cayenne_warm_tier_mb: 65536 # optional, sized from the volume when unset
   state:
     location: s3://some_bucket/some_folder/
     params:
       s3_region: us-east-1
 ```
 
-The cache keeps only data files and deletion vectors, which Cayenne writes once under unique names, and checks each cached block with a CRC32C checksum. The object store stays the only durable copy: a cache error falls back to the object store, and a lost cache directory costs only fetches. The cache is off by default, and it applies only to an `s3://` state location with `cayenne_vnext: enabled` outside cluster mode. Enabled anywhere else, it stays off, and the runtime logs why. The cache needs a Unix platform. It leaves free space on its volume for other writers, 15% of the volume and at least 4 GiB, at most 64 GiB on a host and with no maximum in a container, and shrinks below its budget when the volume has less room. See [Runtime parameters](../../components/data-accelerators/cayenne/index.md#runtime-parameters-runtimeparams) for how `cayenne_disk_cache_mb` and `cayenne_disk_cache_path` size and place it, and [spiceai/spiceai#15971](https://github.com/spiceai/spiceai/issues/15971) for the work that remains.
+The warm tier applies only to an `s3://` state location with `cayenne_vnext: enabled`, outside cluster mode. Anywhere else it holds nothing, and a warm tier parameter set there logs a warning that it has no effect. The object store stays the only durable copy: the warm tier keeps only files Cayenne writes once under unique names, checks each block with a CRC32C checksum, falls back to the object store on an error, and a lost warm directory costs only downloads. A block of a file that no committed snapshot names is evicted, and when the warm tier is full it first frees the blocks worth least per byte by how often they are read, so a stream of new data does not push out data that is read often.
+
+When neither parameter is set, the warm tier takes half of its volume. In a container whose warm directory is on the container's root filesystem or a Kubernetes `emptyDir` volume, which report the node's disk rather than the pod's limit, it takes half of the ephemeral-storage limit given in the `SPICE_EPHEMERAL_STORAGE_LIMIT_BYTES` environment variable, and holds nothing when no limit is given. The [Helm chart](../../deployment/kubernetes/helm/index.md) sets that variable when `resources.limits.ephemeral-storage` is set. Spice cannot see an `emptyDir` volume's own `sizeLimit`: when that limit is below the size Spice would pick, set `cayenne_warm_tier_mb` below it, leaving room for the other files on the volume, or Kubernetes evicts the pod once the volume passes its limit. To use a persistent volume instead, set `cayenne_warm_tier_path` to a folder on it. Whatever its size, the warm tier leaves free space on its volume for other writers, 15% of the volume and at least 4 GiB, at most 64 GiB on a host and with no maximum in a container, and holds less than its size while the volume has less room. A warm directory on an in-memory filesystem such as `tmpfs` or on a network filesystem such as NFS holds nothing. When the warm tier holds nothing, one log line says why and names the parameter to change, and reads go to the object store. Set `cayenne_warm_tier_mb: 0` to turn it off. The node disk cache that came before the warm tier, which no release included, read `cayenne_vnext_disk_cache`, `cayenne_disk_cache_mb`, and `cayenne_disk_cache_path`. Those keys are not aliases and have no effect: a build from trunk that set them now runs a warm tier at its automatic size in `.spice/data/warm`. Move a size or directory to `cayenne_warm_tier_mb` or `cayenne_warm_tier_path`, set `cayenne_warm_tier_mb: 0` to keep the warm tier off, and delete the old `.spice/data/cache/objects` directory. See [Runtime parameters](../../components/data-accelerators/cayenne/index.md#runtime-parameters-runtimeparams) for both parameters.
+
+Four metrics report the tiers, each with a `tier` label (`hot` for memory, `warm` for the warm tier, `cold` for the object store):
+
+| Metric                   | Description |
+| ------------------------ | ----------- |
+| `cayenne_read_bytes`     | Bytes reads of Cayenne data were served, by `tier` (`hot`, `warm`, `cold`). Published only while the warm tier holds data. |
+| `cayenne_resident_bytes` | Bytes on disk the warm tier's files take (`tier="warm"`). |
+| `cayenne_capacity_bytes` | Bytes the warm tier may hold now (`tier="warm"`): its size, or less while its volume is short of free space; `0` for a warm tier that holds nothing. |
+| `cayenne_tier_errors`    | Warm tier errors by `operation`: `read`, `fill`, `evict`, or `read_timeout` for a block not read from disk within 1 second. Each such read is served from the object store and still succeeds. Published only while the warm tier holds data. |
+
+This warm tier is not the warm tier of the [cold object-store tier](../../components/data-accelerators/cayenne/index.md#cold-object-store-tier), which is the table's own Vortex files on local disk. See [spiceai/spiceai#15971](https://github.com/spiceai/spiceai/issues/15971) for the work that remains.
 
 ### What happens to existing snapshots
 
-A v2.5 runtime does not read, change, or delete the snapshot files that earlier releases wrote under the snapshot location, which is the `snapshots/` folder of `runtime.state.location` unless the Spicepod set `snapshots_location` or the top-level `snapshots.location`. Delete them with the object store's own tools once no v2.4 instance reads them.
+Spice does not read, change, or delete existing snapshot files under the snapshot location, which is the `snapshots/` folder of `runtime.state.location` unless the Spicepod set `snapshots_location` or the top-level `snapshots.location`. Delete them with the object store's own tools once no v2.4 instance reads them.
 
 A dataset whose local acceleration file is missing at startup, which a v2.4 instance filled from a snapshot, loads from its source instead. Until that load completes, the dataset has no accelerated data, and a dataset whose source is unavailable stays without it.
 
@@ -151,7 +163,7 @@ Snapshots are organized with Hive-style partitioning so they are easy to retain 
 s3://some_bucket/some_folder/snapshots/month=2025-09/day=2025-09-19/dataset=my_dataset/my_dataset_20250919T134522Z_01996238f1157a59ae4d69b4f18b22a4.cayenne
 ```
 
-The timestamp is recorded in UTC using ISO 8601 without punctuation. The UUIDv7 after the timestamp gives each snapshot its own object name, so two snapshots written in the same second do not overwrite each other. The file extension names the acceleration engine that wrote the snapshot, which is `.cayenne` for Cayenne. Snapshots that a v2.4 or earlier runtime wrote with the removed `duckdb`, `sqlite`, and `turso` engines end in `.duckdb`, `.sqlite`, and `.turso`, and a v2.5 runtime refuses them with the [removed-engine error](../../components/data-accelerators/cayenne/migration.md#what-spice-reports). The engine is also recorded in the snapshot metadata, and a snapshot whose engine differs from the dataset's current engine is rejected at bootstrap rather than restored.
+The timestamp is recorded in UTC using ISO 8601 without punctuation. The UUIDv7 after the timestamp gives each snapshot its own object name, so two snapshots written in the same second do not overwrite each other. The file extension names the acceleration engine that wrote the snapshot, which is `.cayenne` for Cayenne. Snapshots written with the `duckdb`, `sqlite`, and `turso` engines, which Spice does not support, end in `.duckdb`, `.sqlite`, and `.turso`, and Spice refuses them with the [removed-engine error](../../components/data-accelerators/cayenne/migration.md#what-spice-reports). The engine is also recorded in the snapshot metadata, and a snapshot whose engine differs from the dataset's current engine is rejected at bootstrap rather than restored.
 
 :::warning Dedicated files only
 Every accelerated dataset must write to its own file (for example, `/nvme/my_dataset.db`). Sharing a single file across multiple datasets is not supported.
@@ -160,6 +172,8 @@ Every accelerated dataset must write to its own file (for example, `/nvme/my_dat
 ## What each snapshot contains
 
 Each snapshot is a complete copy of that dataset's acceleration file at the time Spice writes it. The object under the snapshot location is the whole accelerated dataset, ready for a reader to download and open. Spice writes that full file on every snapshot. It does not publish an incremental delta of the rows or objects that changed since the previous snapshot.
+
+A Cayenne `mode: file` dataset with [`cayenne_cdc_durability: memory`](../../components/data-accelerators/cayenne/index.md#acceleration-parameters-accelerationparams) holds recently applied CDC changes in an in-memory tier until a checkpoint writes them to data files. Before Spice archives such a dataset, it checkpoints that tier, so the snapshot holds every change applied before the snapshot was taken. When that checkpoint fails, no snapshot is created, the runtime reports `Failed to write the in-memory changes of dataset <name> to its data files, so no snapshot was created; the next snapshot retries.`, and the attempt is retried with backoff.
 
 A bootstrap, and a [`refresh_mode: snapshot`](./data-refresh#snapshot) reload, replaces the local acceleration file with that copy. Every upload moves the full file, and bucket or object replication of the snapshot prefix moves the full file again. Storage grows with the size of the accelerated dataset times the number of snapshots kept. The [28-day retention period](#snapshot-retention) applies to the entries in `metadata.json`; dropped files stay at least 24 more hours, until a later publish deletes them, so budget for about 29 days of snapshot files, plus the current and newest snapshot when they are older.
 
@@ -180,7 +194,7 @@ The instance that creates a dataset's snapshots applies retention each time it p
 Snapshot cleanup of dataset 'orders' dropped 2 snapshots older than 28d and deleted 2 snapshot files.
 ```
 
-Retention runs only when a snapshot is published, so the snapshots of a dataset that no longer publishes stay at the location. Spice v2.4.0-rc.2 and earlier keep every snapshot. After an upgrade, the first publish of each dataset drops its entries older than 28 days, and their files are deleted at a publish 24 hours or more later.
+Retention runs only when a snapshot is published, so the snapshots of a dataset that no longer publishes stay at the location.
 
 A dropped snapshot is no longer listed by `GET /v1/datasets/{name}/acceleration/snapshots`, and `POST /v1/datasets/{name}/acceleration/snapshots/current` cannot make it current: the request returns `404 Not Found`. To roll back further than 28 days, keep a copy of the snapshot outside the location.
 
@@ -201,7 +215,7 @@ Snapshots are stored in the `snapshots/` folder of [`runtime.state.location`](..
 
 A snapshot location must be a URI with a scheme — a bare filesystem path such as `/nvme/snapshots` is not a valid URI, so it fails to parse and snapshots are disabled with an error logged. Use `file:///nvme/snapshots/` for a local folder.
 
-When the location is an S3 bucket, its params accept these [S3 parameters](../../components/data-connectors/s3): `s3_region`, `s3_endpoint`, `s3_auth` (`iam_role` or `key`; default `iam_role`), `s3_key`, `s3_secret`, `s3_session_token`, `s3_queue_url` (an SQS queue that receives the location's S3 event notifications, so [`refresh_mode: snapshot` readers reload on publication](./refresh-modes/snapshot#reload-on-s3-event-notifications)), `client_timeout`, and `allow_http`. Spice ignores other keys and logs a warning for each. With `s3_auth: key`, both `s3_key` and `s3_secret` must be set; without them, Spice logs an error and does not use the snapshot location, rather than connecting with credentials from the environment. Azure locations also accept the Azure connector parameters under `params` for explicit credential overrides. GCS locations accept the [GCS data connector](../../components/data-connectors/gcs#authentication-parameters) parameter names, such as `gcs_service_account_key` and `gcs_skip_signature`, and validate them as a [`runtime.state` location](../../reference/spicepod/runtime#state-location-parameters) does. Spice v2.4.0-rc.1 and earlier ignored these names on a snapshot location. When no explicit credentials are supplied, Spice reads standard environment variables for each cloud provider. Values in `params` can reference [secrets](../../components/secret-stores) with `${secrets:<name>}` for S3, Azure, and GCS locations.
+When the location is an S3 bucket, its params accept these [S3 parameters](../../components/data-connectors/s3): `s3_region`, `s3_endpoint`, `s3_auth` (`iam_role` or `key`; default `iam_role`), `s3_key`, `s3_secret`, `s3_session_token`, `s3_queue_url` (an SQS queue that receives the location's S3 event notifications, so [`refresh_mode: snapshot` readers reload on publication](./refresh-modes/snapshot#reload-on-s3-event-notifications)), `client_timeout`, and `allow_http`. Spice ignores other keys and logs a warning for each. With `s3_auth: key`, both `s3_key` and `s3_secret` must be set; without them, Spice logs an error and does not use the snapshot location, rather than connecting with credentials from the environment. Azure locations also accept the Azure connector parameters under `params` for explicit credential overrides. GCS locations accept the [GCS data connector](../../components/data-connectors/gcs#authentication-parameters) parameter names, such as `gcs_service_account_key` and `gcs_skip_signature`, and validate them as a [`runtime.state` location](../../reference/spicepod/runtime#state-location-parameters) does. When no explicit credentials are supplied, Spice reads standard environment variables for each cloud provider. Values in `params` can reference [secrets](../../components/secret-stores) with `${secrets:<name>}` for S3, Azure, and GCS locations.
 
 An invalid S3 parameter value, such as `s3_auth: public`, disables snapshots for the dataset. Spice logs an error that names the dataset, the location, and the parameter, and does not fall back to default parameters. Those defaults would drop every other configured parameter, including `s3_endpoint`, `s3_region`, and the credentials, so snapshots could be written to a different store or with a different identity than the one configured. When `s3_queue_url` is set, the dataset fails to register with the parameter error instead. Fix the parameter and restart Spice.
 
@@ -226,7 +240,7 @@ datasets:
 
 This fragment omits the PostgreSQL connection settings that the `orders` dataset needs; see the [PostgreSQL connector `params`](../../components/data-connectors/postgres/index.md#params). With them, this Spicepod publishes the `orders` snapshots under `s3://my-bucket/spice/snapshots/`, next to the other [runtime state folders](../../reference/spicepod/runtime#runtime-state-layout), in the same layout as any other snapshot location.
 
-In v2.4.0-rc.1 and earlier, a dataset with `snapshots: enabled` and no `snapshots.location` created and restored no snapshots, and Spice logged `Snapshots enabled but no location configured` when the Spicepod had a `snapshots` section. With `runtime.state` set, such a dataset now publishes snapshots to `<runtime.state.location>/snapshots/` and bootstraps from them. Set `acceleration.snapshots: disabled` on a dataset that should not.
+With `runtime.state` set, every dataset with `snapshots: enabled` and no snapshot location of its own publishes snapshots to `<runtime.state.location>/snapshots/` and bootstraps from them. Set `acceleration.snapshots: disabled` on a dataset that should not.
 
 ### Override the snapshot location per dataset
 
@@ -261,8 +275,6 @@ datasets:
 
 `snapshots_params`, when set, are the only params the dataset's snapshots use. A dataset that sets `snapshots_location` without `snapshots_params` uses no params, so `runtime.state.params`, such as an `s3_endpoint` or credentials, never apply to a location they were not written for. When the dataset's location needs credentials or a region that the environment does not supply, set them in `snapshots_params`.
 
-These fields require a Spice version newer than v2.4.0-rc.2. Spice v2.4.0-rc.2 and earlier reject a Spicepod that sets them.
-
 ### Migrate from the top-level `snapshots` section
 
 The top-level `snapshots` section is deprecated and will be removed in a future release. Spicepods that set it still load, and each of its settings applies to every dataset that does not set the matching `acceleration` field:
@@ -296,8 +308,6 @@ When other writers keep changing `metadata.json`, Spice makes up to 10 attempts 
 
 Restoring a snapshot at startup, and reloading one with [`refresh_mode: snapshot`](./refresh-modes/snapshot) or [`file_format: snapshot`](#serve-a-dataset-from-published-snapshots), only reads `metadata.json` and does not probe the store.
 
-In Spice v2.3.2 and earlier, a `file://` location records only its first publish. Every later publish, from any dataset, uploads its snapshot file and then fails to update `metadata.json` with the error ``Operation `put_opts` with mode `PutMode::Update` not yet implemented by LocalFileSystem``.
-
 ### Several instances creating one dataset's snapshots
 
 When more than one Spice instance creates snapshots of the same dataset at the same location, only one of them uploads. The instances race for a lease object, `leases/<dataset>.json` under the location, with the same conditional writes as `metadata.json`. The holder renews the lease each time it is about to create a snapshot. The other instances skip their uploads and log a message such as:
@@ -314,7 +324,7 @@ A holder that shuts down gracefully releases its leases when shutdown starts, so
 Released the snapshot writer lease of dataset 'orders', so another instance can take over its snapshots
 ```
 
-A lease that cannot be released before the timeout lapses on its own. In v2.4.0-rc.2 and earlier, a holder keeps its leases on shutdown, and another instance takes over only after they lapse.
+A lease that cannot be released before the timeout lapses on its own.
 
 Each instance is identified by its [instance identity](../../reference/spicepod/runtime#instance-identity): the `SPICE_INSTANCE_ID` environment variable, else `HOSTNAME`, else `COMPUTERNAME`, else the host name. The identity is stable across restarts, so an instance restarted after a crash resumes the lease it held. Give each replica a distinct identity: two processes with the same identity both upload, and a process that finds its lease renewed by the other logs an error naming the identity and the snapshot location:
 
@@ -464,7 +474,7 @@ datasets:
 
 ### Snapshot compaction and expiry reset
 
-`snapshots_compaction` and `snapshots_reset_expiry_on_load` applied only to the `duckdb` acceleration engine, which v2.5 removes. Both are still accepted and have no effect on any engine. Remove both settings from the Spicepod. A dataset that enables either one logs a warning:
+`snapshots_compaction` and `snapshots_reset_expiry_on_load` are accepted and have no effect on any acceleration engine. Remove both settings from the Spicepod. A dataset that enables either one logs a warning:
 
 ```text
 Snapshot compaction enabled but engine does not support it
@@ -512,7 +522,7 @@ datasets:
 ```
 
 :::info Readiness with append refreshes
-An append-mode acceleration that defines a `time_column` and meets the conditions in [Serving an Existing Acceleration While the Source Is Unavailable](./data-refresh#serving-an-existing-acceleration-while-the-source-is-unavailable) is served as soon as it is restored from a snapshot, including while the source is unavailable, and the first append refresh then catches up from the newest `time_column` value in the acceleration. In v2.4.0-rc.3 and earlier, it waited to report ready until that first append refresh completed. See [Fast Cold Starts](./data-refresh#fast-cold-starts-with-snapshots) for additional context.
+An append-mode acceleration that defines a `time_column` and meets the conditions in [Serving an Existing Acceleration While the Source Is Unavailable](./data-refresh#serving-an-existing-acceleration-while-the-source-is-unavailable) is served as soon as it is restored from a snapshot, including while the source is unavailable, and the first append refresh then catches up from the newest `time_column` value in the acceleration. See [Fast Cold Starts](./data-refresh#fast-cold-starts-with-snapshots) for additional context.
 :::
 
 ## Serve a dataset from published snapshots
@@ -566,8 +576,6 @@ Snapshot datasets follow the same [metastore location](../../components/data-acc
 ### Disk use of a Cayenne copy
 
 Each reload extracts the new snapshot into the Cayenne data directory beside the snapshot directories already there. Once the new snapshot is serving, Spice marks the directories it no longer references for deletion and deletes each one after a short grace period, once no query still reads it. A query that started before a reload keeps the directories it reads until it finishes, so long-running queries that span several reloads can keep several replaced copies on disk until they complete. A directory still in use when the background cleanup gives up is deleted on a later reload. When a restart restores the first snapshot, Spice applies the same cleanup to the unreferenced directories an earlier run left behind. Partitioned Cayenne tables, and Cayenne copies whose `cayenne_file_path` is an object-store (`s3://`) path, are not reclaimed this way. The [`cayenne_data_dir_snapshot_dirs`](../../components/data-accelerators/cayenne/deployment.md#storage-footprint-metrics) metric reports the number of snapshot directories on disk.
-
-Earlier releases, including v2.4.0-rc.1, keep every replaced directory, so the data directory grows by one copy of the table per reload and a restart does not reclaim it. After an upgrade, the cleanup that follows the first snapshot restore deletes those leftover directories.
 
 ### Configuration constraints
 

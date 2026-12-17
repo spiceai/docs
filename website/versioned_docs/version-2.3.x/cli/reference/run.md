@@ -117,7 +117,7 @@ spice run --endpoint grpc://0.0.0.0:50051
 spice run
 ```
 
-#### `--captured-outputs none`
+#### Set task history captured outputs to `none`
 
 ```shell
 # Set task history captured outputs to none via --set-runtime

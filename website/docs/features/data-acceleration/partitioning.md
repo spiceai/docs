@@ -116,7 +116,7 @@ partition_by:
   - day: "date_trunc('day', created_at)"
 ```
 
-`YEAR(col)`, `MONTH(col)`, `DAY(col)`, etc. are aliases of `date_part(...)` and work identically.
+`YEAR(col)`, `MONTH(col)`, and `DAY(col)` are shorthands for `date_part('year', col)`, `date_part('month', col)`, and `date_part('day', col)`: Spice expands each one when it loads the Spicepod, also inside a larger expression such as `concat(YEAR(ts), '-', MONTH(ts))`. The name matches in any case, only unquoted, and only for a call with one argument. A shorthand is left as written when the Spicepod defines an enabled [SQL function](../../reference/spicepod/functions.md) of the same name, which it then calls. The expansion applies only to `acceleration.partition_by`; the query engine has no `year`, `month`, or `day` function, so write `date_part(...)` in queries. v2.4.x and earlier do not expand these shorthands, so use `date_part(...)` there.
 
 :::note Filter pruning for `date_part()` is not yet implemented
 A `date_part('year', l_shipdate)` partition still produces correctly-distributed partitions, but a filter like `WHERE l_shipdate >= '2026-01-01'` does not currently translate to a partition pruning. Queries return correct results — they just scan more partitions than necessary. If your filter is on the bare partition expression (`WHERE date_part('year', l_shipdate) = 2026`), the equality form does prune.
