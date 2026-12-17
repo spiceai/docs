@@ -77,7 +77,7 @@ No dataset stores OpenTelemetry traces, so this export was not stored. Add a dat
 
 ### `acceleration`
 
-The connector has no source to read: the [Cayenne](../data-accelerators/cayenne.md) acceleration holds every stored record, so it is required, and `mode: file` keeps the records across restarts (`mode: memory` keeps them only until the runtime stops). A dataset without Cayenne acceleration fails to load:
+The connector has no source to read: the [Cayenne](../data-accelerators/cayenne/index.md) acceleration holds every stored record, so it is required, and `mode: file` keeps the records across restarts (`mode: memory` keeps them only until the runtime stops). A dataset without Cayenne acceleration fails to load:
 
 ```text
 OpenTelemetry traces are stored by Cayenne. Set `acceleration.enabled: true` and `acceleration.engine: cayenne`. See: https://spiceai.org/docs/components/data-connectors/otlp
