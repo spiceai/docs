@@ -94,7 +94,7 @@ When running `spice dataset configure` with no name and no body flags, Spice wil
 
 dataset name: (spiceai) taxi-trips # (1)
 description: Taxi Trips in S3 # (2)
-from: s3://spiceai-demo-datasets/taxi_trips/2024/ # (3)
+from: s3://spice-datasets-gjezag77s0hu/taxi_trips/ # (3)
 file_format (parquet/csv) (parquet) parquet
 locally accelerate (y/n)? (y) y # (4)
 2025/01/10 14:07:46 INFO Saved datasets/test/dataset.yaml
@@ -115,7 +115,7 @@ The datasets folder includes the datasets for your project configured by using `
 The `dataset.yaml` file in `./datasets/taxi-trips` is configured as defined by the inputs provided to `spice dataset configure`. For this example, the `dataset.yaml` file looks as follows:
 
 ```yaml
-from: s3://spiceai-demo-datasets/taxi_trips/2024/
+from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
 name: taxi-trips
 description: Taxi trips in s3
 acceleration:

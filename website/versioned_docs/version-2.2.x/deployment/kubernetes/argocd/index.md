@@ -98,7 +98,7 @@ spec:
           version: v1
           kind: Spicepod
           datasets:
-            - from: s3://spiceai-demo-datasets/taxi_trips/2024/
+            - from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
               name: taxi_trips
               params:
                 file_format: parquet

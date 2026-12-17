@@ -33,7 +33,7 @@ Cache a Parquet dataset from S3 with periodic refresh:
 
 ```yaml
 datasets:
-  - from: s3://spiceai-demo-datasets/taxi_trips/2024/
+  - from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
     name: taxi_trips
     params:
       file_format: parquet
@@ -72,7 +72,7 @@ For analytics workloads that run the same queries repeatedly against S3 data —
 
 ```yaml
 datasets:
-  - from: s3://spiceai-demo-datasets/taxi_trips/2024/
+  - from: s3://spice-datasets-gjezag77s0hu/taxi_trips/
     name: taxi_trips
     params:
       file_format: parquet
