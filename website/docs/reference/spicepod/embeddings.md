@@ -34,6 +34,7 @@ The `from` field specifies the source of the embedding model. It supports the fo
 - `bedrock` - Amazon Bedrock models
 - `google` - Google Vertex AI models
 - `model2vec` - Model2Vec static embedding models
+- `spiceai` (or `spice.ai`) - Models served by the Spice.ai Cloud Platform or by another Spice runtime ([details](../../components/embeddings/spiceai.md))
 
 Follows the same convention as [`models.from`](./models#from).
 

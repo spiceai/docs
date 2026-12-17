@@ -218,6 +218,8 @@ datasets:
 
 Append streams are **append-only** — deletes and updates from the upstream are not propagated. Stream reconnection is automatic; persistent loss of connection causes the dataset to enter `Error` state if the lag exceeds the configured acceptable window. See [Data Refresh](../../features/data-acceleration/data-refresh) for the full append-mode reference.
 
+An upstream dataset accelerated with `refresh_mode: append` and no primary key or unique constraint, from the Spicepod or from the source, forwards the rows each refresh appends to the sidecar. When the upstream ends a subscription with `DATA_LOSS`, for example after an append refresh larger than 128 MiB, the sidecar resubscribes and reloads the dataset from a fresh snapshot. When the upstream marks its snapshot, the sidecar reports the dataset `Ready` only once the whole initial snapshot has arrived, and drops an append that the snapshot already holds. An upstream that does not mark its snapshot, such as one running v2.4.3 or earlier, makes the dataset ready from the first batch. See [Append Streams](./deployment.md#append-streams) for the details.
+
 ### Sidecar example
 
 A sidecar Spice running alongside an application, federating to a cluster Spice over TLS with API key auth and local in-memory acceleration:
@@ -258,6 +260,52 @@ datasets:
 ```
 
 `localhost` and loopback addresses are accepted with `http://` for development.
+
+### Sidecar mode
+
+By default, the connector sends the upstream runtime SQL text for the part of a query it can run. A runtime started with [`spiced --role sidecar`](../../../cli/reference/spiced.md#sidecar-role) instead plans the query locally and sends that part as a [Substrait](https://substrait.io/) plan over Arrow Flight. The upstream runtime decodes the plan, creates the physical plan, and executes it.
+
+```yaml
+version: v1
+kind: Spicepod
+name: orders-sidecar
+
+datasets:
+  - from: spice.ai:https://upstream.cluster.svc:50051
+    name: orders
+    params:
+      spiceai_api_key: ${secrets:SIDECAR_API_KEY}
+    acceleration:
+      enabled: true
+      engine: cayenne
+```
+
+Start the sidecar with `spiced --role sidecar`. Sidecar mode applies to every `spice.ai` (or `spiceai`) dataset, with the same `from:` formats, authentication, and TLS parameters. It does not change refresh schedules, replicate datasets, or change a dataset's fallback policy. The [results cache](../../../features/caching/index.md) and configured accelerations serve reads as they do in the `server` role, except that a sidecar refuses a dataset that keeps data or a search index on object storage (see [Sidecar role](../../../cli/reference/spiced.md#sidecar-role)), and Substrait applies to the reads that go to the upstream.
+
+Parts of a query that Substrait cannot carry with the same meaning run in the sidecar after their inputs are read from the upstream. These include `IN` subqueries, NULL-aware joins, user-defined functions, asynchronous functions, `embed`, `rerank`, and SQL operators that have no Substrait equivalent. An expression that holds a literal with a SQL spelling or argument name also runs in the sidecar, because Substrait carries only the literal's value. Examples are a float literal with more digits than a 64-bit float holds, such as `4.0700000000000003` compared with a decimal column, and a named argument to a JSON function or a SQL [function](../../../reference/spicepod/functions.md). The rows are the same as on the upstream; the upstream sends more of them.
+
+The upstream runtime must accept Substrait plans over Flight SQL. An upstream that cannot run the plan returns an error:
+
+```text
+The upstream Spice runtime for dataset '<dataset>' does not support the required Substrait plan: <reason>. Upgrade the upstream runtime, or restart this runtime with `--role server` to use SQL federation.
+```
+
+On the upstream, a Substrait request is cached under a hash of its serialized plan when `runtime.caching.sql_results.cache_key_type` is `plan`, the default. It is not cached when the upstream uses `cache_key_type: sql`. See [Choosing a `cache_key_type`](../../../reference/spicepod/runtime.md#choosing-a-cache_key_type).
+
+#### Search through a sidecar
+
+When a sidecar's `spice.ai` dataset is not accelerated and has no local embeddings or full-text index, [`vector_search`](../../../features/search/vector-search.md) and [`text_search`](../../../features/search/full-text.md) run on the upstream runtime, against its embeddings and indexes, with no search configuration in the sidecar:
+
+```sql
+SELECT id, label, _score FROM vector_search(docs, 'snow') WHERE value > 0 LIMIT 5;
+SELECT * FROM rrf(vector_search(docs, 'snow'), text_search(docs, 'snow', label));
+```
+
+The sidecar sends each search to the upstream as one Substrait plan, with the filters and limit the upstream can evaluate, and receives the dataset's columns plus `_score`, which the sidecar declares nullable. A filter with a subquery is evaluated in the sidecar, against the sidecar's own catalog. The upstream embeds the query text, so the sidecar needs no embedding model. `rrf` combines delegated searches in the sidecar. An accelerated dataset is searched only through a local index, because a search on the upstream would return rows that the sidecar's acceleration does not hold.
+
+The [`/v1/search`](../../api/HTTP/post-search) endpoint of a sidecar delegates vector search over every column the upstream embeds. Full-text search through `/v1/search` needs a local full-text index, so use `text_search` in SQL for a delegated dataset. As a result, `/v1/search` on a sidecar does not combine vector and full-text results as the upstream's own `/v1/search` does, and its results carry key columns in `data` rather than in `primary_key`. Delegated search requires an upstream running Spice v2.4.4 or later; an older upstream returns an error that names the dataset.
+
+Each remote read names only the columns the query uses. An upstream embedding column (`<column>_embedding`, a fixed-size list) is read only when the query selects it, and selecting one through a sidecar is not supported, because Substrait has no fixed-size list type. Search results include embedding columns.
 
 ## Cookbook
 

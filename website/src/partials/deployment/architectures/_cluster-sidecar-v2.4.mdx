@@ -98,6 +98,12 @@ Configure delegation with the [Spice.ai Data Connector](../../components/data-co
 
 A sidecar can mix the two. Accelerate the smaller datasets locally, and leave a large dataset unaccelerated so its queries go to the cluster over Arrow Flight.
 
+### The sidecar role
+
+Start each sidecar with [`spiced --role sidecar`](../../cli/reference/spiced#sidecar-role). In the sidecar role, Spice plans each query locally and sends the part that runs on the cluster as a [Substrait](../../components/data-connectors/spiceai#sidecar-mode) plan. `vector_search` and `text_search` over a dataset the sidecar does not accelerate run on the cluster, against its embeddings and indexes, and an embedding model with [`from: spiceai:`](../../components/embeddings/spiceai) calls a model the cluster serves, so the sidecar loads no model of its own.
+
+The role also enforces the sandbox. A sidecar sizes itself for at most 4 CPU cores, refuses DDL, does not register HTTP or WebAssembly functions, and refuses datasets that keep data or a search index on object storage. It is read-only except for datasets and catalogs that its Spicepod configures for writes, such as with `access: read_write`. On Kubernetes, the [Helm chart](../kubernetes/helm#roles) sets the role with its `role` value.
+
 ### Sizing the cluster for delegated misses
 
 A sidecar results-cache miss on a locally accelerated dataset runs on the sidecar. A query reaches the cluster when its dataset is not accelerated on the sidecar, or when [`on_zero_results: use_source`](../../reference/spicepod/datasets#accelerationon_zero_results) falls back after an empty local result. A delegated query that the cluster serves from its own results cache does not take a concurrency slot. The queries that take cluster CPU and slots are the delegated ones that miss that cache. Those misses, from every sidecar, can arrive together.
@@ -117,7 +123,7 @@ This avoids snapshot conflicts, keeps the cluster as the authoritative refresh p
 
 Use the same engine on the sidecar as on the cluster when snapshots are in play. A snapshot restores only into an acceleration of the engine that created it: a sidecar on another engine skips the cluster's snapshots and loads its working set from the cluster instead. Use [Cayenne](../../components/data-accelerators/cayenne) in `mode: file` on both; acceleration engines other than Cayenne are deprecated and will be removed in v2.5 (see the [Cayenne migration guide](../../components/data-accelerators/cayenne/migration)).
 
-Acceleration snapshots are available in [Spice.ai Enterprise](https://spice.ai/docs/enterprise/getting-started/distributions). The examples below set the snapshot location on each dataset with `snapshots_location` and `snapshots_params`, which require Spice v2.4.0 or later; the top-level `snapshots` section is deprecated (see [Migrate from the top-level `snapshots` section](../../features/data-acceleration/snapshots#migrate-from-the-top-level-snapshots-section)).
+Acceleration snapshots are available in [Spice.ai Enterprise](https://spice.ai/docs/enterprise/getting-started/distributions). The examples below set the snapshot location on each dataset with `snapshots_location` and `snapshots_params`; the top-level `snapshots` section is deprecated (see [Migrate from the top-level `snapshots` section](../../features/data-acceleration/snapshots#migrate-from-the-top-level-snapshots-section)).
 
 For production Spicepod and Helm reference configurations, see [Read/Write Separation](/docs/deployment/read-write-separation).
 

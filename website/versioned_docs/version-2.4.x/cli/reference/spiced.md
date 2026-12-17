@@ -40,12 +40,15 @@ These configure TLS for the HTTP and Flight servers.
 - `--tls-certificate-file <PATH>` — Path to a PEM-encoded certificate file.
 - `--tls-key <PEM>` — TLS private key as an inline PEM string.
 - `--tls-key-file <PATH>` — Path to a PEM-encoded private key file.
+- `--tls-client-auth-mode <MODE>` — How the HTTP and Flight servers treat client certificates: `none` (default) asks for none, `request` asks for a certificate but accepts a connection without one, and `required` needs a valid certificate signed by the client CA. Under `required`, the Flight server rejects a connection without one at the TLS handshake, while the HTTP server accepts the connection and answers `401` on every route except `/health` and `/v1/ready`. mTLS is included in the Spice.ai Enterprise distribution: the default open-source `spiced` refuses to start with `request` or `required`. See [Mutual TLS (mTLS)](../../api/tls/index.md#mutual-tls-mtls).
+- `--tls-client-auth-ca-file <PATH>` — Path to a PEM-encoded CA bundle that verifies client certificates when the mode is `request` or `required`. The file is reloaded when it changes only when the server certificate and key are also files (`--tls-certificate-file` and `--tls-key-file`); with an inline certificate or key, it is read once at startup, and a change needs a restart.
+- `--tls-client-auth-ca <PEM>` — The client CA bundle as an inline PEM string. Not reloaded. Use either this flag or `--tls-client-auth-ca-file`, not both. With `--tls-certificate-file` and `--tls-key-file`, the runtime refuses an inline client CA at startup; use `--tls-client-auth-ca-file` instead.
 
 ### Cluster flags
 
 Used when running `spiced` as part of a [distributed cluster](../../features/distributed-query). Omit these for standalone operation.
 
-- `--role <scheduler|executor>` — Explicit cluster role. If omitted but `--scheduler-address` is set, the role defaults to `executor`.
+- `--role <server|sidecar|scheduler|executor>` — The runtime's role. Default: `server`, or `executor` when `--scheduler-address` is set. `sidecar` runs Spice as an [application sidecar](#sidecar-role) and needs none of the other cluster flags. Combining `--scheduler-address` with `--role server` or `--role sidecar` fails at startup with ``--scheduler-address` joins a cluster as an executor and cannot be used with `--role sidecar`. Remove `--scheduler-address`, or use `--role executor`.``
 - `--scheduler-address <URL>` — URL of the scheduler service. Required on executors.
 - `--node-bind-address <BIND_ADDRESS>` — Bind address for the internal cluster gRPC service. Default: `0.0.0.0:50052`.
 - `--node-advertise-address <HOST_OR_IP>` — Hostname or IP this node advertises to the rest of the cluster. Required on every scheduler and executor. With cluster mTLS, it must be a Subject Alternative Name in the node certificate.
@@ -53,6 +56,22 @@ Used when running `spiced` as part of a [distributed cluster](../../features/dis
 - `--node-mtls-certificate-file <PATH>` — Certificate file used for both server TLS and client mTLS on the node port.
 - `--node-mtls-key-file <PATH>` — Private key file for the node certificate.
 - `--allow-insecure-connections` — Allow cluster communication without mTLS. Use only in development or testing environments.
+
+### Sidecar role
+
+`spiced --role sidecar` runs Spice next to an application, in the same pod or on the same host, and reads data from an upstream Spice runtime through the [Spice.ai Data Connector](../../components/data-connectors/spiceai/index.md). The sidecar answers from its [results cache](../../features/caching) and local accelerations when it can, and sends the rest of each query to the upstream. Compared with the default `server` role, a sidecar:
+
+- Sends the parts of a query the upstream can run as [Substrait](https://substrait.io/) plans instead of SQL text. See [Sidecar mode](../../components/data-connectors/spiceai/index.md#sidecar-mode).
+- Runs `vector_search` and `text_search` over a `spice.ai` dataset that the sidecar does not accelerate on the upstream runtime, against the upstream's embeddings and indexes, so the sidecar needs no embedding model. See [Search through a sidecar](../../components/data-connectors/spiceai/index.md#search-through-a-sidecar).
+- Sizes itself for at most 4 CPU cores. A `--cpu-cores`, `SPICE_CPU_CORES`, or `runtime.cpu.cores` setting above 4, including `all`, is capped at 4, and Spice logs a warning that quotes the setting. The cap sets the [CPU entitlement](../../reference/spicepod/runtime.md#runtimecpu) that thread pools and query defaults are sized from; it is not a CPU limit. To keep the sidecar from using more CPU than that on a shared host, set a container or OS CPU limit as well.
+- Runs each query on one target partition when `runtime.query.target_partitions` is not set, and admits 16 concurrent queries per core when `runtime.query.max_concurrent_queries` is not set, where a server admits 4.
+- Refuses DDL on every catalog, even one configured with `access: read_write_create`, with the error ``DDL is not allowed on a sidecar. Run CREATE and DROP statements on the Spice runtime the sidecar reads from, or start Spice without `--role sidecar`.``
+- Does not register HTTP or WebAssembly [functions](../../reference/spicepod/functions.md), and logs an error for each one. SQL functions are registered.
+- Serves accelerations from memory and local disk only. A dataset that keeps data or a search index on object storage fails to load: one that sets `cayenne_datalake_location`, `cayenne_s3_zone_ids`, or a `cayenne_file_path` on object storage (a URL other than `file://`), or that uses `vectors.engine: s3_vectors`. Configure those datasets on the upstream runtime, or run Spice in the `server` role.
+
+A sidecar is read-only by default: datasets and catalogs default to `access: read`, so a sidecar accepts writes only for a dataset or catalog that its Spicepod configures with `access: read_write` (or `read_write_create` for a catalog, which still refuses DDL). An embedding model with `from: spiceai:` calls a model that the upstream runtime serves, so the sidecar loads no model of its own. See [Spice.ai embedding models](../../components/embeddings/spiceai.md).
+
+The role is set when `spiced` starts. The same Spicepod runs in the `server` or `sidecar` role; to change the role, restart `spiced`. Restarting with `--role server` keeps configured acceleration files. Ports, bindings, authentication, and readiness are configured as for a server.
 
 ### Spice Cloud Connect flags
 
@@ -114,6 +133,12 @@ spiced --metrics 0.0.0.0:9090
 spiced --tls-enabled \
   --tls-certificate-file /path/to/cert.pem \
   --tls-key-file /path/to/key.pem
+```
+
+#### Run as an application sidecar
+
+```shell
+spiced --role sidecar
 ```
 
 #### Run as a cluster executor

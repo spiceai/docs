@@ -252,6 +252,12 @@ If `s3_auth` is set to `iam_role`, the connector will automatically load credent
 
 The connector will try each source in order until valid credentials are found. If no valid credentials are found, an authentication error will be returned.
 
+When S3 rejects the credentials with `InvalidAccessKeyId` or `SignatureDoesNotMatch`, the dataset's error code in `GET /v1/datasets?status=true` is `dataset.auth`. Spice replaces the credential fields of the S3 error body (`AWSAccessKeyId`, `StringToSign`, `CanonicalRequest`, their `Bytes` variants, and `SignatureProvided`) with `***` before it logs the error or reports it as the dataset's `error_message`, so the access key ID and signature do not appear there:
+
+```text
+<Error><Code>InvalidAccessKeyId</Code><Message>The AWS Access Key Id you provided does not exist in our records.</Message><AWSAccessKeyId>***</AWSAccessKeyId>...</Error>
+```
+
 :::note[IAM Permissions]
 Regardless of the credential source, the IAM role or user must have appropriate S3 permissions (e.g., `s3:ListBucket`, `s3:GetObject`) to access the files. If the Spicepod connects to multiple different AWS services, the permissions should cover all of them.
 :::

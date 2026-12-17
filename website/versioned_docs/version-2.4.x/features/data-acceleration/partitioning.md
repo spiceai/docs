@@ -47,9 +47,9 @@ acceleration:
   engine: arrow
   partition_by:
     # Anonymous expression — auto-named "expr0", "expr1", …
-    - "YEAR(created_at)"
+    - "date_part('year', created_at)"
     # Named expression
-    - month: "MONTH(created_at)"
+    - month: "date_part('month', created_at)"
 ```
 
 Multi-entry mappings (`- year: "…", month: "…"` on one list item) are rejected at load time.
@@ -118,7 +118,7 @@ partition_by:
   - day: "date_trunc('day', created_at)"
 ```
 
-`YEAR(col)`, `MONTH(col)`, `DAY(col)`, etc. are aliases of `date_part(...)` and work identically.
+Use `date_part(...)` for calendar fields. The query engine has no `YEAR`, `MONTH`, or `DAY` function, so an expression such as `YEAR(col)` is not a shorthand for `date_part('year', col)` in this release.
 
 :::note Filter pruning for `date_part()` is not yet implemented
 A `date_part('year', l_shipdate)` partition still produces correctly-distributed partitions, but a filter like `WHERE l_shipdate >= '2026-01-01'` does not currently translate to a partition pruning. Queries return correct results — they just scan more partitions than necessary. If your filter is on the bare partition expression (`WHERE date_part('year', l_shipdate) = 2026`), the equality form does prune.
