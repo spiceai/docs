@@ -66,6 +66,10 @@ spiced --metrics 127.0.0.1:9090
 
 In containers and Kubernetes, the endpoint must listen on `0.0.0.0` inside the container for a scraper in another pod or on another host to reach it, and the Spice Helm chart starts `spiced` with `--metrics 0.0.0.0:9090`. Keep the metrics port off public load balancers and ingress, and restrict which pods can connect to it, for example with a Kubernetes [NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/). Do not publish the metrics port to the host or the internet unless the network in front of it limits access to the scraper.
 
+### Rate Limits on the Metrics Endpoint
+
+The metrics endpoint answers at most 1,200 scrapes of the instance a minute, in bursts of at most 100, and responds `429 Too Many Requests`, with a `Retry-After` header, to scrapes beyond that. Cluster-wide scrapes (`/metrics?scope=cluster`), each of which fans out to the cluster's nodes, have a separate limit of 100 a minute, so neither kind of scrape uses up the other's budget. The limits are not configurable. In v2.4.4 and earlier, both kinds of scrape share one limit of 100 a minute.
+
 ### Verifying the Endpoint
 
 Verify the metrics endpoint is working with a GET request:
@@ -236,7 +240,7 @@ A record logged during a query carries that query's trace id, so it can be match
 
 ## Metric Naming and Custom Tags
 
-Two runtime fields control how exported metrics are named and labeled across **all** readers (Prometheus scrape, cluster OTLP reader, and the `otel_exporter` push exporter):
+Two runtime fields control how exported metrics are named and labeled:
 
 - [`runtime.telemetry.metric_prefix`](/docs/next/reference/spicepod/runtime#runtimetelemetrymetric_prefix) — prepends a string to every metric name (e.g. `spiceai.query_duration_ms`). Useful for namespacing in shared backends.
 - [`runtime.telemetry.properties`](/docs/next/reference/spicepod/runtime#runtimetelemetryproperties) — attaches custom key/value attributes as OpenTelemetry resource attributes, which most backends surface as dimensions or tags.
@@ -251,7 +255,7 @@ runtime:
       team: data-platform
 ```
 
-Both fields apply to every exporter the runtime has enabled. See the [Datadog monitoring guide](/docs/next/monitoring/datadog#opentelemetry-otlp-export) for backend-specific notes (Datadog requires `dd-otel-metric-config` to map resource attributes to tags).
+`metric_prefix` applies to every reader: the Prometheus scrape, the cluster OTLP reader, and the `otel_exporter` push exporter. `properties` apply to every reader except the Prometheus scrape endpoint, which does not carry resource attributes. Exported OTLP metrics and logs also carry `service.name` (default `spiced`), `service.version`, and `service.instance.id` resource attributes; see [`runtime.telemetry.properties`](../reference/spicepod/runtime#runtimetelemetryproperties) for their defaults and precedence. See the [Datadog monitoring guide](/docs/next/monitoring/datadog#opentelemetry-otlp-export) for backend-specific notes (Datadog requires `dd-otel-metric-config` to map resource attributes to tags).
 
 ### Metric Filtering
 
@@ -279,7 +283,7 @@ For full configuration details, see the [runtime.telemetry reference](../referen
 
 ## Available Metrics
 
-Spice exposes the following metrics. The **Dimensions** column lists labels available for filtering and aggregation; `—` indicates the metric is emitted without dimensions. Dimensions annotated _(request context)_ expand to: `protocol`, `cache_namespace_kind` (`public`, `principal`, or `system`), `client`, `runtime`, `runtime_version`, and `runtime_system`. The `client`, `runtime`, `runtime_version`, and `runtime_system` labels are emitted only when the request has a `User-Agent`. `client` is the name of a known Spice client (`spice`, `repl`, `spicepy`, `spice-rs`, `gospice`, `spice.js`, `spice-java`, or `spice-dotnet`) or `other`. Request header values, such as the client version, the `User-Agent` string, or W3C `baggage`, are not recorded as labels. A request that the runtime rejects with `401 Unauthorized` carries only `method`, `path`, `status`, and `protocol` on the `http_requests` and `http_requests_duration_ms` series, and those labels plus `outcome` on the `http_responses` and `http_responses_duration_ms` series, because its headers come from a caller that has not authenticated. In v2.4.1 and earlier, a `401` response also carried the other request-context labels, including those derived from its `User-Agent` header.
+Spice exposes the following metrics. The **Dimensions** column lists labels available for filtering and aggregation; `—` indicates the metric is emitted without dimensions. Dimensions annotated _(request context)_ expand to: `protocol`, `cache_namespace_kind` (`public`, `principal`, or `system`), `client`, `runtime`, `runtime_version`, and `runtime_system`. The `client`, `runtime`, `runtime_version`, and `runtime_system` labels are emitted only when the request has a `User-Agent`. `client` is the name of a known Spice client (`spice`, `repl`, `spicepy`, `spice-rs`, `gospice`, `spice.js`, `spice-java`, or `spice-dotnet`) or `other`. Request header values, such as the client version, the `User-Agent` string, or W3C `baggage`, are not recorded as labels. A request that the runtime rejects with `401 Unauthorized` carries only `method`, `path`, `status`, and `protocol` on the `http_requests` and `http_requests_duration_ms` series, and those labels plus `outcome` on the `http_responses` and `http_responses_duration_ms` series, because its headers come from a caller that has not authenticated.
 
 The cache counters (`results_cache_*`, `search_results_cache_*`, `embeddings_cache_*`) are published at zero when the runtime starts, so a counter that has not yet fired appears in a scrape as a zero series rather than being absent — an absent series indicates a scrape or exporter problem, not an idle cache.
 
@@ -495,7 +499,9 @@ Component-specific instruments are documented with their component. The `cayenne
 | `spiced_cpu_request_millicores`<br/><br/>The pod's own CPU request (Kubernetes `requests.cpu`), in millicores. Sizing derives from it only when nothing outranks it — no CPU limit, and no explicit `runtime.cpu.cores`; the `source` label above reports whether it did. Not emitted when no request was declared. The runtime cannot read the request itself: the pod spec must pass it in through `SPICE_CPU_REQUEST_MILLICORES` (see below).                  | _gauge_     | —                                                                                                           |
 | `state_store_cleanup_deleted_total`<br/><br/>Objects that cleanup deleted from a state location because no instance needs them: async query jobs and their result chunks (`scheduler`), rate-control files (`rate_control`), and snapshot files (`snapshots`). Published at zero. See [Metrics for the state location](../../reference/spicepod/runtime.md#metrics-for-the-state-location). | _count_ | `feature` |
 | `state_store_conflicts_total`<br/><br/>Conditional writes to a state location that the store refused because another writer created or changed the object first. Published at zero. | _count_ | `feature` |
+| `state_store_read_bytes_total`<br/><br/>Object bytes a feature read from a state location. Published at zero. See [Metrics for the state location](../../reference/spicepod/runtime.md#metrics-for-the-state-location). | _count_ | `feature` |
 | `state_store_request_duration_ms`<br/><br/>Time in milliseconds each request to a state location took. `operation` is `read`, `conditional_write`, `write`, `list`, or `delete`. | _histogram_ | `feature`, `operation` |
+| `state_store_write_bytes_total`<br/><br/>Bytes of the objects and multipart upload parts a state location stored for a feature. Published at zero. | _count_ | `feature` |
 | `table_set_interner_rows`<br/><br/>Number of distinct input-table sets currently shared across cache entries. Populated by both the SQL results cache and the search results cache, so its bytes cannot be attributed to `results_cache_size_bytes` alone — read it against `search_results_cache_size_bytes` too. Shared table sets are not charged to any entry, so they appear in neither.  | _gauge_     | —                                                                                                           |
 | `table_set_interner_value_bytes`<br/><br/>Total size of the shared input-table sets, counted once per distinct set rather than once per cache entry holding it.                                                               | _gauge_     | —                                                                                                           |
 | `table_set_interner_overhead_bytes`<br/><br/>The table-set pool's own bookkeeping: its hash-map slots and bucket vectors.                                                                                                     | _gauge_     | —                                                                                                           |

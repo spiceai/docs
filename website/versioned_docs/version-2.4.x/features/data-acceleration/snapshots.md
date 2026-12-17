@@ -56,6 +56,8 @@ Every accelerated dataset must write to its own file (for example, `/nvme/my_dat
 
 Each snapshot is a complete copy of that dataset's acceleration file at the time Spice writes it. The object under the snapshot location is the whole accelerated dataset — DuckDB, SQLite, Cayenne, or Turso — ready for a reader to download and open. Spice writes that full file on every snapshot. It does not publish an incremental delta of the rows or objects that changed since the previous snapshot.
 
+A Cayenne `mode: file` dataset with [`cayenne_cdc_durability: memory`](../../components/data-accelerators/cayenne/index.md#acceleration-parameters-accelerationparams) holds recently applied CDC changes in an in-memory tier until a checkpoint writes them to data files. Before Spice archives such a dataset, it checkpoints that tier, so the snapshot holds every change applied before the snapshot was taken. When that checkpoint fails, no snapshot is created, the runtime reports `Failed to write the in-memory changes of dataset <name> to its data files, so no snapshot was created; the next snapshot retries.`, and the attempt is retried with backoff.
+
 A bootstrap, and a [`refresh_mode: snapshot`](./data-refresh#snapshot) reload, replaces the local acceleration file with that copy. Every upload moves the full file, and bucket or object replication of the snapshot prefix moves the full file again. Storage grows with the size of the accelerated dataset times the number of snapshots kept. The [28-day retention period](#snapshot-retention) applies to the entries in `metadata.json`; dropped files stay at least 24 more hours, until a later publish deletes them, so budget for about 29 days of snapshot files, plus the current and newest snapshot when they are older. DuckDB [`snapshots_compaction`](#snapshot-compaction) can shrink each copy. The uploaded object is still a full file.
 
 When the workload needs incremental replication of changed data between regions or storage tiers, use a path that publishes the changed objects:
@@ -75,7 +77,7 @@ The instance that creates a dataset's snapshots applies retention each time it p
 Snapshot cleanup of dataset 'orders' dropped 2 snapshots older than 28d and deleted 2 snapshot files.
 ```
 
-Retention runs only when a snapshot is published, so the snapshots of a dataset that no longer publishes stay at the location. Spice v2.4.0-rc.2 and earlier keep every snapshot. After an upgrade, the first publish of each dataset drops its entries older than 28 days, and their files are deleted at a publish 24 hours or more later.
+Retention runs only when a snapshot is published, so the snapshots of a dataset that no longer publishes stay at the location.
 
 A dropped snapshot is no longer listed by `GET /v1/datasets/{name}/acceleration/snapshots`, and `POST /v1/datasets/{name}/acceleration/snapshots/current` cannot make it current: the request returns `404 Not Found`. To roll back further than 28 days, keep a copy of the snapshot outside the location.
 
@@ -96,7 +98,7 @@ Snapshots are stored in the `snapshots/` folder of [`runtime.state.location`](..
 
 A snapshot location must be a URI with a scheme — a bare filesystem path such as `/nvme/snapshots` is not a valid URI, so it fails to parse and snapshots are disabled with an error logged. Use `file:///nvme/snapshots/` for a local folder.
 
-When the location is an S3 bucket, its params accept these [S3 parameters](../../components/data-connectors/s3): `s3_region`, `s3_endpoint`, `s3_auth` (`iam_role` or `key`; default `iam_role`), `s3_key`, `s3_secret`, `s3_session_token`, `s3_queue_url` (an SQS queue that receives the location's S3 event notifications, so [`refresh_mode: snapshot` readers reload on publication](./refresh-modes/snapshot#reload-on-s3-event-notifications)), `client_timeout`, and `allow_http`. Spice ignores other keys and logs a warning for each. With `s3_auth: key`, both `s3_key` and `s3_secret` must be set; without them, Spice logs an error and does not use the snapshot location, rather than connecting with credentials from the environment. Azure locations also accept the Azure connector parameters under `params` for explicit credential overrides. GCS locations accept the [GCS data connector](../../components/data-connectors/gcs#authentication-parameters) parameter names, such as `gcs_service_account_key` and `gcs_skip_signature`, and validate them as a [`runtime.state` location](../../reference/spicepod/runtime#state-location-parameters) does. Spice v2.4.0-rc.1 and earlier ignored these names on a snapshot location. When no explicit credentials are supplied, Spice reads standard environment variables for each cloud provider. Values in `params` can reference [secrets](../../components/secret-stores) with `${secrets:<name>}` for S3, Azure, and GCS locations.
+When the location is an S3 bucket, its params accept these [S3 parameters](../../components/data-connectors/s3): `s3_region`, `s3_endpoint`, `s3_auth` (`iam_role` or `key`; default `iam_role`), `s3_key`, `s3_secret`, `s3_session_token`, `s3_queue_url` (an SQS queue that receives the location's S3 event notifications, so [`refresh_mode: snapshot` readers reload on publication](./refresh-modes/snapshot#reload-on-s3-event-notifications)), `client_timeout`, and `allow_http`. Spice ignores other keys and logs a warning for each. With `s3_auth: key`, both `s3_key` and `s3_secret` must be set; without them, Spice logs an error and does not use the snapshot location, rather than connecting with credentials from the environment. Azure locations also accept the Azure connector parameters under `params` for explicit credential overrides. GCS locations accept the [GCS data connector](../../components/data-connectors/gcs#authentication-parameters) parameter names, such as `gcs_service_account_key` and `gcs_skip_signature`, and validate them as a [`runtime.state` location](../../reference/spicepod/runtime#state-location-parameters) does. When no explicit credentials are supplied, Spice reads standard environment variables for each cloud provider. Values in `params` can reference [secrets](../../components/secret-stores) with `${secrets:<name>}` for S3, Azure, and GCS locations.
 
 An invalid S3 parameter value, such as `s3_auth: public`, disables snapshots for the dataset. Spice logs an error that names the dataset, the location, and the parameter, and does not fall back to default parameters. Those defaults would drop every other configured parameter, including `s3_endpoint`, `s3_region`, and the credentials, so snapshots could be written to a different store or with a different identity than the one configured. When `s3_queue_url` is set, the dataset fails to register with the parameter error instead. Fix the parameter and restart Spice.
 
@@ -121,7 +123,7 @@ datasets:
 
 This fragment omits the PostgreSQL connection settings that the `orders` dataset needs; see the [PostgreSQL connector `params`](../../components/data-connectors/postgres/index.md#params). With them, this Spicepod publishes the `orders` snapshots under `s3://my-bucket/spice/snapshots/`, next to the other [runtime state folders](../../reference/spicepod/runtime#runtime-state-layout), in the same layout as any other snapshot location.
 
-In v2.4.0-rc.1 and earlier, a dataset with `snapshots: enabled` and no `snapshots.location` created and restored no snapshots, and Spice logged `Snapshots enabled but no location configured` when the Spicepod had a `snapshots` section. With `runtime.state` set, such a dataset now publishes snapshots to `<runtime.state.location>/snapshots/` and bootstraps from them. Set `acceleration.snapshots: disabled` on a dataset that should not.
+With `runtime.state` set, a dataset with `snapshots: enabled` and no `snapshots.location` publishes snapshots to `<runtime.state.location>/snapshots/` and bootstraps from them. Set `acceleration.snapshots: disabled` on a dataset that should not.
 
 ### Override the snapshot location per dataset
 
@@ -156,8 +158,6 @@ datasets:
 
 `snapshots_params`, when set, are the only params the dataset's snapshots use. A dataset that sets `snapshots_location` without `snapshots_params` uses no params, so `runtime.state.params`, such as an `s3_endpoint` or credentials, never apply to a location they were not written for. When the dataset's location needs credentials or a region that the environment does not supply, set them in `snapshots_params`.
 
-These fields require a Spice version newer than v2.4.0-rc.2. Spice v2.4.0-rc.2 and earlier reject a Spicepod that sets them.
-
 ### Migrate from the top-level `snapshots` section
 
 The top-level `snapshots` section is deprecated and will be removed in a future release. Spicepods that set it still load, and each of its settings applies to every dataset that does not set the matching `acceleration` field:
@@ -191,8 +191,6 @@ When other writers keep changing `metadata.json`, Spice makes up to 10 attempts 
 
 Restoring a snapshot at startup, and reloading one with [`refresh_mode: snapshot`](./refresh-modes/snapshot) or [`file_format: snapshot`](#serve-a-dataset-from-published-snapshots), only reads `metadata.json` and does not probe the store.
 
-In Spice v2.3.2 and earlier, a `file://` location records only its first publish. Every later publish, from any dataset, uploads its snapshot file and then fails to update `metadata.json` with the error ``Operation `put_opts` with mode `PutMode::Update` not yet implemented by LocalFileSystem``.
-
 ### Several instances creating one dataset's snapshots
 
 When more than one Spice instance creates snapshots of the same dataset at the same location, only one of them uploads. The instances race for a lease object, `leases/<dataset>.json` under the location, with the same conditional writes as `metadata.json`. The holder renews the lease each time it is about to create a snapshot. The other instances skip their uploads and log a message such as:
@@ -209,7 +207,7 @@ A holder that shuts down gracefully releases its leases when shutdown starts, so
 Released the snapshot writer lease of dataset 'orders', so another instance can take over its snapshots
 ```
 
-A lease that cannot be released before the timeout lapses on its own. In v2.4.0-rc.2 and earlier, a holder keeps its leases on shutdown, and another instance takes over only after they lapse.
+A lease that cannot be released before the timeout lapses on its own.
 
 Each instance is identified by its [instance identity](../../reference/spicepod/runtime#instance-identity): the `SPICE_INSTANCE_ID` environment variable, else `HOSTNAME`, else `COMPUTERNAME`, else the host name. The identity is stable across restarts, so an instance restarted after a crash resumes the lease it held. Give each replica a distinct identity: two processes with the same identity both upload, and a process that finds its lease renewed by the other logs an error naming the identity and the snapshot location:
 
@@ -437,7 +435,7 @@ datasets:
 ```
 
 :::info Readiness with append refreshes
-An append-mode acceleration that defines a `time_column` and meets the conditions in [Serving an Existing Acceleration While the Source Is Unavailable](./data-refresh#serving-an-existing-acceleration-while-the-source-is-unavailable) is served as soon as it is restored from a snapshot, including while the source is unavailable, and the first append refresh then catches up from the newest `time_column` value in the acceleration. In v2.4.0-rc.3 and earlier, it waited to report ready until that first append refresh completed. See [Fast Cold Starts](./data-refresh#fast-cold-starts-with-snapshots) for additional context.
+An append-mode acceleration that defines a `time_column` and meets the conditions in [Serving an Existing Acceleration While the Source Is Unavailable](./data-refresh#serving-an-existing-acceleration-while-the-source-is-unavailable) is served as soon as it is restored from a snapshot, including while the source is unavailable, and the first append refresh then catches up from the newest `time_column` value in the acceleration. See [Fast Cold Starts](./data-refresh#fast-cold-starts-with-snapshots) for additional context.
 :::
 
 ## Serve a dataset from published snapshots
@@ -478,13 +476,11 @@ datasets:
         cayenne_metadata_dir: /data/metadata/
 ```
 
-Snapshot datasets follow the same [metastore location](../../components/data-accelerators/cayenne/index.md#metastore-location) rule as other Cayenne datasets: datasets that set different `cayenne_file_path` values must all set the same `cayenne_metadata_dir`, or the Spicepod is rejected at startup.
+Snapshot datasets follow the same [metastore location](../../components/data-accelerators/cayenne/index.md#metastore-location) rule as other Cayenne datasets: every Cayenne dataset, including a snapshot dataset that sets `cayenne_file_path` or `cayenne_metadata_dir`, must resolve to the same metastore directory, or the Spicepod is rejected at startup. Set the same `cayenne_metadata_dir` on every Cayenne dataset.
 
 ### Disk use of a Cayenne copy
 
 Each reload extracts the new snapshot into the Cayenne data directory beside the snapshot directories already there. Once the new snapshot is serving, Spice marks the directories it no longer references for deletion and deletes each one after a short grace period, once no query still reads it. A query that started before a reload keeps the directories it reads until it finishes, so long-running queries that span several reloads can keep several replaced copies on disk until they complete. A directory still in use when the background cleanup gives up is deleted on a later reload. When a restart restores the first snapshot, Spice applies the same cleanup to the unreferenced directories an earlier run left behind. Partitioned Cayenne tables, and Cayenne copies whose `cayenne_file_path` is an object-store (`s3://`) path, are not reclaimed this way. The [`cayenne_data_dir_snapshot_dirs`](../../components/data-accelerators/cayenne/deployment.md#storage-footprint-metrics) metric reports the number of snapshot directories on disk.
-
-Earlier releases, including v2.4.0-rc.1, keep every replaced directory, so the data directory grows by one copy of the table per reload and a restart does not reclaim it. After an upgrade, the cleanup that follows the first snapshot restore deletes those leftover directories.
 
 ### Configuration constraints
 

@@ -16,6 +16,14 @@ Spice is built on [Apache DataFusion](https://datafusion.apache.org/) and uses t
 - [/ (divide)](#op_divide)
 - [% (modulo)](#op_modulo)
 
+### Integer overflow
+
+Integer `+`, `-`, and `*` fail when the result does not fit the operands' integer type, instead of wrapping around. For example, adding `1` to a `BIGINT` column that holds `9223372036854775807` fails with an error that begins `Overflow in integer +`. An integer literal such as `1` is a `BIGINT`, so `int_column + 1` is computed as a `BIGINT`. `DECIMAL` arithmetic is not checked. To compute a result that does not fit, cast the operands to a wider type, such as `BIGINT` or `DECIMAL`.
+
+The check applies when Spice evaluates the expression itself, as it does for file datasets and Cayenne acceleration. An expression that is pushed down to a data source follows that source's overflow behavior. The [`sum`](./aggregate_functions.md#sum) aggregate has the same check.
+
+`UPDATE` and `DELETE` statements follow the same split on write paths that render the statement as SQL for another engine: the [PostgreSQL](../../components/data-connectors/postgres/index.md) connector with `access: read_write`, including writes an accelerated dataset sends to it with [`write_mode`](../spicepod/datasets.md#accelerationwrite_mode) `write_through`, and the DuckDB, SQLite, and PostgreSQL accelerators. On these paths, integer `+`, `-`, and `*` in an `UPDATE`'s `SET` assignments and in an `UPDATE` or `DELETE` `WHERE` clause are sent as the plain operators, and the engine applies its own overflow rules. A write to a Cayenne acceleration is evaluated by Spice and keeps the check.
+
 ### `+` {#op_plus}
 
 Addition
@@ -96,6 +104,7 @@ Modulo (remainder)
 - [~\* (regex case-insensitive match)](#op_re_match_i)
 - [!~ (not regex match)](#op_re_not_match)
 - [!~\* (not regex case-insensitive match)](#op_re_not_match_i)
+- [SIMILAR TO (SQL pattern match)](#op_similar_to)
 
 ### `=` {#op_eq}
 
@@ -241,7 +250,7 @@ The negation of `IS DISTINCT FROM`
 +--------------------------------+
 ```
 
-`IS DISTINCT FROM` and `IS NOT DISTINCT FROM` bind more tightly than `AND` and `OR`, as in [PostgreSQL](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE): `a IS DISTINCT FROM b OR c` is `(a IS DISTINCT FROM b) OR c`. Spice v2.4.1 and earlier read the right operand as everything up to the end of the expression, so `a IS DISTINCT FROM b OR c` was `a IS DISTINCT FROM (b OR c)`. On those versions, `SELECT true IS DISTINCT FROM true OR true` returns `false`, a `WHERE` filter of that form can drop rows, and an integer operand fails with `Cannot infer common argument type for logical boolean operation Int64 OR Boolean`. Wrap the comparison in parentheses to get the same result on every version.
+`IS DISTINCT FROM` and `IS NOT DISTINCT FROM` bind more tightly than `AND` and `OR`, as in [PostgreSQL](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE): `a IS DISTINCT FROM b OR c` is `(a IS DISTINCT FROM b) OR c`.
 
 ### `~` {#op_re_match}
 
@@ -346,6 +355,24 @@ SELECT 'foobar' !~~* 'F_o%Br';
 | true                               |
 +------------------------------------+
 ```
+
+### `SIMILAR TO` {#op_similar_to}
+
+SQL pattern match. `expr SIMILAR TO pattern` is `true` when the whole string matches `pattern`, not only part of it. In the pattern, `%` matches any sequence of characters, `_` matches exactly one character, and `.` is a literal period. `|` separates alternatives, and parentheses group them. `NOT SIMILAR TO` returns the opposite result.
+
+```sql
+SELECT 'abc' SIMILAR TO 'a%' AS prefix,
+       'x' SIMILAR TO '_' AS one_char,
+       'abc' SIMILAR TO 'b' AS partial,
+       'ab' SIMILAR TO 'a.' AS dot;
++--------+----------+---------+-------+
+| prefix | one_char | partial | dot   |
++--------+----------+---------+-------+
+| true   | true     | false   | false |
++--------+----------+---------+-------+
+```
+
+A pattern such as `'(AUTO|BUILD)%'` matches every string that starts with `AUTO` or `BUILD`. A `SIMILAR TO` with an `ESCAPE` clause is refused with an error that contains `SIMILAR TO does not support escape_char`. To match a regular expression anywhere in a string, use the [`~` operator](#op_re_match) or [`regexp_like`](./scalar_functions.md#regexp_like).
 
 ## Logical Operators
 

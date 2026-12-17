@@ -14,9 +14,9 @@ datasets:
         Also replace `/index.md` with `/` in the path.
       reference_base_url: https://docs.spiceai.org/<docs_path>
     params:
-      github_client_id: ${secrets:GITHUB_CLIENT_ID}
-      github_private_key: ${secrets:GITHUB_PRIVATE_KEY}
-      github_installation_id: ${secrets:GITHUB_INSTALLATION_ID}
+      github_client_id: ${secrets:GITHUB_APP_CLIENT_ID}
+      github_private_key_kms: ${secrets:GITHUB_APP_PRIVATE_KEY_KMS}
+      github_installation_id: ${secrets:GITHUB_APP_INSTALLATION_ID}
       max_concurrent_requests: 1
       include: 'website/docs/**/*.md'
     acceleration:
@@ -43,9 +43,9 @@ datasets:
       instructions: Documents are stored in Markdown. Always provide citations.
       reference_base_url: https://github.com/spiceai/cookbook/tree/trunk/<recipe_path>
     params:
-      github_client_id: ${secrets:GITHUB_CLIENT_ID}
-      github_private_key: ${secrets:GITHUB_PRIVATE_KEY}
-      github_installation_id: ${secrets:GITHUB_INSTALLATION_ID}
+      github_client_id: ${secrets:GITHUB_APP_CLIENT_ID}
+      github_private_key_kms: ${secrets:GITHUB_APP_PRIVATE_KEY_KMS}
+      github_installation_id: ${secrets:GITHUB_APP_INSTALLATION_ID}
       max_concurrent_requests: 1
       include: '**/*.md'
     acceleration:
@@ -73,9 +73,9 @@ datasets:
         This dataset provides access to the Spice.ai OSS project release notes in Markdown format. The content is sourced from the Spice.ai OSS blog repository at https://github.com/spiceai/blog.
       reference_base_url: https://github.com/spiceai/docs/tree/trunk/website/releases/<post_path>
     params:
-      github_client_id: ${secrets:GITHUB_CLIENT_ID}
-      github_private_key: ${secrets:GITHUB_PRIVATE_KEY}
-      github_installation_id: ${secrets:GITHUB_INSTALLATION_ID}
+      github_client_id: ${secrets:GITHUB_APP_CLIENT_ID}
+      github_private_key_kms: ${secrets:GITHUB_APP_PRIVATE_KEY_KMS}
+      github_installation_id: ${secrets:GITHUB_APP_INSTALLATION_ID}
       max_concurrent_requests: 1
       include: 'website/releases/**/*.md'
     acceleration:
@@ -99,9 +99,9 @@ datasets:
     name: spiceai.issues
     description: Spice.ai OSS issues from https://github.com/spiceai/spiceai/issues
     params:
-      github_client_id: ${secrets:GITHUB_CLIENT_ID}
-      github_private_key: ${secrets:GITHUB_PRIVATE_KEY}
-      github_installation_id: ${secrets:GITHUB_INSTALLATION_ID}
+      github_client_id: ${secrets:GITHUB_APP_CLIENT_ID}
+      github_private_key_kms: ${secrets:GITHUB_APP_PRIVATE_KEY_KMS}
+      github_installation_id: ${secrets:GITHUB_APP_INSTALLATION_ID}
       max_concurrent_requests: 1
     acceleration:
       enabled: true

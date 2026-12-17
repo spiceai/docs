@@ -278,7 +278,7 @@ Whichever approach is chosen, treat schema changes as backward-compatible by def
 
 The reference topology runs the cluster as a `StatefulSet` (or [`SpicepodSet`](https://docs.spice.ai/docs/enterprise/kubernetes-operator/spicepodset) on Spice.ai Enterprise) and the read instances as sidecars in application pods. Both use the same [Spice Helm chart](./kubernetes/helm).
 
-The examples below use the open-source `spiceai/spiceai:2.4.3` image, which runs without snapshots. For the snapshot workflow, replace it on both tiers with the Spice.ai Enterprise image from the [Enterprise distribution](https://spice.ai/docs/enterprise/getting-started/distributions): in the cluster release, set the chart's `image.repository` and `image.tag`, and `imagePullSecrets` when the registry needs credentials; in each application pod, set the sidecar container's `image` and the pod's `imagePullSecrets`.
+The examples below use the open-source `spiceai/spiceai:2.4.4` image, which runs without snapshots. For the snapshot workflow, replace it on both tiers with the Spice.ai Enterprise image from the [Enterprise distribution](https://spice.ai/docs/enterprise/getting-started/distributions): in the cluster release, set the chart's `image.repository` and `image.tag`, and `imagePullSecrets` when the registry needs credentials; in each application pod, set the sidecar container's `image` and the pod's `imagePullSecrets`.
 
 ### Cluster release
 
@@ -331,7 +331,7 @@ spec:
               value: http://127.0.0.1:8090
 
         - name: spiceai
-          image: spiceai/spiceai:2.4.3
+          image: spiceai/spiceai:2.4.4
           args: ['--http', '0.0.0.0:8090', '--flight', '0.0.0.0:50051', '/spicepod']
           volumeMounts:
             - name: spicepod
