@@ -268,7 +268,7 @@ For comprehensive details, see the [Amazon ECS Developer Guide](https://docs.aws
 
 ## Authentication
 
-Most AWS services that Spice connects to have explicit parameters for configuring authentication (usually by setting an `access_key_id` and `secret_access_key`). If explicit credentials are not provided, Spice follows the standard AWS SDK behavior for loading credentials from the environment based on the following sources in order:
+Most AWS services that Spice connects to have explicit parameters for configuring authentication (usually an access key ID and secret access key, such as `s3_key` and `s3_secret` for the [S3 connector](../components/data-connectors/s3)). If explicit credentials are not provided, Spice follows the standard AWS SDK behavior for loading credentials from the environment based on the following sources in order:
 
 1. **Environment Variables**:
    - `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
