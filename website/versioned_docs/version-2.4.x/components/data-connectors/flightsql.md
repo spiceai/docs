@@ -49,7 +49,7 @@ The dataset name. This will be used as the table name within Spice. The dataset 
 
 With `flightsql_username` and `flightsql_password`, the connector logs in with the Flight `Handshake` call and sends the bearer token the server issues on every later call. A server can stop accepting that token: a Spice server issues a session ID that it holds in memory, so the token stops working when that server restarts or the session expires or is evicted.
 
-When the server rejects a call as `Unauthenticated`, the connector logs in again and retries the call once. It retries only before any rows or errors of the query have been returned, so a query never returns rows twice; a rejection after that fails the query. Concurrent calls that the server rejects share one new login. In v2.4.3 and earlier, the connector logged in only when the dataset loaded, so every query failed after the server restarted until the dataset was recreated, for example by restarting Spice.
+When the server rejects the call that starts a query (`GetFlightInfo`) or the call that opens its result stream (`DoGet`) as `Unauthenticated`, the connector logs in again and retries the call once. A rejection that the server sends inside the result stream, after it opened, fails the query without a new login. Concurrent calls that the server rejects share one new login. In v2.4.3 and earlier, the connector logged in only when the dataset loaded, so every query failed after the server restarted until the dataset was recreated, for example by restarting Spice.
 
 ## Secrets
 
