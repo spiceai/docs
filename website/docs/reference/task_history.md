@@ -63,6 +63,8 @@ Values are case-sensitive; an unrecognized value fails at load.
 
 `captured_context` applies to every task except those whose payload is SQL text and those that record work the runtime starts on a component the Spicepod configures: `sql_query`, `plan`, `ballista_stage`, `databricks_execute_statement`, `databricks_poll_statement`, `databricks_get_schema`, `health`, `acceleration_refresh`, `accelerated_schema_evolution`, `test_connectivity`, `ai_decide`, `cluster::expand_secret`, and the Unity Catalog tasks (`uc_get_catalog`, `uc_get_effective_permissions`, `uc_get_table`, `uc_list_schemas`, `uc_list_tables`, `uc_temporary_table_credentials`). Those tasks keep their full text under every value. A task type not named here is treated as one that carries content.
 
+The [Zipkin export](../monitoring/zipkin/index.md) of task spans is shaped the same way: under `redacted` or `truncated`, the `input`, `captured_output`, `prompt`, and `metadata` attributes of a span and of its events are redacted or cut as the `runtime.task_history` table stores them, and tasks outside `captured_context` are exported whole. An error's message is cut to 4096 characters under every value, as the table cuts `error_message`. In v2.4.5 and earlier, `captured_context` applied only to the table, and the Zipkin export carried each span's content in full.
+
 :::note
 `captured_context` shapes prompt, tool, and search payloads only. Whether task output is recorded at all is controlled separately by `captured_output`, which defaults to `none`.
 :::

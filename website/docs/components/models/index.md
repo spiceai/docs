@@ -210,6 +210,22 @@ Model '<name>' can't combine a `json_schema` or `json_object` `response_format` 
 
 `tool_choice: none` offers no tool, so the reply is the schema's JSON in any template. `tool_choice: required`, or a named function, takes precedence over `response_format`: the turn is a tool call, and `response_format` applies to a later turn. Where the chat template uses `<tool_call>`, or writes [Harmony](#gpt-oss) or [Inkling](#inkling-2) messages, the call is forced through a grammar. For other tool-call formats, generation cannot end until the model makes a call. A reply with no call fails with `Tool choice was required but no tools were called.`, as on mistral.rs.
 
+### Special Tokens in Messages
+
+A chat template writes each message between special tokens, such as `<|im_start|>` and `<|im_end|>`, and llama.cpp reads the rendered prompt as one text. So a message that spells one of those tokens could end its own turn and start another, for example a system message, with text from a web page, a file, or a tool result.
+
+Spice reads such a spelling as text, as the model's own encoder would. Before the chat template renders, Spice breaks each spelling of a special token with a character the conversation does not hold, then leaves that character's tokens out of the prompt. Which spellings stay tokens depends on who wrote the message:
+
+| Message                                                    | Special tokens spelled in it                                                                               |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| System message                                             | Stay tokens, since the application writes it and some models document a token for it, such as Gemma 4's `<\|think\|>`. |
+| Assistant message                                          | Tokens that start or end a message are read as text. Others, such as `<think>`, stay tokens.               |
+| User message, tool result, and tool definition             | Read as text.                                                                                              |
+
+A request fails instead when Spice cannot tell the template's markup from a message's text, for example when a tool parameter's name and the template's text around it would together spell a token. The error says to look in the request's tools and messages for a part of a special token and to rename or remove it.
+
+In v2.4.5 and earlier, a special token spelled in any message reached the model as the token.
+
 ### GGUF architectures
 
 A GGUF model loads when llama.cpp supports its architecture, the `general.architecture` value in the file. For Spice releases that pin llama.cpp b12600, these are the supported architectures:

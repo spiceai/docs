@@ -28,6 +28,8 @@ runtime:
 
 Trace data will be available in the Zipkin UI at `http://your_zipkin_host:9411`. See the [Zipkin Quickstart](https://zipkin.io/pages/quickstart) to run a test server.
 
+Spans sent to Zipkin carry the same AI and search content as the `runtime.task_history` table, shaped by [`runtime.task_history.captured_context`](../../reference/task_history.md#captured-context): set `captured_context: redacted` to keep prompts, search queries, and model output out of both. In v2.4.5 and earlier, the Zipkin export was not shaped by `captured_context`.
+
 ## Trace Information
 
 A trace in Spice represents a completed task (such as a SQL query, AI chat completion, or tool call). Each trace is a unique span, recording execution time, inputs, outputs, and errors.

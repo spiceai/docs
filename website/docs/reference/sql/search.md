@@ -17,6 +17,7 @@ This section documents search capabilities in Spice SQL, including vector search
 - [Full-Text Search (`text_search`)](#full-text-search-text_search)
   - [Usage](#usage-1)
     - [Example](#example-1)
+- [Full-Text Match Predicate (`text_match`)](#full-text-match-predicate-text_match)
 - [Reciprocal Rank Fusion (`rrf`)](#reciprocal-rank-fusion-rrf)
   - [Usage](#usage-2)
     - [Examples](#examples)
@@ -146,6 +147,40 @@ LIMIT 5;
 ```
 
 See [Full-Text Search](../../features/search/full-text) for configuration and details.
+
+---
+
+## Full-Text Match Predicate (`text_match`)
+
+`text_match(column, 'query')` is a scalar function that returns `true` for rows whose `column` matches a full-text query. It filters rows in a `WHERE` clause, so it combines with time ranges, other filters, joins, and `GROUP BY`:
+
+```sql
+SELECT "ScopeName", count(*) AS cnt
+FROM otel_logs
+WHERE text_match("Body", 'error failed -retry')
+  AND "ServiceName" = 'frontend'
+GROUP BY "ScopeName"
+ORDER BY cnt DESC
+LIMIT 20;
+```
+
+Unlike [`text_search`](#full-text-search-text_search), `text_match` does not score or rank rows and has no row limit, so a count or an aggregate sees every matching row. Use `text_search` to rank results by relevance, and `text_match` to filter.
+
+### Arguments
+
+- `column`: A string column (required). A column of another type fails with `text_match needs a string column as its first argument, but got <type>.`
+- `query`: A non-null string literal in the full-text query syntax (required): terms, `+required` and `-excluded` terms, `"phrases"`, `AND`, `OR`, and `NOT`, and regular expressions as `<column>:/pattern/`. Terms without an operator are joined with `OR`, so `'error failed'` matches rows that contain either term. A query made only of excluded terms, such as `'-debug'`, matches every row that does not contain them. A query that cannot be parsed is an error; unlike `text_search`, `text_match` does not fall back to a word search, because that would match a different set of rows. See [Query Syntax](../../features/search/full-text#query-syntax).
+
+The column's text and the query terms are analyzed as the built-in engine analyzes them (see [Text Analysis](../../features/search/full-text#text-analysis)): lowercased and reduced to their English stem.
+
+`text_match` works on any string column. When the column has a [full-text index](../../features/search/full-text#enabling-full-text-search), Spice reads the matching rows from the index instead of evaluating the query on each row, and pushes the rest of the `WHERE` clause into that scan. Spice uses the index only when all of the following hold:
+
+- The call is a top-level `AND` condition of a `WHERE` clause, not inside `OR` or `NOT`, and not in a `SELECT` list.
+- The `WHERE` clause holds one `text_match` call.
+- The `WHERE` clause filters a table directly, optionally with an alias (`FROM logs AS l`), rather than a subquery or a join.
+- The arguments are a column and a string literal.
+
+Otherwise, Spice builds a temporary in-memory index for each batch of rows it scans. Both paths accept the same query syntax and return the same rows; the index path is faster.
 
 ---
 
