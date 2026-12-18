@@ -49,6 +49,8 @@ JSON support in Spice is based on [datafusion-functions-json](https://github.com
   - [`json_object_keys`](#json_object_keys)
     - [Arguments](#arguments-13)
     - [Example](#example-13)
+  - [`json_from_scalar`](#json_from_scalar)
+  - [`json_union_to_text`](#json_union_to_text)
 - [JSON Operators](#json-operators)
   - [`->`](#op_json_get)
     - [Arguments](#arguments-10)
@@ -355,6 +357,59 @@ Alias: `json_keys`.
 ```
 
 ---
+
+### `json_from_scalar`
+
+Converts a scalar value into the JSON union type that [`json_get`](#json_get) returns, so a plain value can be combined or compared with `json_get` results. `scalar_to_json` is an alias.
+
+```sql
+json_from_scalar(value)
+```
+
+#### Arguments
+
+- **value**: A `NULL`, boolean, integer, floating-point, or string value. Any other type, such as a list or a struct, fails the query with `Unsupported type for json_from_scalar`.
+
+#### Example
+
+```sql
+> SELECT json_from_scalar(42) AS a, json_from_scalar('hello') AS b, json_from_scalar(true) AS c;
++----------+-------------+-------------+
+| a        | b           | c           |
++----------+-------------+-------------+
+| {int=42} | {str=hello} | {bool=true} |
++----------+-------------+-------------+
+```
+
+### `json_union_to_text`
+
+Converts a value of the JSON union type, as returned by [`json_get`](#json_get) or [`json_from_scalar`](#json_from_scalar), into its JSON text. A string is returned quoted, an object or array as JSON, and a JSON `null` as SQL `NULL`. The result is a `Utf8View` string.
+
+```sql
+json_union_to_text(json_value)
+```
+
+#### Arguments
+
+- **json_value**: A value of the JSON union type. A plain string is not accepted: pass it through `json_get` or `json_from_scalar` first, or use [`json_as_text`](#json_as_text) to read a value from a JSON string as text.
+
+#### Example
+
+```sql
+> SELECT json_union_to_text(json_get('{"a": {"b": [1, 2]}}', 'a')) AS t;
++---------------+
+| t             |
++---------------+
+| {"b": [1, 2]} |
++---------------+
+
+> SELECT json_union_to_text(json_from_scalar('x')) AS t;
++-----+
+| t   |
++-----+
+| "x" |
++-----+
+```
 
 ## JSON Operators
 
