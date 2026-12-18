@@ -18,11 +18,11 @@ For details on tool specifications, see the [Tools Spicepod Reference](../refere
 | `list_datasets`           | List the datasets the runtime can query, 50 at a time, optionally searched by name, description, and columns. | `auto`        |
 | `sql`                     | Execute SQL queries on the runtime. Write statements (`INSERT`/`UPDATE`/`DELETE`/DDL) are accepted only when the request is authenticated with a ReadWrite API key and the target dataset is configured `access: read_write`; otherwise the tool runs as read-only. | `auto`        |
 | `table_schema`            | List a table's columns with their SQL types, descriptions, and keys, optionally only the columns matching a search. | `auto`        |
-| `search`                  | Searches a configured dataset based on an input query.            | `auto`        |
+| `search`                  | Searches a configured dataset based on an input query, optionally filtered by a SQL predicate in `where`. | `auto`        |
 | `get_readiness`           | Report the readiness state of every runtime component (datasets, accelerators, models, embeddings, catalogs). | `auto`        |
 | `get_current_datetime`    | Return the current UTC date and time as an ISO 8601 timestamp.    | `auto`        |
-| `sample_distinct_columns` | Generate a synthetic sample of data with distinct values.         | `all`         |
-| `random_sample`           | Sample random rows from a table.                                  | `all`         |
+| `sample_distinct_columns` | Return stored rows chosen so that the distinct values of each sampled column appear: one row per distinct value, smallest first, then other rows up to `limit`. | `all`         |
+| `random_sample`           | Sample rows uniformly at random from a table, a new sample on each call. A table with more than 1,000,000 rows is sampled from its first 1,000,000. | `all`         |
 | `top_n_sample`            | Sample the top N rows from a table based on a specified ordering. | `all`         |
 | `memory:load`             | Retrieve all stored memories from the last time period.           | `memory`      |
 | `memory:store`            | Store information from LLM interaction(s) for future reference.   | `memory`      |
@@ -31,6 +31,16 @@ For details on tool specifications, see the [Tools Spicepod Reference](../refere
 [websearch]: tools/websearch
 
 The `auto` group is a subset of `all`: the sampling tools (`sample_distinct_columns`, `random_sample`, `top_n_sample`) are provided only by the `all` (and `nsql`) groups, or by naming them individually.
+
+`list_datasets`, `sql`, `table_schema`, `search`, the sampling tools, and the memory tools refuse an argument their schema does not declare, and each declares `additionalProperties: false` in its schema. The call does not run, and the result is a tool error (`isError: true` over MCP) that names the unknown argument and the accepted ones, so the model can correct the call:
+
+```text
+Tool `search` does not take the argument(s) `filter`, so it was not run. Its arguments are `text`, `datasets`, `limit`, `where`, `additional_columns`.
+```
+
+The `search` tool filters with `where`. It also accepts `where_cond`, the name its description used in v2.4.x and earlier, so a tool list a client cached from those releases keeps filtering.
+
+In v2.4.x and earlier, an undeclared argument was ignored: a `search` call that passed `where_cond`, as its description said, ran unfiltered. `random_sample` returned the first rows of the table on every call, and `sample_distinct_columns` sampled each column on its own and combined the values into rows that were not stored.
 
 ### Tool Groups
 

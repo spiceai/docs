@@ -326,6 +326,12 @@ Inserting into partitioned Iceberg tables is supported. `DELETE FROM` is support
 
 Write operations require `s3:PutObject` on the target table's S3 prefix in addition to the read permissions listed above. When the catalog is AWS Glue, writes also require `glue:UpdateTable` on the target table, its database, and the catalog to commit the new table snapshot. See [Write IAM Permissions](#write-iam-permissions). For more details, see [Data Ingestion](../../features/data-ingestion).
 
+## When the S3 endpoint cannot be reached
+
+When `iceberg_s3_endpoint` is set, Spice checks that its host resolves and accepts a connection before it sets up the catalog. When the check fails, for example during a network outage or while the object store restarts, Spice retries setting up the catalog, and its tables answer queries once the endpoint answers, without a restart. A value that is not a URL, or that names no host, is a configuration error, and the catalog does not load until the value is fixed.
+
+In v2.4.x and earlier, an unreachable endpoint was reported as a configuration error, and a catalog that started during an outage stayed unavailable until Spice restarted.
+
 ## Tables That Fail to Load
 
 A table or namespace that fails to load does not fail the catalog. The catalog loads each namespace and table on its own, leaves out one that fails, and registers the rest:

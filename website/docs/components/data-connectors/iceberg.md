@@ -128,6 +128,17 @@ SELECT COUNT(*) FROM transactions;
 | `iceberg_metadata_path`        | The Iceberg metadata file to read the table from, as a path relative to the table root in `from` (for example, `/metadata/00003-8f2c.metadata.json`) or as a full URL. When set, the table is read from exactly this file. A version hint file, such as `/metadata/version-hint.text`, is read on every query instead and is used to find the current metadata file, as described in [Find the current metadata file](#find-the-current-metadata-file). Applies only when `from` is a `file://`, `s3://`, `s3a://`, `gs://`, or `gcs://` table root. See [Pin a metadata file](#pin-a-metadata-file). |
 | `metadata_path`                | Deprecated. Use `iceberg_metadata_path`. Still accepted with its earlier meaning: the value is used as given, so it must be the full path to the metadata file, and a deprecation warning is logged. |
 
+## When the S3 endpoint cannot be reached
+
+When `iceberg_s3_endpoint` is set, Spice checks that its host resolves and accepts a connection before it sets up the dataset's table. When the check fails, for example during a network outage or while the object store restarts, Spice treats it as a connection failure and retries:
+
+- A dataset that starts during the outage retries its setup and becomes ready once the endpoint answers, without a restart.
+- An accelerated dataset whose refresh fails during the outage keeps serving its existing acceleration and logs a warning that it failed to connect to the source, then refreshes once the endpoint answers.
+
+A value that is not a URL, or that names no host, is a configuration error, and the dataset does not load until the value is fixed.
+
+In v2.4.x and earlier, an unreachable endpoint was reported as a configuration error too: a dataset that started during an outage stayed unavailable until Spice restarted, and an accelerated dataset logged an error saying it would not refresh until its configuration was fixed.
+
 ## Authentication
 
 Authentication to the Iceberg catalog. Supported methods include:
