@@ -252,8 +252,11 @@ Data points that cannot be written — a metric with no matching writable datase
 | ------ | -------- |
 | No data points rejected | Success. |
 | Some data points rejected | Success with `ExportMetricsPartialSuccess`, carrying `rejected_data_points` and the message `Some data points were rejected`. |
+| A write to a metric's dataset failed and the export stored nothing | Fails with `UNAVAILABLE` (HTTP `503`) and the message `Failed to write OpenTelemetry metrics to a dataset; retry the export`. |
 | Every data point rejected | Fails with `INVALID_ARGUMENT` and the message `All data points were rejected`. |
 | No data points at all (e.g. only metrics carrying no data) | Success — nothing was rejected. |
+
+A write that fails, for example while the dataset's storage is unavailable or its writer lease is late to renew, is not a fault of the data, so the export fails with `UNAVAILABLE` and the exporter retries it. That holds only when the export stored nothing: when another metric of the same export was written, or the metrics store took the export, the failed data points are counted as rejected, as the table shows, because a retry would store the written data points a second time. In v2.4.x and earlier, an export whose every per-metric write failed got `INVALID_ARGUMENT` (HTTP `400`), which exporters do not retry, so its data points were lost.
 
 A metric whose existing table has more than one column of the same name (Arrow permits duplicate field names, so an attribute sharing a name with one of the metric's value columns can produce one) can never be matched by a new batch. Rather than warning on every export, the ingest fails the export with an error naming the metric, the duplicated column, and the remedy: drop and recreate that metric's dataset.
 
