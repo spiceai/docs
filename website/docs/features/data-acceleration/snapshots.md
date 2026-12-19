@@ -94,6 +94,28 @@ Another running instance uses SPICE_INSTANCE_ID 'spice-1' at state location 's3:
 
 A process takes its own identity's lease over this way at most once per lease, the first time it decides on that lease, so two processes with one identity do not take the lease back and forth. A restarted pod keeps its identity but runs as a new process, so after its previous process was killed, it takes over the lease that process held and writes at once. Uploads that the earlier process makes before it learns of the takeover are named by no commit, and the [orphan sweep](#unfinished-uploads-and-orphaned-files) removes them. Snapshot writer leases still wait for the lease to lapse, as [Several instances creating one dataset's snapshots](#several-instances-creating-one-datasets-snapshots) describes.
 
+An instance that stops gracefully hands back the writer leases it holds once its connections have drained and its accelerations have closed, so the writes and compactions they finish land under its own lease first. Each dataset is handed over at a commit boundary, and another instance sharing the state location takes it over at its next lease renewal instead of waiting for the lease to lapse. The hand-back gets what remains of [`runtime.shutdown_timeout`](../../reference/spicepod/runtime.md#runtimeshutdown_timeout) after those steps, so a slow drain can leave it no time, and the other instances then take the datasets over only once the leases lapse. The instance logs one line that names the datasets it released:
+
+```text
+Released writing of 2 Cayenne datasets ('customers', 'orders') for shutdown, so another instance sharing the state location can take over.
+```
+
+A change that reaches a dataset after the instance has handed it back for shutdown is refused with `Dataset 'orders' (cayenne) accepts no change because this instance is shutting down.` When a lease cannot be handed back, Spice logs a warning, and another instance takes the dataset over only once the lease expires:
+
+```text
+Failed to hand back writing of 2 Cayenne datasets ('customers', 'orders') for shutdown, so another instance sharing the state location takes over only once this instance's lease expires. Cause: <error>
+```
+
+A hand-back that runs out of shutdown time logs a separate warning that begins `Shutdown gave up handing writing of shared accelerations to other instances`.
+
+An [accelerated view](../views/index.md) on the state location has a writer the same way a dataset does. The instance that writes the view refreshes it, and every other instance serves the writer's commits and runs no refresh. An instance that takes the view's writer lease over reopens the view from its committed state and starts its refresh schedule, while the earlier table keeps answering queries until the reopen completes. A reopen that fails, for example because the view's source cannot be reached, is retried every 15 seconds.
+
+Only the instance that writes the state location's dataset registry adds a dataset to it. An instance that loads a dataset the location does not hold yet waits for that instance to create it while the registry keeps gaining datasets, as it does when instances start together with one Spicepod. About 10 seconds after the wait began or the registry last gained a dataset, and at most 2 minutes after the wait began, it asks for the registry's lease, and creates the dataset itself once the holder hands the lease over at its next renewal. So a rolling update that adds a dataset completes even though the instances still running the previous Spicepod never load it. When the dataset is neither created nor handed over in time, it fails to load with this error:
+
+```text
+Dataset 'orders' (cayenne) is not in the state location '<location>' yet, and instance 'spice-0' writes the location's dataset registry and did not hand it to this instance, so this instance cannot create the dataset. Check that instance 'spice-0' is running and can reach the state location, then retry loading the dataset. See: https://spiceai.org/docs/reference/spicepod/runtime#runtimestate
+```
+
 ### How current replica reads are
 
 An instance that does not write a dataset (a replica) reuses a view of the dataset that it confirmed against the dataset's head within the last second by default, instead of reading the head from the object store before every query. So a write that one instance acknowledged can be missing from another instance's results for up to that long. The bound is the same one a read-only `refresh_mode: changes` dataset uses, including its tighter bound under a `target_freshness` goal (see [Visibility of applied changes](../../components/data-accelerators/cayenne/index.md#visibility-of-applied-changes)): set the `CAYENNE_SCAN_VIEW_FRESHNESS_MS` environment variable to `0` to read the head on every scan. An instance always sees its own acknowledged writes.
