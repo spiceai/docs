@@ -94,17 +94,19 @@ Another running instance uses SPICE_INSTANCE_ID 'spice-1' at state location 's3:
 
 A process takes its own identity's lease over this way at most once per lease, the first time it decides on that lease, so two processes with one identity do not take the lease back and forth. A restarted pod keeps its identity but runs as a new process, so after its previous process was killed, it takes over the lease that process held and writes at once. Uploads that the earlier process makes before it learns of the takeover are named by no commit, and the [orphan sweep](#unfinished-uploads-and-orphaned-files) removes them. Snapshot writer leases still wait for the lease to lapse, as [Several instances creating one dataset's snapshots](#several-instances-creating-one-datasets-snapshots) describes.
 
-An instance that stops gracefully hands back the writer leases it holds before the rest of its shutdown. Each dataset commits the changes it accepted and stops writing, and another instance sharing the state location takes it over at its next lease renewal instead of waiting for the lease to lapse. The instance logs one line that names the datasets it released:
+An instance that stops gracefully hands back the writer leases it holds once its connections have drained and its accelerations have closed, so the writes and compactions they finish land under its own lease first. Each dataset is handed over at a commit boundary, and another instance sharing the state location takes it over at its next lease renewal instead of waiting for the lease to lapse. The hand-back gets what remains of [`runtime.shutdown_timeout`](../../reference/spicepod/runtime.md#runtimeshutdown_timeout) after those steps, so a slow drain can leave it no time, and the other instances then take the datasets over only once the leases lapse. The instance logs one line that names the datasets it released:
 
 ```text
 Released writing of 2 Cayenne datasets ('customers', 'orders') for shutdown, so another instance sharing the state location can take over.
 ```
 
-A change that reaches the instance after its shutdown starts is refused with `Dataset 'orders' (cayenne) accepts no change because this instance is shutting down.` When a lease cannot be handed back, Spice logs a warning, and another instance takes the dataset over only once the lease expires:
+A change that reaches a dataset after the instance has handed it back for shutdown is refused with `Dataset 'orders' (cayenne) accepts no change because this instance is shutting down.` When a lease cannot be handed back, Spice logs a warning, and another instance takes the dataset over only once the lease expires:
 
 ```text
 Failed to hand back writing of 2 Cayenne datasets ('customers', 'orders') for shutdown, so another instance sharing the state location takes over only once this instance's lease expires. Cause: <error>
 ```
+
+A hand-back that runs out of shutdown time logs a separate warning that begins `Shutdown gave up handing writing of shared accelerations to other instances`.
 
 An [accelerated view](../views/index.md) on the state location has a writer the same way a dataset does. The instance that writes the view refreshes it, and every other instance serves the writer's commits and runs no refresh. An instance that takes the view's writer lease over reopens the view from its committed state and starts its refresh schedule, while the earlier table keeps answering queries until the reopen completes. A reopen that fails, for example because the view's source cannot be reached, is retried every 15 seconds.
 
