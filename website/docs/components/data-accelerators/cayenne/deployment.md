@@ -123,6 +123,8 @@ Each CDC apply series carries a `dataset` label. A series whose description name
 | `cayenne_scan_listing_table_cache_entries` | Gauge | entries | Number of entries in the scan `ListingTable` cache. Cleared on snapshot change (compaction/sort/overwrite). |
 | `cayenne_listing_fence_wait_duration_ms` | Histogram | ms | Time spent waiting on listing-fence reads during scans. |
 | `cayenne_listing_scan_duration_ms` | Histogram | ms | Duration of listing-table scans. |
+| `cayenne_scan_files_listed_total` | Counter | files | Vortex data files a scan considered at listing time, before footer-statistics pruning, by `table`. |
+| `cayenne_scan_files_pruned_total` | Counter | files | Vortex data files a scan skipped at listing time because their footer min/max statistics rule out the filter, by `table`. The ratio of pruned to listed files shows how well the table's layout serves its filters. |
 
 ### Write & Compaction Metrics
 
