@@ -21,7 +21,7 @@ For most users, this change will be transparent. However, there are a few cases 
 
 ### Building a custom Docker image based on v1.3.0
 
-Since v1.3.0, a custom Docker image that installs additional dependencies requires copying the `spiced` binary from the `spiceai/spiceai` image into an image whose glibc is 2.39 or later, such as `debian:trixie-slim`, the base of the `spiceai/spiceai` image. Debian 12 (`bookworm`) ships an older glibc and cannot run it. See [System Requirements](../../reference/system_requirements.md#linux-distribution-support). This approach can also be used to restore the previous behavior of including standard Linux tools like `bash`.
+Since v1.3.0, a custom Docker image that installs additional dependencies requires copying the `spiced` binary from the `spiceai/spiceai` image into an image whose glibc is 2.39 or later, such as `debian:trixie-slim`, the Debian release the `spiceai/spiceai` image copies its system libraries from. The image itself is built `FROM scratch`, so it has no shell or package manager to install into. Debian 12 (`bookworm`) ships an older glibc and cannot run it. See [System Requirements](../../reference/system_requirements.md#linux-distribution-support). This approach can also be used to restore the previous behavior of including standard Linux tools like `bash`.
 
 ```dockerfile
 FROM debian:trixie-slim
