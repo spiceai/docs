@@ -17,7 +17,7 @@ A custom Docker image and a Kubernetes deployment that does not use the Spice He
 
 ### Building a custom Docker image
 
-A custom Docker image that installs additional dependencies requires copying the `spiced` binary from the `spiceai/spiceai` image into an image whose glibc is 2.39 or later, such as `debian:trixie-slim`, the base of the `spiceai/spiceai` image. Debian 12 (`bookworm`) ships an older glibc and cannot run it. See [System Requirements](../../reference/system_requirements.md#linux-distribution-support).
+A custom Docker image that installs additional dependencies requires copying the `spiced` binary from the `spiceai/spiceai` image into an image whose glibc is 2.39 or later, such as `debian:trixie-slim`, the Debian release the `spiceai/spiceai` image copies its system libraries from. The image itself is built `FROM scratch`, so it has no shell or package manager to install into. Debian 12 (`bookworm`) ships an older glibc and cannot run it. See [System Requirements](../../reference/system_requirements.md#linux-distribution-support).
 
 ```dockerfile
 FROM debian:trixie-slim
