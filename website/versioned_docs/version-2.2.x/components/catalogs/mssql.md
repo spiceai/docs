@@ -97,6 +97,14 @@ catalogs:
 The MSSQL Catalog Connector supports SQL Server authentication (SQL Login and Password) only. Windows Authentication and Azure Active Directory authentication are not currently supported.
 :::
 
+## Limitations
+
+- The catalog discovers schemas and tables in one database: the database the connection opens. That is `mssql_database`, or `Database` in `mssql_connection_string`, and the login's default database when neither is set. To query tables in another database on the same server, add a second catalog for that database.
+- The schemas `INFORMATION_SCHEMA`, `sys`, and `guest` are skipped, and so is every schema whose name starts with `db_`, the prefix of the SQL Server fixed database role schemas such as `db_owner`. A user schema whose name starts with `db_` is skipped too, and its tables are not registered even when `include` matches them.
+- Only base tables and views are registered: the objects whose `TABLE_TYPE` in [`INFORMATION_SCHEMA.TABLES`](https://learn.microsoft.com/en-us/sql/relational-databases/system-information-schema-views/tables-transact-sql) is `BASE TABLE` or `VIEW`. Synonyms are not registered.
+- A table whose schema Spice cannot read is skipped, and a warning that names the table is logged. The catalog's other tables still register.
+- Column types are mapped as the [Microsoft SQL Server Data Connector](../data-connectors/mssql) maps them, and its limitations apply to catalog tables too.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores#using-secrets).
