@@ -59,3 +59,11 @@ models:
 ```
 
 See [Anthropic Model Names](https://platform.claude.com/docs/en/about-claude/models/overview) for a list of supported model names.
+
+## Limitations
+
+- **Text content only.** A `user` message part of type `image_url`, `input_audio`, or `file` fails with HTTP `400` and `invalid args: Image URL not supported`, `invalid args: Input Audio not supported`, or `invalid args: File content not supported`.
+- **`tool_choice: "none"` does not prevent tool calls.** Spice sends the request's tools to Anthropic without a `tool_choice`, and Anthropic's default for a request that offers tools is `auto`, so the model can still return tool calls. This applies to streamed and non-streamed requests. To get a response without tool calls, leave `tools` out of the request.
+- **`response_format: {"type": "json_object"}` is ignored.** Spice sends the request without an output format and logs `Anthropic does not support arbitrary JSON object response format` on the runtime, so the response is not constrained to JSON. Use `{"type": "json_schema", ...}` instead: Spice sends its `schema` to Anthropic as a JSON schema output format.
+- **Some OpenAI request fields are not sent.** `n`, `seed`, `frequency_penalty`, `presence_penalty`, and `logit_bias` have no Anthropic equivalent. Spice drops them without an error, and a response always has one choice, whatever `n` asks for.
+- **`reasoning_effort` is sent as Anthropic's `effort` in three levels.** `minimal` and `low` are sent as `low`, `medium` as `medium`, and `high` and `xhigh` as `high`. `none` sends no effort.
