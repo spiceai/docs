@@ -136,6 +136,15 @@ models:
       bedrock_trace: enabled
 ```
 
+## Limitations
+
+- **Loading the model sends an inference request.** To check the model, Spice sends one Converse request to it when the model loads, with the message `ping.` and a limit of 100 tokens. It is a real request, billed by AWS like any other. Bedrock models load one at a time, so each one adds the latency of one request to startup.
+- **A model that fails to load is not retried.** When Bedrock is unreachable at startup, the model fails to load once: `/v1/ready` reports `not ready`, and stays so after Bedrock becomes reachable, until Spice restarts.
+- **Chat requests are limited per model, and the limits are fixed.** Spice sends at most 40 `/v1/chat/completions` requests at a time to each Bedrock model, and after a burst of about 750 requests, about 750 a minute. Further requests wait. `max_concurrency` and `requests_per_minute_limit` do not change these limits for chat requests.
+- **Some Chat Completions fields are not sent.** Spice sends `max_completion_tokens`, `temperature`, `top_p`, and `stop`, as described in [Model Parameters](#model-parameters). Fields the Converse API has no place for are left out without an error, among them `n`, `seed`, `presence_penalty`, `frequency_penalty`, `logprobs`, `logit_bias`, and `user`, so a request with `n: 3` returns one choice.
+- **Messages are sent as text only.** Spice sends the text parts of a user message and leaves out its image parts without an error, so a model never sees an image in a request.
+- **A guardrail needs both its identifier and its version.** A model with `bedrock_guardrail_identifier` but no `bedrock_guardrail_version` loads and sends requests without a guardrail, and Spice logs no warning.
+
 ## Authentication
 
 If AWS credentials are not explicitly provided in the configuration, the connector will automatically load credentials from the following sources in order.
