@@ -15,8 +15,10 @@ tags:
 
 ### Install
 
+Install the latest tagged [gospice release](https://github.com/spiceai/gospice/releases):
+
 ```shell
-go get github.com/spiceai/gospice/v8@latest
+go get github.com/spiceai/gospice/v9@latest
 ```
 
 ### Connect to Spice Runtime
@@ -24,7 +26,7 @@ go get github.com/spiceai/gospice/v8@latest
 Import the package:
 
 ```go
-import "github.com/spiceai/gospice/v8"
+import "github.com/spiceai/gospice/v9"
 ```
 
 Create a `SpiceClient` using default configuration:
