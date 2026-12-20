@@ -38,6 +38,14 @@ models:
       openai_responses_tools: web_search
 ```
 
+## Limitations
+
+- **Set `azure_api_version`.** Spice has no default API version: a model without `azure_api_version` sends every request with an empty `api-version` query parameter.
+- **Loading the model sends an inference request.** To check the deployment, Spice sends one request to it when the model loads: a chat completion with the message `Respond with 'ok'` and a limit of 300 tokens, or a Responses API request with the same message for a model with `responses_api: enabled`. It is a real request, billed by Azure like any other.
+- **A model that fails to load is not retried.** When the endpoint is unreachable as Spice starts, the model fails to load and stays unloaded after the endpoint recovers: `/v1/ready` reports `not ready` until Spice is restarted. Make sure the endpoint is reachable before Spice starts.
+- **Chat requests are limited per model.** Spice sends at most 4 `/v1/chat/completions` requests at a time to each Azure OpenAI model. Further requests wait. `max_concurrency` does not change this limit.
+- **`responses_api: enabled` drops some Chat Completions fields.** With `responses_api: enabled`, Spice translates each `/v1/chat/completions` request into a Responses API request. Fields that the Responses API does not have, such as `n` and `seed`, are left out without an error, so a request with `n: 2` returns one choice.
+
 Refer to the [Azure OpenAI Service models](https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/models) for more details on available models and configurations.
 
 Follow the [Azure OpenAI Models Cookbook](https://github.com/spiceai/cookbook/tree/trunk/azure_openai) to try Azure OpenAI models for vector-based search and chat functionalities with structured (taxi trips) and unstructured (GitHub files) data.
