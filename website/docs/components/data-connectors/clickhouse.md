@@ -168,7 +168,7 @@ datasets:
   - `optimize_uniq_to_count = 0`
   - `optimize_rewrite_aggregate_function_with_if = 0`
 
-  The ClickHouse user must be allowed to change settings. A user whose profile sets `readonly = 1` cannot.
+  The ClickHouse user must be allowed to change settings. A user whose profile sets `readonly = 1` cannot. For a read-only user, set `readonly = 2`, which permits reads and settings changes but no writes.
 - Spice sends a query, or part of one, to ClickHouse only where ClickHouse returns the same answer as Spice. The rest of the query runs in Spice on the rows ClickHouse returns. Results are unchanged, but ClickHouse sends more rows over the network. The parts that run in Spice include:
   - scalar functions outside a fixed set of math and string functions. The set includes `abs`, `ceil`, `floor`, `power`, `concat`, `coalesce`, `replace`, `ltrim` and `rtrim`;
   - aggregates other than `avg`, `count`, `min`, `max`, `sum`, `bit_and`, `bit_or` and `bit_xor`, and window functions other than those aggregates and `rank`, `dense_rank` and `row_number`;
