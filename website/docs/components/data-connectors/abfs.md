@@ -79,7 +79,7 @@ The dataset name cannot be a [reserved keyword](../../reference/spicepod/keyword
 | `abfs_proxy_excludes`       | A list of hosts to exclude from proxy connections                                                                                                   |
 | `abfs_disable_tagging`      | Disable tagging objects. Use this if your backing store doesn't support tags                                                                        |
 | `allow_http`                | Allow insecure HTTP connections                                                                                                                     |
-| `client_timeout`            | Optional. Timeout for Azure client operations.                                                                                                      |
+| `client_timeout`            | Accepted but not applied: each Azure request times out after 30 seconds whatever this value is. See [Limitations](#limitations).                    |
 | `abfs_versioning`           | Enable Azure blob versioning. Default: `disabled`                                                                                                   |
 | `hive_partitioning_enabled` | Enable partitioning using hive-style partitioning from the folder structure. Defaults to `false`                                                    |
 | `schema_source_path`        | Specifies the URL used to infer the dataset schema. Default to the most recently modified file                                                      |
@@ -213,6 +213,15 @@ datasets:
       abfs_client_id: ${ secrets:MY_CLIENT_ID }
       abfs_client_secret: ${ secrets:MY_CLIENT_SECRET }
 ```
+
+## Limitations
+
+- **Read-only.** Spice reads files from the container. It never writes, overwrites, or deletes blobs.
+- **No `refresh_mode: changes`.** ABFS datasets have no change feed. An accelerated dataset picks up new or changed files only when it refreshes, by listing the path again.
+- **Unchanged single files are read again.** An accelerated dataset whose `from` is a single file reads the whole file on every refresh, even when it has not changed. The S3 connector's [`refresh_skip`](./s3/deployment) has no ABFS equivalent.
+- **`client_timeout` has no effect.** Each Azure request times out after 30 seconds, whatever `client_timeout` is set to. `abfs_max_retries` and `abfs_retry_timeout` still apply, and limit how many times a timed-out request is retried and for how long.
+- **Azure environment variables apply to every dataset.** Spice reads `AZURE_*` environment variables, such as `AZURE_STORAGE_ENDPOINT` or `AZURE_STORAGE_ACCOUNT_KEY`, from its own environment and applies them to every ABFS dataset that does not set the matching parameter. A parameter in `params` takes precedence over the environment variable. Unset Azure variables that are meant for other tools before starting Spice.
+- **Unknown `abfs_versioning` values.** A value other than `enabled` or `disabled` logs a warning and falls back to `disabled`.
 
 ## Secrets
 

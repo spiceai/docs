@@ -117,6 +117,15 @@ catalogs:
       oracle_wallet: /path/to/wallet
 ```
 
+## Limitations
+
+- The catalog connects through the same Oracle client library as the [Oracle Data Connector](../data-connectors/oracle), so the Oracle Instant Client or Oracle Database Client libraries must be installed where Spice runs. See the data connector's [installation requirements](../data-connectors/oracle#installation-requirements).
+- Each Oracle user (schema owner) that the connecting user can see in `ALL_USERS` becomes a schema in the catalog. These Oracle-supplied accounts are skipped: `SYS`, `SYSTEM`, `OUTLN`, `DBSNMP`, `ORACLE_OCM`, `APPQOSSYS`, `WMSYS`, `EXFSYS`, `CTXSYS`, `ANONYMOUS`, `XDB`, `XS$NULL`, `MDSYS`, `OLAPSYS`, `ORDSYS`, `ORDDATA`, `ORDPLUGINS`, `SI_INFORMTN_SCHEMA`, `DVSYS`, `LBACSYS`, `GSMADMIN_INTERNAL`, `AUDSYS`, `DBSFWUSER`, `DIP`, `GSMCATUSER`, `GSMUSER`, `SYSBACKUP`, `SYSDG`, `SYSKM`, `SYSRAC`, `SYS$UMF`, `REMOTE_SCHEDULER_AGENT`, and `OJVMSYS`. Any other account, including one an Oracle option installs, is listed like a user schema. Set `include` to the schemas you need.
+- Schema, table, and column names keep the case Oracle stores them in, which is upper case for names created without quotes. `include` patterns are case-sensitive, so `HR.*` matches the `HR` schema and `hr.*` matches nothing. In SQL, quote the upper-case names, for example `SELECT "LAST_NAME" FROM my_oracle."HR"."EMPLOYEES"`.
+- Only tables and views are registered: the objects listed in `ALL_TABLES` and `ALL_VIEWS` for each schema. Synonyms are not registered.
+- A table whose schema Spice cannot read is skipped, and a warning that names the table is logged. The catalog's other tables still register.
+- Column types are mapped as the [Oracle Data Connector](../data-connectors/oracle#types) maps them, and its limitations apply to catalog tables too.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores#using-secrets).

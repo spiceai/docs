@@ -153,6 +153,13 @@ datasets:
       clickhouse_connection_string: tcp://my_user:${secrets:my_clickhouse_pass}@localhost:9000/my_database?connection_timeout=10000ms&secure=true
 ```
 
+## Limitations
+
+- The connector uses the ClickHouse native TCP protocol, which listens on port `9000` by default, or `9440` with TLS. The HTTP interface, on port `8123` or `8443`, is not supported.
+- A table with a column whose type is not listed in [Types](#types) does not load. Examples are `Int256`, `UInt256`, `JSON`, `Dynamic`, `Variant`, `AggregateFunction`, `SimpleAggregateFunction`, and geo types such as `Point`. The dataset fails with an `Unsupported Clickhouse type` error that names the type. Spice does not skip the column. To read the other columns, create a ClickHouse view that leaves the column out or casts it to a supported type, and use the view as the dataset.
+- A `Decimal` column with a precision above 18 does not read correctly ([spiceai/spiceai#15545](https://github.com/spiceai/spiceai/issues/15545)).
+- Queries use Spice SQL. ClickHouse-specific functions and ClickHouse user-defined functions cannot be called in a query on a ClickHouse dataset.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).

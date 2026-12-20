@@ -208,6 +208,16 @@ JOIN customers c ON t.customer_id = c.id
 JOIN products p ON t.product_id = p.id;
 ```
 
+## Limitations
+
+- **Read-only.** Spice reads files from the NFS export. It never writes, overwrites, or deletes files on the server.
+- **No `refresh_mode: changes`.** NFS datasets have no change feed. An accelerated dataset picks up new or changed files only when it refreshes, by listing the export path again.
+- **Files changed during a read.** Spice does not pin a read to one version of a file, because NFS gives it no version or ETag to check. When a file is overwritten while a query or a refresh is reading it, the result can mix data from the old and the new file. Write changed data to a new file name instead of overwriting a file in place.
+- **Unchanged single files are read again.** An accelerated dataset whose `from` is a single file reads the whole file on every refresh, even when it has not changed. The S3 connector's `refresh_skip` has no NFS equivalent.
+- **Reads are not streamed.** Spice reads each requested byte range of a file into memory in one piece before it processes any of it. A request that covers a whole large CSV or JSON file holds that file in memory at once.
+- **One mount per request.** Spice mounts the export again for every directory listing and every file read, and does not reuse the connection. Datasets with many small files spend much of their load time on mounts.
+- **No timeout setting.** `client_timeout` has no effect, as described under [Timeout Errors](#timeout-errors).
+
 ## Authentication and Access Control
 
 NFS relies on the server's export configuration for access control. The NFS server administrator must configure the export rules to grant read access to the host running Spice.

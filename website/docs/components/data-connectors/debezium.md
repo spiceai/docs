@@ -221,6 +221,17 @@ Any field other than `id`, `status`, and `data_json` is folded into `data_json` 
 
 :::
 
+## Limitations
+
+- **Kafka and JSON only.** `debezium_transport` accepts only `kafka`, and `debezium_message_format` accepts only `json`. Avro messages and schema registries are not supported. A dataset that sets another value fails to load.
+- **An acceleration holds only what the topic still holds.** When an acceleration starts from empty state, Spice reads the topic from its oldest retained offset. That happens on a dataset's first load, after its acceleration data is removed, and on every restart when the acceleration is not persisted (`mode: file`). Rows whose change events Kafka has already deleted under the topic's retention policy are missing from the acceleration. Before an acceleration starts from empty state, make sure the topic still holds each row's latest change, for example by enabling log compaction on the topic or by having Debezium take a new snapshot of the table.
+- **The topic of a persisted acceleration cannot change.** One dataset reads one topic. When `from` names a different topic than the one a persisted acceleration was built from, the dataset fails to load with `The topic has changed from <old> to <new>`. Rename the dataset, or remove its acceleration data so it starts from empty state.
+- **Some field types fail the whole dataset.** When a column's type comes from the change events' schema, a field of Kafka Connect type `int8` or `map`, or of type `struct` other than `io.debezium.data.VariableScaleDecimal` (such as Debezium's geometry types), fails the dataset with `Debezium field type <type> not supported yet`. The column is not skipped. Exclude the column in the Debezium connector, for example with `column.exclude.list`.
+- **Some field types fail each change event that carries them.** The dataset loads, but each change event that carries one of these values fails to decode and is skipped, as [Change Events That Fail to Decode](#change-events-that-fail-to-decode) describes:
+  - `io.debezium.time.Time` values;
+  - `org.apache.kafka.connect.data.Decimal` values with a precision above 38;
+  - arrays whose items are not strings, booleans, 16-, 32-, or 64-bit integers, or floating-point numbers.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
