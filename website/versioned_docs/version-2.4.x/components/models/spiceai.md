@@ -49,6 +49,13 @@ models:
 
 An API key is optional for a self-hosted Spice runtime, which may not have authentication enabled. The Spice.ai Cloud Platform always authenticates, so omitting `spiceai_api_key` when the endpoint resolves to the Cloud Platform is rejected at load time.
 
+## Limitations
+
+- **Loading the model sends a chat completion.** To check the endpoint, Spice sends one chat completion to the model when it loads (the message `Respond with 'ok'`, with a limit of 300 tokens). It is a real inference request, served by the endpoint like any other.
+- **A model that fails to load is not retried.** When the endpoint is unreachable, or rejects the API key, as Spice starts, the model fails to load and stays unloaded after the endpoint recovers: `/v1/ready` reports `not ready` until Spice is restarted. Make sure the endpoint is reachable before Spice starts.
+- **Chat Completions requests are forwarded as sent.** Spice replaces `model` with the model identifier from `from` and sends every other field unchanged, including `tools`, `tool_choice`, `n`, and `seed`. Which of them take effect depends on the model the endpoint serves.
+- **The Responses API is not served.** A `/v1/responses` request for a `spice.ai` model is refused with a `400`. Use `/v1/chat/completions` for this model.
+
 :::note
 
 The `spice.ai` model source serves large language models only. Support for loading and serving traditional machine learning (ONNX) models was removed in v2.2 — see [Machine Learning Models](../../features/machine-learning-models/index.md).
