@@ -155,6 +155,28 @@ datasets:
       clickhouse_connection_string: tcp://my_user:${secrets:my_clickhouse_pass}@localhost:9000/my_database?connection_timeout=10000ms&secure=true
 ```
 
+## Limitations
+
+- The connector uses the ClickHouse native TCP protocol, which listens on port `9000` by default, or `9440` with TLS. The HTTP interface, on port `8123` or `8443`, is not supported.
+- A table with a column whose type is not listed in [Types](#types) does not load. Examples are `Int256`, `UInt256`, `JSON`, `Dynamic`, `Variant`, `AggregateFunction`, `SimpleAggregateFunction`, and geo types such as `Point`. The dataset fails with an `Unsupported Clickhouse type` error that names the type. Spice does not skip the column. To read the other columns, create a ClickHouse view that leaves the column out or casts it to a supported type, and use the view as the dataset.
+- A `Decimal` column with a precision above 18 returns an error when queried ([spiceai/spiceai#15545](https://github.com/spiceai/spiceai/issues/15545)).
+- Queries use Spice SQL. ClickHouse-specific functions and ClickHouse user-defined functions cannot be called in a query on a ClickHouse dataset.
+- So that results follow standard SQL semantics, Spice sets the following ClickHouse settings on every query:
+  - `join_use_nulls = 1`
+  - `union_default_mode = 'DISTINCT'`
+  - `aggregate_functions_null_for_empty = 1`
+  - `optimize_uniq_to_count = 0`
+  - `optimize_rewrite_aggregate_function_with_if = 0`
+
+  The ClickHouse user must be allowed to change settings. A user whose profile sets `readonly = 1` cannot. For a read-only user, set `readonly = 2`, which permits reads and settings changes but no writes.
+- Spice sends a query, or part of one, to ClickHouse only where ClickHouse returns the same answer as Spice. The rest of the query runs in Spice on the rows ClickHouse returns. Results are unchanged, but ClickHouse sends more rows over the network. The parts that run in Spice include:
+  - scalar functions outside a fixed set of math and string functions. The set includes `abs`, `ceil`, `floor`, `power`, `concat`, `coalesce`, `replace`, `ltrim` and `rtrim`;
+  - aggregates other than `avg`, `count`, `min`, `max`, `sum`, `bit_and`, `bit_or` and `bit_xor`, and window functions other than those aggregates and `rank`, `dense_rank` and `row_number`;
+  - `IN` and `EXISTS` subqueries, scalar subqueries, `IS TRUE` and the other truth-value tests, `TRY_CAST`, `GROUPING SETS`, `ROLLUP`, `CUBE` and `UNNEST`;
+  - joins other than inner, left, right and full joins on equality conditions;
+  - expressions whose result is a `Decimal` with a precision above 18;
+  - on `Enum8`, `Enum16`, `UUID`, `IPv4` and `IPv6` columns: sorting, range comparisons, `BETWEEN`, `LIKE`, `min` and `max`. ClickHouse orders these types by their stored value, not their text.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
