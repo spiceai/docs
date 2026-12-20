@@ -100,6 +100,13 @@ catalogs:
       mysql_sslmode: required
 ```
 
+## Limitations
+
+- The catalog discovers tables in every database the connection user can see, except the MySQL system databases `information_schema`, `mysql`, `performance_schema`, and `sys`. `mysql_db`, or the database in `mysql_connection_string`, sets the connection's default database and does not limit which databases are discovered. To register tables from specific databases only, set `include`, for example `my_database.*`.
+- Only base tables and views are registered: the objects whose `TABLE_TYPE` in [`INFORMATION_SCHEMA.TABLES`](https://dev.mysql.com/doc/refman/8.4/en/information-schema-tables-table.html) is `BASE TABLE` or `VIEW`.
+- A table whose schema Spice cannot read is skipped, and a warning that names the table is logged. The catalog's other tables still register.
+- Column types are mapped as the MySQL Data Connector maps them, and its limitations apply to catalog tables too. See [Types](../data-connectors/mysql/index.md#types) and [Limitations](../data-connectors/mysql/index.md#limitations).
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores#using-secrets).

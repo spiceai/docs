@@ -49,6 +49,13 @@ models:
 
 An API key is optional for a self-hosted Spice runtime, which may not have authentication enabled. The Spice.ai Cloud Platform always authenticates, so omitting `spiceai_api_key` when the endpoint resolves to the Cloud Platform is rejected at load time.
 
+## Limitations
+
+- **Loading the model sends a chat completion.** To check the endpoint, Spice sends one chat completion to the model when it loads (the message `Respond with 'ok'`, with a limit of 300 tokens). It is a real inference request, served by the endpoint like any other.
+- **A model loads only once the endpoint answers.** When the endpoint is unreachable, or rejects the API key, the model fails to load: `/v1/ready` reports `not ready`, and a request to the model returns an error that names the cause. The model is still listed by `/v1/models`. Spice retries the load, and serves the model as soon as a retry succeeds.
+- **Chat Completions requests are forwarded as sent.** Spice replaces `model` with the model identifier from `from` and sends every other field unchanged, including `tools`, `tool_choice`, `response_format`, `n`, `seed`, `logprobs`, `reasoning_effort`, and image parts. Which of them take effect depends on the model the endpoint serves.
+- **The Responses API is served by translation.** Spice answers `/v1/responses` by translating each request into a chat completion for the endpoint, even when the endpoint serves `/v1/responses` itself. Requests that use `previous_response_id`, `conversation`, `background: true`, or `input_file` content are refused with a `400` that names the field. Hosted tools, such as `web_search`, are left out of the request: the response is returned without them, and the runtime logs a warning. To use the stored state or hosted tools of the Responses API, use a model whose provider serves it natively (`from: openai`, `from: azure`, or `from: xai`).
+
 :::note
 
 The `spice.ai` model source serves large language models only. Support for loading and serving traditional machine learning (ONNX) models was removed in v2.2 — see [Machine Learning Models](../../features/machine-learning-models/index.md).

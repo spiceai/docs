@@ -214,6 +214,14 @@ datasets:
       hive_partitioning_enabled: true
 ```
 
+## Limitations
+
+- **Read-only.** Spice reads objects from GCS. It never writes, overwrites, or deletes objects in the bucket.
+- **No `refresh_mode: changes`.** GCS datasets have no change feed. An accelerated dataset picks up new or changed objects only when it refreshes, by listing the bucket path again.
+- **Objects replaced during a read.** Spice does not pin a read to one object generation. When an object is overwritten while a query or a refresh is reading it, the result can mix data from the old and the new object. Write changed data under a new object name instead of overwriting an object in place.
+- **Unchanged single files are downloaded again.** An accelerated dataset whose `from` is a single object downloads the whole object on every refresh, even when it has not changed. The S3 connector's `refresh_skip` has no GCS equivalent.
+- **No authentication parameter does not mean anonymous access.** When none of the [authentication parameters](#authentication-parameters) is set, Spice still looks for credentials: the `GOOGLE_SERVICE_ACCOUNT`, `GOOGLE_SERVICE_ACCOUNT_KEY`, and `GOOGLE_APPLICATION_CREDENTIALS` environment variables, then the `gcloud` application default credentials file, then the Compute Engine metadata server. Outside Google Cloud with none of these, requests fail. To read a public bucket, set `gcs_skip_signature: true`.
+
 ## Secrets
 
 Spice integrates with multiple [secret stores](../secret-stores) to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores).
