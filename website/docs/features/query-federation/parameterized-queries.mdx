@@ -68,7 +68,7 @@ with connect("grpc://127.0.0.1:50051") as conn:
 The [gospice](https://github.com/spiceai/gospice) SDK (v8+) provides `SqlWithParams()` for parameterized queries:
 
 ```go
-import "github.com/spiceai/gospice/v8"
+import "github.com/spiceai/gospice/v9"
 
 spice := gospice.NewSpiceClient()
 defer spice.Close()
@@ -235,7 +235,7 @@ For precise control over Arrow types, SDKs provide typed parameter constructors:
   <TabItem value="go" label="Go" default>
 
 ```go
-import "github.com/spiceai/gospice/v8"
+import "github.com/spiceai/gospice/v9"
 
 reader, err := spice.SqlWithParams(
     ctx,
