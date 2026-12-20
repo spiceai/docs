@@ -89,6 +89,14 @@ catalogs:
       snowflake_private_key_passphrase: ${secrets:SNOWFLAKE_KEY_PASSPHRASE}
 ```
 
+## Limitations
+
+- Every schema in the database except `INFORMATION_SCHEMA` is discovered. Spice lists the tables of each schema with its own query against the database's `INFORMATION_SCHEMA`, whether or not `include` selects any of them, and filters the results afterwards. If the tables of any schema cannot be listed, the catalog fails to load.
+- Schema, table, and column names keep the case Snowflake stores them in, which is upper case for names created without quotes. `include` patterns are case-sensitive, so `MY_SCHEMA.*` matches the `MY_SCHEMA` schema and `my_schema.*` matches nothing. Names in Spice SQL are case-sensitive too, so write them in the stored case, for example `SELECT "L_ORDERKEY" FROM my_snowflake.TPCH_SF1.LINEITEM`.
+- Only base tables and views are registered: the objects whose `TABLE_TYPE` in `INFORMATION_SCHEMA.TABLES` is `BASE TABLE` or `VIEW`. Materialized views, external tables, and other table types are not registered.
+- A table whose schema Spice cannot read is skipped, and a warning that names the database, schema, and table is logged. The catalog's other tables still register.
+- Column types are mapped as the [Snowflake Data Connector](../data-connectors/snowflake) maps them, and its limitations apply to catalog tables too.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores#using-secrets).
