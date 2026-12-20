@@ -243,6 +243,18 @@ datasets:
       refresh_check_interval: 1h
 ```
 
+## Limitations
+
+- **FTP has no encryption.** `ftp://` datasets connect in plain text. FTPS (FTP over TLS) is not supported. Use SFTP when credentials or data cross an untrusted network.
+- **FTP uses passive mode only.** Spice opens each data connection to the server in passive mode (`PASV`). Active mode is not supported, so the server and any firewall between it and Spice must accept passive data connections from Spice.
+- **FTP servers must support `SIZE` and `MDTM`.** Spice reads each file's size and modification time with these commands. A server that rejects them for a file cannot serve that file.
+- **FTP skips a directory it cannot list.** When Spice cannot list a directory, or cannot read the size or modification time of a file in it, Spice logs the warning `Failed to list directory <path>: <error>` and loads the dataset without that directory's files. When a dataset has fewer rows than expected, look for this warning.
+- **FTP lists large directory trees slowly.** Spice lists one directory at a time, on a new connection for each directory, and sends several commands for each file. A directory with many files or subdirectories can take a long time to load and refresh.
+- **SFTP accepts password authentication only.** `sftp_user` and `sftp_pass` are the only credentials. Public-key and keyboard-interactive authentication are not supported.
+- **SFTP does not verify the server.** Spice accepts any host key the server presents and then sends the password. A host that intercepts the connection receives the password. Connect only over a network you trust, for example a private network or a VPN.
+- **Read-only.** Spice reads files from the server. It never writes, moves, or deletes files there.
+- **Each read is held in memory.** Spice downloads the part of a file that a query reads into memory before it processes it. A query over a large file needs memory for that file.
+
 ## Secrets
 
 Spice integrates with multiple secret stores for secure credential management. Store FTP/SFTP credentials in a secret store and reference them using the `${secrets:key}` syntax.
