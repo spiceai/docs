@@ -42,6 +42,14 @@ models:
       openai_responses_tools: web_search
 ```
 
+## Limitations
+
+- **Set `azure_api_version`.** Spice has no default API version: a model without `azure_api_version` sends every request with an empty `api-version` query parameter.
+- **Loading the model sends an inference request.** To check the deployment, Spice sends one request to it when the model loads: a chat completion with the message `Respond with 'ok'` and a limit of 300 tokens, or a Responses API request with the same message for a model with `responses_api: enabled`. It is a real request, billed by Azure like any other.
+- **A model loads only once the endpoint answers.** When the endpoint is unreachable, the model fails to load: `/v1/ready` reports `not ready`, and a request to the model returns an error that names the cause. Spice retries the load, and serves the model as soon as a retry succeeds.
+- **Chat and Responses requests are limited per model.** Spice sends at most 4 `/v1/chat/completions` or `/v1/responses` requests at a time to each Azure OpenAI model, and after a burst of 500 requests, at most 500 a minute. Further requests wait. `max_concurrency` and `requests_per_minute_limit` do not change these limits: they apply to the [`ai` SQL function](../../reference/sql/ai.md) and the [decision functions](../../features/large-language-models/decisions.md) only.
+- **`responses_api: enabled` drops some Chat Completions fields.** With `responses_api: enabled`, Spice translates each `/v1/chat/completions` request into a Responses API request. Fields that the Responses API does not have are left out without an error, among them `n`, `stop`, `seed`, `logprobs`, `logit_bias`, `presence_penalty`, and `frequency_penalty`, so a request with `n: 2` returns one choice. With `responses_api: disabled`, the default, every field is forwarded as sent.
+
 ## Workload Identity Federation
 
 An Azure OpenAI model can authenticate with [Microsoft Entra workload identity federation](https://learn.microsoft.com/entra/workload-id/workload-identity-federation) instead of an API key or an Entra token. Spice exchanges the identity token that the platform gives the workload, such as a GitHub Actions OIDC token or a Kubernetes service account token, for a Microsoft Entra access token, and exchanges again before each access token expires, so no Azure OpenAI API key or Entra token is stored with Spice. The same parameters apply to `/v1/chat/completions`, `/v1/responses`, and [Azure OpenAI embedding models](../embeddings/azure.md).
