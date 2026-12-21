@@ -65,7 +65,13 @@ On a dataset with `refresh_mode: changes`, the built-in index removes a deleted 
 Full text search removes a deleted row's document by its `row_id` column(s) `id`, which the change stream's keys do not include. Set `row_id` to the dataset's primary key. See: https://spiceai.org/docs/features/search/full-text
 ```
 
-In vNext, SQL `INSERT`, `UPDATE`, `DELETE`, and `TRUNCATE` statements on a writable accelerated dataset (`access: read_write` with [`acceleration.write_mode: acceleration`](../../reference/spicepod/datasets.md#accelerationwrite_mode)) update the built-in index in the same statement, so `text_search` and `/v1/search` reflect the change without a restart. When the write commits but updating the index fails, the statement returns the error, and the next write to the dataset rebuilds the index from the acceleration. With `write_mode: write_through`, the write goes to the source and reaches the acceleration and its index through the refresh, as any source change does. `write_mode: write_back` does not update the index on these statements. In v2.5.0-rc.1 and earlier, these statements do not update the index, so searches can return deleted rows and miss inserted or updated ones until the index is rebuilt, as it is on every start with the default `index_store: memory`.
+In vNext, SQL `INSERT`, `UPDATE`, `DELETE`, and `TRUNCATE` statements on a writable accelerated dataset (`access: read_write` with [`acceleration.write_mode: acceleration`](../../reference/spicepod/datasets.md#accelerationwrite_mode)) update the built-in index in the same statement, so `text_search` and `/v1/search` reflect the change without a restart. A statement inside an explicit `BEGIN ... COMMIT` transaction is refused on such a dataset, because its index would be updated before the transaction commits:
+
+```text
+Transactional DML on dataset 'docs' is not supported while external search indexes are attached; run DML outside an explicit transaction.
+```
+
+Run these statements outside an explicit transaction. When the write commits but updating the index fails, the statement returns the error, and the next write to the dataset rebuilds the index from the acceleration. With `write_mode: write_through`, the write goes to the source and reaches the acceleration and its index through the refresh, as any source change does. `write_mode: write_back` does not update the index on these statements. In v2.5.0-rc.1 and earlier, these statements, inside or outside a transaction, do not update the index, so searches can return deleted rows and miss inserted or updated ones until the index is rebuilt, as it is on every start with the default `index_store: memory`.
 
 ### Index Storage
 
