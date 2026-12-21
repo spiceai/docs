@@ -143,5 +143,10 @@ Computing `created_at` and `updated_at` walks the reference's commit history onc
 - `max_files` stops the tree walk once that many files have matched, so later files are not returned. No error is raised when the limit is reached.
 - Filters on `path`, `name`, `sha`, and `version` are applied after the tree walk; they do not reduce the files the connector reads. Use `include` to limit the walk.
 - The first clone downloads the full repository history into `cache_path`. Datasets that use the same repository URL and `cache_path` share one clone.
+- If the first clone fails before it writes anything, for example because the host does not resolve, it leaves an empty directory at the cache path, and later attempts fail with `could not find repository` even after the cause is fixed. Delete the empty directory to recover ([spiceai/spiceai#17769](https://github.com/spiceai/spiceai/issues/17769)).
 
 :::
+
+## Deployment
+
+For production deployment, including the clone cache, container images and Git LFS, authentication, resilience controls, sizing, and troubleshooting, see the [Git Data Connector Deployment Guide](./deployment.md).

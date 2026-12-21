@@ -23,11 +23,11 @@ The following parameters are specific to Model2Vec models:
 
 | Parameter                 | Description                                                                     | Default                 |
 | ------------------------- | ------------------------------------------------------------------------------- | ----------------------- |
-| `hf_token`                | The Hugging Face access token for accessing private models. See [access tokens](../models/huggingface#access-tokens). | -                       |
+| `hf_token`                | The Hugging Face access token for accessing private models. See [access tokens](../../models/huggingface/index.md#access-tokens). | -                       |
 | `hf_endpoint`             | The Hugging Face Hub endpoint to download the model from, to read through a mirror or proxy of the Hub. | `HF_ENDPOINT`, then `https://huggingface.co` |
 | `normalize`               | Whether to normalize embeddings (defaults to the model's configuration).        | Model's default setting |
 | `subfolder`               | Optional subfolder path for models that reside in a subfolder of the repo/path. | -                       |
-| `parallelism`             | Number of parallel threads to use for embedding computation.                    | System CPU count        |
+| `parallelism`             | Number of parallel threads to use for embedding computation.                    | The runtime's CPU budget ([`runtime.cpu`](../../../reference/spicepod/runtime.md#runtimecpu)) |
 | `embed_max_token_length`  | Maximum token length for embeddings.                                            | -                       |
 | `embed_custom_batch_size` | Custom batch size override for embedding operations.                            | -                       |
 
@@ -53,7 +53,7 @@ embeddings:
 
 ## Revision Pinning Is Not Supported
 
-Unlike the [Hugging Face embedding source](./huggingface), `model2vec:` cannot load a pinned revision — the underlying loader takes no revision argument. A `from:` value shaped like `model2vec:org/model:revision` is rejected at load with an explicit error rather than being sent to the Hub, where the `:revision` suffix would become part of the repository name and fail as a `401 Unauthorized`:
+Unlike the [Hugging Face embedding source](../huggingface/index.md), `model2vec:` cannot load a pinned revision — the underlying loader takes no revision argument. A `from:` value shaped like `model2vec:org/model:revision` is rejected at load with an explicit error rather than being sent to the Hub, where the `:revision` suffix would become part of the repository name and fail as a `401 Unauthorized`:
 
 ```
 The model 'org/model:revision' pins revision 'revision', but source 'model2vec' cannot load a pinned
@@ -64,7 +64,7 @@ Load the repository's default revision instead, or pre-download the revision you
 
 ## Private Models
 
-Model2Vec models are downloaded into the standard Hugging Face cache, with the same [token, endpoint, cache and offline settings](../models/huggingface#hugging-face-hub) as other Hugging Face models. Model2Vec supports private Hugging Face models with authentication:
+Model2Vec models are downloaded into the standard Hugging Face cache, with the same [token, endpoint, cache and offline settings](../../models/huggingface/index.md#hugging-face-hub) as other Hugging Face models. Model2Vec supports private Hugging Face models with authentication:
 
 ```yaml
 embeddings:
@@ -87,6 +87,19 @@ embeddings:
       embed_custom_batch_size: 32
       normalize: true
 ```
+
+## Limitations
+
+- **The `usage` field reports zero tokens.** A `/v1/embeddings` response from a Model2Vec model has `"usage": {"prompt_tokens": 0, "total_tokens": 0}`, whatever the input. Count tokens on the client when you need them.
+- **Text input only.** `input` must be a string or an array of strings. An array of token IDs fails with `Model2Vec models only support strings or vectors of strings`, and `/v1/embeddings` returns it with status `500`.
+- **`dimensions` is ignored.** A request that sets `dimensions` gets vectors with the model's full dimension, such as 256 for `minishlab/potion-base-8M`.
+- **An empty string embeds as a zero vector.** `"input": ""` returns a vector of zeros, not an error.
+- **No revision pinning.** See [Revision Pinning Is Not Supported](#revision-pinning-is-not-supported).
+- **Some embedding work is not in metrics or task history.** The embeddings computed while a dataset with a Model2Vec embedding column loads or refreshes, and those computed by the SQL `embed()` function, are not counted in the `embeddings_*` metrics and have no `text_embed` task in [task history](../../../reference/task_history.md). `/v1/embeddings` requests and the embedding of search text are recorded in both.
+
+## Deployment
+
+For production deployment, including the model cache, private models, CPU sizing, metrics, and troubleshooting, see the [Model2Vec Embedding Deployment Guide](./deployment.md).
 
 ## Distilling Your Own Models
 

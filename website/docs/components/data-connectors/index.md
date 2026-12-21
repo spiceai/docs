@@ -96,7 +96,7 @@ Supported Data Connectors include:
 [elasticsearch]: ./elasticsearch/index.md
 [cosmosdb]: ./cosmosdb/index.md
 [huggingface]: ./huggingface.md
-[gitrepo]: ./git.md
+[gitrepo]: ./git/index.md
 [debezium]: ./debezium.md
 [cdc]: ../../features/cdc/debezium-ingest.md
 

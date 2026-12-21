@@ -50,3 +50,7 @@ models:
 ### Additional Information
 
 Refer to the [Mosaic AI Model Serving documentation](https://docs.databricks.com/aws/en/machine-learning/model-serving/) for more details on available models and configurations.
+
+## Limitations
+
+- **Databricks models do not load in v2.4.x.** Loading a `databricks:` model fails with `Failed to check the status of the model. An error occurred: invalid args: Path cannot be empty`, whichever authentication parameters the model uses. Spice sends no request to the serving endpoint, the model is not served, and `/v1/ready` returns `503`. There is no workaround in v2.4.x. The fix ([spiceai/spiceai#8694](https://github.com/spiceai/spiceai/issues/8694)) is in v2.5.0-rc.1 and later.
