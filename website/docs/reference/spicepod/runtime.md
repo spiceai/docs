@@ -1440,6 +1440,14 @@ runtime:
     cayenne_vnext: enabled
 ```
 
+Before starting a replica, confirm that the copy holds the writer's `_spice/format.json` and that its `location` names the writing location. The replica decides its role once, at its startup check. When `format.json` is missing from the copy, or has no `location`, an instance that can write to the copy records its own address there and runs as a writer of the copy, and a marker replicated later does not change that. To set up a copy:
+
+1. Run the writing deployment on a version of Spice that records the address, so its `format.json` has a `location`.
+2. Copy the location's existing objects, `_spice/format.json` included. [S3 Replication](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html) copies only objects written after the rule is created; use [S3 Batch Replication](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html) for existing ones.
+3. Check that the copy's `_spice/format.json` contains the writer's address, then start the replica.
+
+Give the replica read-only credentials for the copy, so a missing or older marker cannot make it a writer.
+
 The copied `_spice/format.json` records the writing location's address, which differs from the configured one, so the [startup check](#startup-check-of-the-state-location) makes the instance a read replica of the writing location:
 
 - The instance writes nothing to the copy, and does not connect to the sources of the Cayenne datasets kept in it. Their schema and primary key come from the stored table.
