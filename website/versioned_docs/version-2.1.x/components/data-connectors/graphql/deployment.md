@@ -99,7 +99,7 @@ GraphQL requests participate in [task history](../../../reference/task_history) 
 
 - **Read-only**: Only GraphQL queries (not mutations or subscriptions) are supported.
 - **Single query per dataset**: Each dataset is one GraphQL query. Multi-query datasets require separate dataset definitions.
-- **Schema inference**: The connector infers schema from the first response; schemas with deeply-nested optional fields may require an explicit dataset `schema` override.
+- **Schema inference**: The connector infers column types from the values in the response it receives when the dataset loads, and keeps them until the dataset loads again. A field that is `null` in every row at load is typed `Null`, and queries fail once the endpoint returns a value for it. A `Float` field whose values are all whole numbers at load is typed `Int64`, and a later fractional value is truncated. A declared `columns[*].type` does not change these types ([spiceai/spiceai#17767](https://github.com/spiceai/spiceai/issues/17767)).
 - **Batching**: GraphQL query batching (multiple operations in one HTTP request) is not exposed.
 
 ## Troubleshooting
@@ -110,4 +110,5 @@ GraphQL requests participate in [task history](../../../reference/task_history) 
 | Rows missing from the dataset                  | Wrong `json_pointer`.                         | Inspect the response payload; JSON pointer must navigate to the array of rows.              |
 | Refresh fails mid-pagination                   | Rate-limit or transient network failure.              | Reduce refresh frequency; the connector will retry on retriable errors. Narrow the query.   |
 | Query cost exceeded                            | Query requests too many nested fields.                | Simplify the query; fetch only required fields.                                             |
-| Inferred schema differs between refreshes      | Optional fields appear/disappear in responses.        | Provide an explicit dataset `schema` to lock down types.                                    |
+| `whilst decoding field '<field>': expected null got ...` | The field was `null` in every row when the dataset loaded, so its type was inferred as `Null`. | Restart Spice once the endpoint returns a value for the field. |
+| Fractional values read as whole numbers | The field's values were all whole numbers when the dataset loaded, so its type was inferred as `Int64`. | Restart Spice once the endpoint returns a fractional value for the field. |
