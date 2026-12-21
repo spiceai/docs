@@ -57,7 +57,7 @@ embeddings:
 
 An API key is optional for a Spice runtime that does not have [API key authentication](../../api/auth) enabled. The Spice.ai Cloud Platform always authenticates, so when `spiceai_endpoint` is unset or resolves to `https://data.spiceai.io`, an embedding model without `spiceai_api_key` fails to load with an error that begins ``Missing `spiceai_api_key`.``
 
-For chat models served the same way, see [Spice Cloud Platform models](../models/spiceai.md).
+For chat models served the same way, see [Spice Cloud Platform models](../models/spiceai/index.md).
 
 ## Limitations
 

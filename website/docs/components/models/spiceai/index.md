@@ -31,7 +31,7 @@ The `from` field is the source prefix — `spice.ai` or `spiceai` — followed b
 - `spiceai:openai/gpt-4o`
 - `spiceai/openai/gpt-4o`
 
-All four forms resolve to the same model identifier, `openai/gpt-4o`. Both spellings of the prefix are accepted so that a `from` reads the same whether it names a model or a [dataset](../data-connectors/spiceai/index.md).
+All four forms resolve to the same model identifier, `openai/gpt-4o`. Both spellings of the prefix are accepted so that a `from` reads the same whether it names a model or a [dataset](../../data-connectors/spiceai/index.md).
 
 Model identifiers take the form `<provider>/<model>` (for example `openai/gpt-4o` or `anthropic/claude-3-5-sonnet`); the identifiers available depend on what the endpoint serves. A `from` that names only the prefix (e.g. `from: spice.ai` or `from: spice.ai:`) carries no model identifier and fails to load.
 
@@ -56,8 +56,14 @@ An API key is optional for a self-hosted Spice runtime, which may not have authe
 - **Chat Completions requests are forwarded as sent.** Spice replaces `model` with the model identifier from `from` and sends every other field unchanged, including `tools`, `tool_choice`, `response_format`, `n`, `seed`, `logprobs`, `reasoning_effort`, and image parts. Which of them take effect depends on the model the endpoint serves.
 - **The Responses API is served by translation.** Spice answers `/v1/responses` by translating each request into a chat completion for the endpoint, even when the endpoint serves `/v1/responses` itself. Requests that use `previous_response_id`, `conversation`, `background: true`, or `input_file` content are refused with a `400` that names the field. Hosted tools, such as `web_search`, are left out of the request: the response is returned without them, and the runtime logs a warning. To use the stored state or hosted tools of the Responses API, use a model whose provider serves it natively (`from: openai`, `from: azure`, or `from: xai`).
 
+- **An endpoint's refusal can reach the client as HTTP 500.** When the endpoint is another Spice runtime, its `429` or `401` reaches the client as a `500` with an empty body, because Spice reads an error message and its kind only from an `{"error": {...}}` object. The runtime's log holds the endpoint's answer. See [Troubleshooting](./deployment.md#troubleshooting).
+
 :::note
 
-The `spice.ai` model source serves large language models only. Support for loading and serving traditional machine learning (ONNX) models was removed in v2.2 — see [Machine Learning Models](../../features/machine-learning-models/index.md).
+The `spice.ai` model source serves large language models only. Support for loading and serving traditional machine learning (ONNX) models was removed in v2.2 — see [Machine Learning Models](../../../features/machine-learning-models/index.md).
 
 :::
+
+## Deployment
+
+For authentication, rate limits, sizing, and monitoring in production, see the [Deployment Guide](./deployment.md).
