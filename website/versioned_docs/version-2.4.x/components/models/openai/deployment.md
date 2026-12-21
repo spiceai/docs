@@ -116,6 +116,7 @@ Chat and Responses operations emit these [task history](../../../reference/task_
 - **No automatic token counting for rate limiting**: The rate controller counts requests, not tokens. Token-level rate limits imposed by OpenAI (TPM) are not pre-checked; excess requests surface as 429 errors.
 - **No chat/responses application retry**: Retries for chat/responses are not implemented at the Spice layer. Pace chat and responses requests with `openai_usage_tier` to stay under rate limits.
 - **OpenAI-compatible providers vary**: Not every OpenAI-compatible provider implements every parameter (e.g., `responses_api`, `openai_reasoning_effort`). Test against your specific provider.
+- **Reasoning models behind a custom `endpoint` fail to load**: When a model loads, Spice sends a short chat request capped at 300 tokens. With the default endpoint, the cap is sent as `max_completion_tokens`. With a custom `endpoint`, such as an LLM gateway or proxy, it is sent as `max_tokens`, which GPT-5 and o-series reasoning models refuse, so such a model fails to load with `400 unsupported_parameter` ([spiceai/spiceai#15736](https://github.com/spiceai/spiceai/issues/15736)).
 
 ## Troubleshooting
 
