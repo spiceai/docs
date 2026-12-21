@@ -42,7 +42,7 @@ Follows the same convention as [`models.from`](./models#from).
 
 Defines the embedding model as a route over other embedding models of the Spicepod, in place of `from`. It takes the same fields as a [model route](./models.md#route); its targets name entries of the `embeddings` section.
 
-The targets of an embeddings route must be the same model, because vectors from different models are not comparable. Before a target serves, the route checks that its vectors match those of the route's first loaded target, and passes over a target whose vectors do not. See [Embeddings routes](../../features/large-language-models/model-routing.md#embeddings-routes).
+The targets of an embeddings route must be the same model, because vectors from different models are not comparable. The route loads once its first target loads. Before another target serves, the route checks that its vectors match those of the first target, and passes over a target whose vectors do not. See [Embeddings routes](../../features/large-language-models/model-routing.md#embeddings-routes).
 
 ```yaml
 embeddings:

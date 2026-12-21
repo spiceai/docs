@@ -77,13 +77,33 @@ models:
 
 Only the `weighted` strategy uses `weight`. A route that sets a weight under another strategy fails to load.
 
+## Set the route's params
+
+A route takes the `params` that shape what a client gets from a model: `system_prompt`, `tools`, `tool_recursion_limit`, `parameterized_prompt`, and request defaults such as `temperature`. They apply to each request the route serves, whichever target answers:
+
+```yaml
+models:
+  - name: chat
+    route:
+      targets:
+        - model: local
+        - model: hosted
+    params:
+      tools: auto
+      system_prompt: Answer in one paragraph.
+```
+
+The route runs its own tools, so each round of tool calls goes through the route and can go to the next target. A target serves a route without its own `tools`. A target's own `system_prompt` and request defaults still apply: its system prompt comes before the route's, and where both set a request default, the route's applies.
+
 ## Failover and health
 
-A route moves a request to the next target when a target returns an error, is rate limited, or sends no first token within `timeout`. Once the first token streams to the client, the route stays with that target.
+A route moves a request to the next target when a target returns an error, is rate limited, closes its stream before any output, or sends no first output within `timeout`. The first output is the first text, reasoning, refusal, or tool call, or the chunk that ends the answer. Once it arrives, the route stays with that target.
+
+The route streams each request to its target, whether or not the client streams. A client that does not stream gets the whole answer at the end, so `timeout` limits the wait for the first output in both cases.
 
 A target that fails 3 requests in a row is passed over for 30 seconds, then gets requests again. A request that a target refuses as invalid (HTTP 400) also goes to the next target, but does not count against the target's health, because it says something about the request, not the target. When every loaded target is passed over, they still get requests.
 
-When every target the route tries fails, the error names each target and why it failed. When every target was rate limited, the route answers HTTP 429.
+When every target the route tries fails, the error names each target and why it failed. When every target was rate limited, the route answers HTTP 429. When every target refused the request as invalid, the route answers HTTP 400.
 
 A chat route loads at once. A target that is not loaded when a request arrives, such as a local model that is still downloading, is passed over until it loads.
 
@@ -112,13 +132,15 @@ embeddings:
         - model: azure_embed
 ```
 
-An embeddings route loads once one of its targets loads, and takes the size of its vectors from that target. Before another target serves, the route embeds three fixed texts with it and compares the vectors with those of its first target. A target whose vectors have another size, or whose vectors for any text have a cosine similarity below 0.9 with the first target's, gets no request, and the runtime logs why:
+An embeddings route loads once its first target loads. The first target sets the size of the route's vectors, and the vectors that each other target must match, so the route's vectors stay in the same space after a restart. Before another target serves, the route embeds three fixed texts with it and compares the vectors with those of the first target. A target whose vectors have another size, or whose vectors for any text have a cosine similarity below 0.9 with the first target's, gets no request, and the runtime logs why:
 
 ```
 Route 'embed' passes over model 'azure_embed': its vectors are not in the route's vector space (cosine similarity 0.12, below 0.9). The targets of an embeddings route must be the same model. Remove 'azure_embed' from the route, or change it to the model of the route's other targets.
 ```
 
-The check sends only the fixed texts. A target that reloads is checked again. For an embeddings route, `timeout` limits the time each target takes to answer.
+The check sends only the fixed texts. A target that reloads is checked again, and a request waits up to 10 seconds for that check. For an embeddings route, `timeout` limits the time each target takes to answer.
+
+A change to a target of an embeddings route reloads the route, and the datasets and views that embed with the route.
 
 ## Validation
 
@@ -150,7 +172,7 @@ Spice records two metrics for each routed request:
 
 A `skipped` outcome counts a target that a request passed over, because the target was not loaded, was passed over for its health, or failed the vector check of an embeddings route.
 
-The `ai_chat` and `text_embed` rows of a routed request in [task history](../../reference/task_history.md) have the label `route_target`, the target that answered.
+In [task history](../../reference/task_history.md), the label `route_target` names the target that answered. A chat route has an `ai_completion` row for each request it sends to a target, one per round of tool calls, with the label. An embeddings route's `text_embed` rows have it too.
 
 ## Zero data retention
 
@@ -182,6 +204,8 @@ models:
 ```
 
 A worker entry with `order` becomes a `fallback` route with its targets in that order. One with `weight` becomes a `weighted` route, and one with neither becomes a `round_robin` route.
+
+A target serves a route without its own `tools`. When the targets set `tools`, set the same `tools` in the route's `params`.
 
 ## Related
 
