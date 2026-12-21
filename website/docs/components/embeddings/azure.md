@@ -37,6 +37,16 @@ embeddings:
       azure_api_key: ${ secrets:SPICE_AZURE_API_KEY }
 ```
 
+## Limitations
+
+- **Set `azure_api_version`.** Spice has no default API version: an embedding model without `azure_api_version` sends every request with an empty `api-version` query parameter.
+- **Loading the embedding model sends an embedding request.** To check the deployment, Spice embeds the text `health` once when the embedding model loads. It is a real request, billed by Azure like any other.
+- **An embedding model loads only once the endpoint answers.** When the endpoint is unreachable, the embedding model fails to load and `/v1/ready` reports `not ready`. Spice retries the load, and serves the embedding model as soon as a retry succeeds.
+- **Requests are limited per embedding model.** Spice sends at most 4 requests at a time to each Azure OpenAI embedding model, and after a burst of 500 requests, at most 500 a minute. Further requests wait. No parameter changes these limits.
+- **`/v1/embeddings` does not retry a throttled request.** When Azure answers a `/v1/embeddings` request with `429 Too Many Requests`, Spice returns HTTP `500` with the message `Failed to create embedding: …` at once, without retrying. Retry from the client. Column embeddings computed while a dataset loads or refreshes retry `429` and `5xx` answers with backoff.
+- **A `/v1/embeddings` request takes at most 2048 inputs.** A request with more returns HTTP `400` with the message `` `input` has N items, and a request may embed at most 2048 ``, and Spice does not split it.
+- **`from` must name the model the deployment hosts.** Spice expects 1536-dimension vectors from `text-embedding-3-small` and `text-embedding-ada-002`, and 3072-dimension vectors from `text-embedding-3-large`. When `from` names one of these and the deployment in `azure_deployment_name` returns vectors of another size, a dataset column embedded with the model fails to load and is retried indefinitely ([spiceai/spiceai#17741](https://github.com/spiceai/spiceai/issues/17741)). For any other model ID, Spice takes the vector size from the deployment's answers.
+
 ## Workload Identity Federation
 
 Workload identity federation for Azure OpenAI embedding models is new in v2.5.0. v2.4.1 and earlier do not have these parameters.
