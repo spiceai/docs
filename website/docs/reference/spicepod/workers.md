@@ -90,6 +90,12 @@ workers:
 
 ### `load_balance`
 
+:::warning
+
+`load_balance` is deprecated. Define the route as a model instead, with the same name, so clients keep calling it the same way. The runtime logs the equivalent `models` entry for each `load_balance` worker. See [Model Routing](../../features/large-language-models/model-routing.md#migrate-from-load_balance-workers).
+
+:::
+
 Specifies the configuration for a `load_balance` worker. When a `load_balance` section is present, other worker actions cannot be specified (e.g. `sql`).
 
 ### `load_balance.routing`

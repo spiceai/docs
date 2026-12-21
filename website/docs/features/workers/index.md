@@ -7,6 +7,12 @@ sidebar_position: 17
 
 Workers in the Spice runtime coordinate and manage interactions between models and tools — providing load-balancing strategies such as round-robin and fallback across multiple LLM providers. Each worker is defined in the `workers` section of the `spicepod.yaml` file, specifying its behavior and interaction logic.
 
+:::warning
+
+`load_balance` is deprecated. Define the route as a model instead, with the same name, so clients keep calling it the same way. The runtime logs the equivalent `models` entry for each `load_balance` worker. See [Model Routing](../large-language-models/model-routing.md#migrate-from-load_balance-workers).
+
+:::
+
 ## Configuration
 
 Workers are configured in the `workers` section of the `spicepod.yaml` file. Each worker definition includes a name, description, and a list of models or tools it encapsulates.

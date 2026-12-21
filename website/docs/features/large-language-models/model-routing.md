@@ -1,0 +1,191 @@
+---
+title: 'Model Routing'
+sidebar_label: 'Model Routing'
+description: 'Define a model or an embedding model as a route over other models of the Spicepod, with fallback, weighted, round robin, and lowest latency strategies.'
+sidebar_position: 11
+pagination_prev: null
+pagination_next: null
+tags:
+  - models
+  - embeddings
+---
+
+A model route is a model that sends each request to one of several other models. Clients call the route by name, like any other model, and Spice picks the target for each request. A route helps keep an application running when a provider fails or rate limits it, spread traffic across providers, roll out a new model to a share of traffic, or send each request to the fastest provider.
+
+:::info
+
+Model routes require Spice v2.5 or later. Earlier versions route chat requests with [`load_balance` workers](../workers/index.md), which still load but are deprecated.
+
+:::
+
+## Define a route
+
+A route is an entry under `models` or `embeddings` that sets `route` in place of `from`. Its targets name other entries of the same section.
+
+```yaml
+models:
+  - name: local
+    from: huggingface:huggingface.co/Qwen/Qwen3-8B-GGUF
+  - name: hosted
+    from: openai:gpt-4o-mini
+    params:
+      openai_api_key: ${secrets:OPENAI_API_KEY}
+
+  - name: chat
+    route:
+      strategy: fallback
+      timeout: 20s
+      targets:
+        - model: local
+        - model: hosted
+```
+
+A client calls the route as it calls a model:
+
+```bash
+curl http://localhost:8090/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "chat", "messages": [{"role": "user", "content": "Hello"}]}'
+```
+
+The response names the route in its `model` field, not the target that answered.
+
+## Choose a strategy
+
+The `strategy` sets the order in which the targets get a request. When a target fails, the next target in that order gets the request.
+
+| Strategy               | Order of the targets                                                                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fallback` (default)   | The order of the list.                                                                                                                                                                                |
+| `weighted`             | One target at random, in proportion to its `weight` (default `1`), then the others by weight, highest first. A target with weight `0` gets a request only when the others fail.                       |
+| `round_robin`          | Each target in turn, then the others in turn.                                                                                                                                                         |
+| `lowest_latency`       | The lowest moving average of time to first token first. Each target gets one request first, in list order. A target with no request for 10 seconds gets the next one, so the route sees a target that got faster. |
+
+A weighted route sends a share of traffic to each target. This route sends about 90% of requests to `current` and 10% to `candidate`:
+
+```yaml
+models:
+  - name: rollout
+    route:
+      strategy: weighted
+      targets:
+        - model: current
+          weight: 9
+        - model: candidate
+          weight: 1
+```
+
+Only the `weighted` strategy uses `weight`. A route that sets a weight under another strategy fails to load.
+
+## Failover and health
+
+A route moves a request to the next target when a target returns an error, is rate limited, or sends no first token within `timeout`. Once the first token streams to the client, the route stays with that target.
+
+A target that fails 3 requests in a row is passed over for 30 seconds, then gets requests again. A request that a target refuses as invalid (HTTP 400) also goes to the next target, but does not count against the target's health, because it says something about the request, not the target. When every loaded target is passed over, they still get requests.
+
+When every target the route tries fails, the error names each target and why it failed. When every target was rate limited, the route answers HTTP 429.
+
+A chat route loads at once. A target that is not loaded when a request arrives, such as a local model that is still downloading, is passed over until it loads.
+
+## Embeddings routes
+
+An embeddings route sends each request to one of several embedding models. Its targets must be the same model: vectors from different models are not comparable, so a search that embeds its query with one model finds nothing useful among vectors that another model wrote. A common use is the same model from two providers. This route sends each request to OpenAI, and to Azure OpenAI when OpenAI fails:
+
+```yaml
+embeddings:
+  - name: openai_embed
+    from: openai:text-embedding-3-small
+    params:
+      openai_api_key: ${secrets:OPENAI_API_KEY}
+  - name: azure_embed
+    from: azure:text-embedding-3-small
+    params:
+      endpoint: ${secrets:SPICE_AZURE_AI_ENDPOINT}
+      azure_deployment_name: text-embedding-3-small
+      azure_api_version: 2023-05-15
+      azure_api_key: ${secrets:SPICE_AZURE_API_KEY}
+
+  - name: embed
+    route:
+      targets:
+        - model: openai_embed
+        - model: azure_embed
+```
+
+An embeddings route loads once one of its targets loads, and takes the size of its vectors from that target. Before another target serves, the route embeds three fixed texts with it and compares the vectors with those of its first target. A target whose vectors have another size, or whose vectors for any text have a cosine similarity below 0.9 with the first target's, gets no request, and the runtime logs why:
+
+```
+Route 'embed' passes over model 'azure_embed': its vectors are not in the route's vector space (cosine similarity 0.12, below 0.9). The targets of an embeddings route must be the same model. Remove 'azure_embed' from the route, or change it to the model of the route's other targets.
+```
+
+The check sends only the fixed texts. A target that reloads is checked again. For an embeddings route, `timeout` limits the time each target takes to answer.
+
+## Validation
+
+A route that has a problem fails to load, and its status names the problem and the fix. A route fails to load when it:
+
+- sets both `from` and `route`;
+- names a target that is not a model in the same section;
+- lists itself, or lists a target more than once;
+- leads back to itself through other routes;
+- sets a weight under a strategy other than `weighted`;
+- sets a `timeout` that is not a duration greater than zero.
+
+For example:
+
+```
+Route 'chat' lists 'hosted-typo', which is not a model in this Spicepod. Set the target to the name of a model under models.
+```
+
+## Monitor a route
+
+`GET /v1/models` lists each chat route with `owned_by: spiceai` and its `route`: the strategy and the targets. With `?status=true`, each target also has its status.
+
+Spice records two metrics for each routed request:
+
+| Metric                                 | Type        | Dimensions                                                                       |
+| -------------------------------------- | ----------- | -------------------------------------------------------------------------------- |
+| `model_route_requests`                 | _count_     | `model` (the route), `target`, `outcome`: `ok`, `error`, `timeout`, `rate_limited` or `skipped` |
+| `model_route_first_token_duration_ms`  | _histogram_ | `model`, `target`. For an embeddings route, the time to the answer.              |
+
+A `skipped` outcome counts a target that a request passed over, because the target was not loaded, was passed over for its health, or failed the vector check of an embeddings route.
+
+The `ai_chat` and `text_embed` rows of a routed request in [task history](../../reference/task_history.md) have the label `route_target`, the target that answered.
+
+## Zero data retention
+
+Under [`runtime.data_retention: zero`](../../reference/spicepod/runtime.md), a route is not checked as a model of its own: it sends requests only to its targets, and each target is checked as a model.
+
+## Migrate from `load_balance` workers
+
+A worker with `load_balance` loads through the same router, and the runtime logs that it is deprecated, with the equivalent `models` entry. Move the worker to `models` under the same name, so clients keep calling it the same way:
+
+```yaml
+# Before
+workers:
+  - name: chat
+    load_balance:
+      routing:
+        - from: local
+          order: 1
+        - from: hosted
+          order: 2
+
+# After
+models:
+  - name: chat
+    route:
+      strategy: fallback
+      targets:
+        - model: local
+        - model: hosted
+```
+
+A worker entry with `order` becomes a `fallback` route with its targets in that order. One with `weight` becomes a `weighted` route, and one with neither becomes a `round_robin` route.
+
+## Related
+
+- [`models` reference](../../reference/spicepod/models.md#route)
+- [`embeddings` reference](../../reference/spicepod/embeddings.md#route)
+- [Large Language Models](./index.md)
+- [Embeddings](../embeddings/index.md)
