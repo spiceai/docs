@@ -108,7 +108,7 @@ Cosmos DB has no native schema. At dataset registration the connector runs the c
 | Cosmos / JSON value         | Arrow type   | Notes                                                                                                                                            |
 | --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `"abc"`                     | `Utf8`       |                                                                                                                                                  |
-| Integer (`42`, `-7`)        | `Int64`      | Widens to `Float64` if any sampled document contains a decimal value for the same field.                                                         |
+| Integer (`42`, `-7`)        | `Int64`      | Widens to `Float64` only if a sampled document holds a decimal value for the same field. See [Limitations](#limitations) for decimals outside the sample. |
 | Floating (`3.14`, `1.0e9`)  | `Float64`    |                                                                                                                                                  |
 | `true` / `false`            | `Boolean`    |                                                                                                                                                  |
 | Object `{ ... }`            | `Struct`     | Nested objects are preserved as Arrow structs.                                                                                                   |
@@ -222,6 +222,7 @@ datasets:
 - **Read-only**: Only `SELECT` scans are supported. Writes (`INSERT` / `UPDATE` / `DELETE`) are not implemented.
 - **No filter / projection / limit pushdown into Cosmos**: SQL predicates are evaluated locally by DataFusion after the documents have been streamed in. Use the `query` parameter to narrow at the Cosmos side.
 - **Schema is frozen at registration**: New fields added in Cosmos after startup are not picked up until the runtime restarts.
+- **Decimals outside the schema sample are truncated**: A field whose sampled values are all whole numbers is typed `Int64`. When a document outside the sample holds a decimal value for that field, the fractional part is dropped with no error: `2.5` is returned as `2`, and aggregates such as `SUM` are wrong. Raise `schema_infer_max_records` until the sample includes a decimal value for the field. Tracked in [spiceai/spiceai#17768](https://github.com/spiceai/spiceai/issues/17768).
 - **No change feed**: `acceleration.refresh_mode: changes` is not supported.
 - **No native temporal / decimal / binary types**: Cosmos stores everything as JSON. Round-trip these as strings and `CAST` in SQL.
 - **Microsoft Entra ID / managed identity not supported**: Use account keys via connection string or `account_endpoint` + `account_key`.
