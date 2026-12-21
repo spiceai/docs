@@ -290,7 +290,7 @@ Spice infers the dataset schema from the data source at startup. The inferred sc
 
 Accelerated datasets can opt into automatic, in-place schema evolution with the [`on_schema_change`](#on_schema_change) policy, which adopts lossless, widening-compatible source changes without a restart — and can additionally drop and recreate the accelerated table on incompatible changes (`drop_and_recreate`) when `refresh_mode: full` is set.
 
-For connector-specific inference parameters, runtime schema change behavior, and recommendations, see [Schema Inference](../../components/data-connectors#schema-inference).
+For connector-specific inference parameters, runtime schema change behavior, and recommendations, see [Schema Inference](../../components/data-connectors#schema-inference). JSON and NDJSON datasets sample the first 1,000 records by default; see [JSON schema inference](../../reference/file_format#json-schema-inference).
 
 ## `on_schema_change`
 

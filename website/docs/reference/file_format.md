@@ -199,6 +199,25 @@ When `file_format` is omitted and the file extension is `.json`, the default par
 
 Setting `file_format: jsonl` (or `ndjson` / `ldjson`) normally uses the DataFusion JSON Lines reader directly, so `json_format` and `flatten_json` are ignored. Setting a non-empty `json_pointer` (or its `json_path` alias) routes the dataset through Spice's JSON reader instead: the pointer is applied, and `json_format` and `flatten_json` take effect. On that path the parsing mode starts at `auto` — the extracted sub-value is re-detected as an array, a single object, or line-delimited JSON — rather than being forced to JSON Lines, so set `json_format: jsonl` explicitly if the sub-value must be read line-delimited. See the [format dispatch in `listing/connector.rs`](https://github.com/spiceai/spiceai/blob/dd85b6510b216a4d4682e6de7d60a765930903df/crates/data-connector-api/src/listing/connector.rs#L703).
 
+### Schema inference {#json-schema-inference}
+
+JSON and NDJSON schema inference reads the first [`schema_infer_max_records`](#common-parameters) records of the file used for inference. The default is 1,000. A column whose sampled values are all `null` is inferred as `Null`. A later record that holds a non-null value in that column then fails the load or refresh, with an error such as `Json error: whilst decoding field 'domain': expected null got "late.example"`.
+
+On this release, a [`columns[].type`](../reference/spicepod/datasets#columnstype) declaration is applied when a sampled column was inferred as `Null`, so later non-null values load. v2.4.x and earlier keep the inferred `Null` type even when the column type is declared.
+
+For a production JSON or NDJSON dataset, set [`schema_source_path`](../components/data-connectors/file) to a small representative NDJSON file that contains a concrete non-null value for every column. Inference then uses that file instead of sampling the data path. When a separate schema file is not practical, raise `schema_infer_max_records` so inference reads far enough to see a non-null value in every column.
+
+The schema registered at startup stays in force for the lifetime of the runtime process. A later refresh whose source schema no longer fits that registered schema fails until the runtime restarts, unless [`on_schema_change`](../reference/spicepod/datasets#on_schema_change) is set to accept the change. See [Schema Inference](../components/data-connectors#schema-inference).
+
+```yaml
+datasets:
+  - from: s3://my-bucket/events/
+    name: events
+    params:
+      file_format: ndjson
+      schema_source_path: s3://my-bucket/schemas/events.ndjson
+```
+
 ### Examples
 
 Extract a nested value from a JSON document using `json_pointer`:

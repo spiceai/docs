@@ -95,7 +95,7 @@ The dataset name cannot be a [reserved keyword](../../reference/spicepod/keyword
 | `s3_session_token`          | Session token (e.g. `AWS_SESSION_TOKEN` for AWS) for temporary credentials. Requires `s3_auth` is set to `key`.                                                                                                                                                                                                |
 | `s3_versioning`             | Enables support for S3 buckets with [S3 Versioning](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html). Options: `enabled` and `disabled`. Defaults to `enabled`.                                                                                                                          |
 | `allow_http`                | Enables insecure HTTP connections to `s3_endpoint`. Defaults to `false`.                                                                                                                                                                                                                                       |
-| `schema_source_path`        | Specifies the URL used to infer the dataset schema. Default to the most recently modified file                                                                                                                                                                                                                 |
+| `schema_source_path`        | Specifies the URL used to infer the dataset schema. Default to the most recently modified file. For JSON and NDJSON, point this at a representative file with a non-null value for every column; see [JSON schema inference](../../reference/file_format#json-schema-inference). |
 | `refresh_skip`              | Controls skipping refreshes for accelerated **single-file** S3 datasets when the cached `ETag` / version ID still matches the object in S3. Options: `enabled` and `disabled`. Defaults to `enabled`. Has no effect on directory (prefix) datasets or on datasets without acceleration.                          |
 | `s3_changes_queue_url`      | SQS queue URL that receives this dataset's S3 event notifications. Required with `refresh_mode: changes`, and rejected without it. Must be a queue URL (`https://sqs.<region>.amazonaws.com/<account>/<queue>`), not an ARN. Stored as a secret. See [Event-driven refresh with SQS](#event-driven-refresh-with-sqs). |
 | `s3_changes_region`         | Optional. AWS region of the SQS queue. Defaults to the region in `s3_changes_queue_url`, then `s3_region`. |
@@ -356,7 +356,7 @@ datasets:
 
 ### Schema Source Path example
 
-Use `schema_source_path` to speed up dataset registration by specifying a URL to use to infer the schema.
+Use `schema_source_path` to speed up dataset registration by specifying a URL to use to infer the schema. For JSON and NDJSON datasets, that file should contain a concrete non-null value for every column; see [JSON schema inference](../../reference/file_format#json-schema-inference).
 
 ```yaml
 - from: s3://spice-datasets-gjezag77s0hu/taxi_trips/

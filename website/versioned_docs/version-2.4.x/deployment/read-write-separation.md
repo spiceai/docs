@@ -99,6 +99,7 @@ Cluster Spicepod responsibilities:
 - Run all refresh schedules, CDC, and stream ingest.
 - Accelerate to file-mode engines (Cayenne, DuckDB, SQLite, or Turso) so the materialization can be exported as a snapshot.
 - Write [snapshots](../features/data-acceleration/snapshots) to a shared object store after each refresh that writes data.
+- Run more than one writer instance. Per table, one writer holds the snapshot lease and publishes, and another takes over if it stops. Data freshness during a writer outage is bounded by the last published snapshot.
 
 ```yaml
 # cluster spicepod.yaml

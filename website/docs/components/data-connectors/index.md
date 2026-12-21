@@ -355,8 +355,11 @@ Schema inference happens once, when the dataset is first registered. Some connec
 | [DynamoDB](data-connectors/dynamodb)  | `schema_infer_max_records`         | 10      | Number of items sampled to infer the schema         |
 | [MongoDB](data-connectors/mongodb)    | `mongodb_schema_infer_max_records` | 400     | Number of documents sampled to infer the schema     |
 | [CSV files](../reference/file_format) | `csv_schema_infer_max_records`     | 1000    | Number of rows sampled to infer the CSV schema      |
+| [JSON and NDJSON files](../reference/file_format#json-schema-inference) | `schema_infer_max_records` | 1000 | Number of records sampled to infer the JSON schema |
 
 For connectors that read self-describing formats (Parquet, Arrow, Avro), the schema is read directly from file metadata and does not require sampling.
+
+JSON and NDJSON inference reads only that sample. A column that is `null` in every sampled record is inferred as `Null`, and a later non-null value fails the load or refresh unless the column type is declared. Point [`schema_source_path`](data-connectors/file) at a representative NDJSON file with a concrete non-null value for every column, or raise `schema_infer_max_records`. See [JSON schema inference](../reference/file_format#json-schema-inference).
 
 ### Runtime Schema Changes
 
