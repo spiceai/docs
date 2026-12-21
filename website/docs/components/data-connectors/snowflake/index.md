@@ -23,7 +23,7 @@ datasets:
 ```
 
 :::info[Hint]
-Unquoted identifiers are normalized to lowercase by Spice. Snowflake normalizes unquoted identifiers to uppercase, so unquoted identifiers in the `from` field should be UPPERCASED (e.g. `snowflake:MY_DATABASE.MY_SCHEMA.MY_TABLE`). To reference a table created with mixed-case in Snowflake, wrap it in double quotes: `snowflake:MY_DATABASE.MY_SCHEMA."mixedCaseTable"`. See [Snowflake identifier resolution](https://docs.snowflake.com/en/sql-reference/identifiers-syntax#label-identifier-casing) and [Identifier Case Sensitivity](./index.md#identifier-case-sensitivity-and-quoting).
+Unquoted identifiers are normalized to lowercase by Spice. Snowflake normalizes unquoted identifiers to uppercase, so unquoted identifiers in the `from` field should be UPPERCASED (e.g. `snowflake:MY_DATABASE.MY_SCHEMA.MY_TABLE`). To reference a table created with mixed-case in Snowflake, wrap it in double quotes: `snowflake:MY_DATABASE.MY_SCHEMA."mixedCaseTable"`. See [Snowflake identifier resolution](https://docs.snowflake.com/en/sql-reference/identifiers-syntax#label-identifier-casing) and [Identifier Case Sensitivity](../index.md#identifier-case-sensitivity-and-quoting).
 :::
 
 ## Configuration
@@ -281,3 +281,7 @@ Spice integrates with multiple secret stores to help manage sensitive data secur
 
 - A cookbook recipe to configure Snowflake as a data connector in Spice. [Snowflake Data Connector](https://github.com/spiceai/cookbook/tree/trunk/snowflake#readme)
 - A cookbook recipe to ingest data from an HTTP API and write it to a Snowflake table with `INSERT`. [Snowflake DML — HTTP API Ingestion Pipeline](https://github.com/spiceai/cookbook/tree/trunk/snowflake/dml#readme)
+
+## Deployment
+
+For production deployment guidance, including authentication with a least-privilege role, sessions, resilience, sizing, writes, and troubleshooting, see the [Snowflake Deployment Guide](./deployment.md).
