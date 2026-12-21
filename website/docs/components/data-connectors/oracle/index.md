@@ -194,6 +194,10 @@ datasets:
 
 The Oracle data connector requires the Oracle Instant Client or Oracle Database Client libraries to be installed on the system where Spice is running. Follow the [Oracle installation guide](https://oracle.github.io/odpi/) for your platform.
 
+## Deployment
+
+See the [Deployment Guide](./deployment.md) for the Oracle client library, wallets and TLS, connection pool limits and timeouts, sizing, observability, and known limitations in production.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
