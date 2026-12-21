@@ -138,7 +138,7 @@ An embeddings route loads once its first target loads. The first target sets the
 Route 'embed' passes over model 'azure_embed': its vectors are not in the route's vector space (cosine similarity 0.12, below 0.9). The targets of an embeddings route must be the same model. Remove 'azure_embed' from the route, or change it to the model of the route's other targets.
 ```
 
-The check sends only the fixed texts. A target that reloads is checked again, and a request waits up to 10 seconds for that check. For an embeddings route, `timeout` limits the time each target takes to answer.
+The check sends only the fixed texts. A target that reloads is checked again, and a request waits up to 10 seconds for that check. A check that fails, or takes longer than 10 seconds, passes over the target and runs again 30 seconds later. No request waits for that later check. For an embeddings route, `timeout` limits the time each target takes to answer.
 
 A change to a target of an embeddings route reloads the route, and the datasets and views that embed with the route.
 
