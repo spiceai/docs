@@ -18,6 +18,8 @@ embeddings:
       spiceai_api_key: ${secrets:SPICEAI_API_KEY}
 ```
 
+The `spiceai` embedding source is new in v2.4.4. v2.4.3 and earlier fail to load the model with the error `An unsupported model source was specified in the 'from' parameter`.
+
 ## Parameters
 
 | Parameter          | Description                                                                                                                                         | Default                   |
