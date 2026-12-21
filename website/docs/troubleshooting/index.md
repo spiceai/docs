@@ -34,6 +34,9 @@ Check the runtime output for error messages. Common causes:
 - **Incorrect credentials**: Verify connection parameters (`pg_host`, `pg_user`, `pg_pass`, etc.) and that secrets are configured correctly. Use `--verbose` to see secret resolution logs.
 - **Network connectivity**: Ensure the Spice runtime can reach the data source. Test with `curl` or `psql` from the same host.
 - **Schema mismatch**: If the source schema changed since the last refresh (for example, columns were added, removed, or types changed), the accelerated table will fail to update. Spice infers the dataset schema at startup and intentionally blocks runtime schema evolution to protect against unintentional or breaking changes. Restart the runtime so Spice re-infers the schema from the source. See [Schema Inference](components/data-connectors#schema-inference) for details.
+- **JSON or NDJSON `Null` columns**: Schema inference samples the first 1,000 records by default. A column that is `null` across that sample is inferred as `Null`, and a later non-null value fails the load or refresh. See [JSON schema inference](reference/file_format#json-schema-inference).
+
+To inspect per-dataset status and error reasons on a running runtime, call [`GET /v1/datasets?status=true`](/docs/api/HTTP/get-datasets). The response includes `status` and, when a dataset is in `Error`, `error_message`. Check the runtime logs for dataset load failure entries, and scrape [`dataset_load_state`](../features/observability/index.md) from the Prometheus `/metrics` endpoint (`spiced --metrics`). Spice Cloud project instances expose the same Prometheus metrics at `/v1/metrics`.
 
 Review the `task_history` table for detailed error messages:
 
