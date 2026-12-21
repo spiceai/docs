@@ -392,7 +392,7 @@ Because the type comes from the values, a column can be typed differently than i
 - A JSON number outside the 64-bit integer range, or with more digits than a 64-bit float holds, loses precision: `18446744073709551615` is read as `1.8446744073709552e19`. A value the server sends as a string is read as `Utf8` and keeps every digit; cast it in SQL, for example `CAST(amount AS DECIMAL(38, 10))`.
 - A field that is a number in some rows and a string in others, as a custom `JSON` scalar can be, fails the dataset load with `whilst decoding field '<field>': expected string got ...`.
 
-Declaring a column's type with [`columns[*].type`](../../../reference/spicepod/datasets#columnstype) does not change the type the GraphQL connector reads. Restarting Spice after the endpoint returns representative values for every selected field infers the types again.
+Declaring a column's type with [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype) does not change the type the GraphQL connector reads. Restarting Spice after the endpoint returns representative values for every selected field infers the types again.
 
 Date and time scalars are usually serialized as ISO 8601 strings and read as `Utf8`. Cast them to timestamps in SQL:
 
