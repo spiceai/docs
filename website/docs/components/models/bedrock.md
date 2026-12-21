@@ -157,6 +157,15 @@ models:
       bedrock_trace: enabled
 ```
 
+## Limitations
+
+- **Loading the model sends an inference request.** To check the model, Spice sends one Converse request to it when the model loads, with the message `ping.` and a limit of 100 tokens. It is a real request, billed by AWS like any other. Bedrock models load one at a time, so each one adds the latency of one request to startup.
+- **A model loads only once Bedrock answers.** When Bedrock is unreachable, the model fails to load: `/v1/ready` reports `not ready`, and the log names the cause. Spice retries the load, and serves the model as soon as a retry succeeds.
+- **Chat requests are limited per model, and the limits are fixed.** Spice sends at most 40 `/v1/chat/completions` requests at a time to each Bedrock model, and after a burst of about 750 requests, about 750 a minute. Further requests wait. `max_concurrency` and `requests_per_minute_limit` do not change these limits for chat requests.
+- **Some Chat Completions fields are not sent.** Spice sends `max_completion_tokens` (or `max_tokens`), `temperature`, `top_p`, `stop`, and `reasoning_effort`, as described in [Model Parameters](#model-parameters). Fields the Converse API has no place for are left out without an error, among them `n`, `seed`, `presence_penalty`, `frequency_penalty`, `logprobs`, `logit_bias`, and `user`, so a request with `n: 3` returns one choice.
+- **Messages are sent as text only.** Spice sends the text parts of a user message and leaves out its image parts without an error, so a model never sees an image in a request.
+- **A guardrail needs both its identifier and its version.** A model with `bedrock_guardrail_identifier` but no `bedrock_guardrail_version` loads and sends requests without a guardrail, and Spice logs no warning.
+
 ## Authentication
 
 An access key pair, `aws_access_key_id` with `aws_secret_access_key`, takes precedence over every other credential source and over `aws_iam_role_source`. Spice loads `aws_access_key_id`, `aws_secret_access_key`, and `aws_session_token` from the Spicepod's secret stores when the Spicepod does not set them: the default [`env` secret store](../secret-stores/env/index.md) reads them from the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` environment variables. A key pair found this way is used even when `aws_iam_role_source` is `metadata`.

@@ -50,3 +50,7 @@ embeddings:
 ### Additional Information
 
 Refer to the [Mosaic AI Model Serving documentation](https://docs.databricks.com/aws/en/machine-learning/model-serving/) for more details on available models and configurations.
+
+## Limitations
+
+- **Databricks embedding models do not load in v2.4.x.** Loading a `databricks:` embedding model fails with `Embedding health check failed. Failed to create embedding: Failed to create embedding: invalid args: Path cannot be empty`, whichever authentication parameters the model uses. Spice sends no request to the serving endpoint, the embedding model is not served, and `/v1/ready` returns `503`. There is no workaround in v2.4.x. The fix ([spiceai/spiceai#8694](https://github.com/spiceai/spiceai/issues/8694)) is in v2.5.0-rc.1 and later.
