@@ -81,7 +81,7 @@ The connector sets no connect timeout of its own. To bound how long one connecti
 
 ## Query Execution and Sizing
 
-Each scan of an Oracle dataset is one `SELECT` on one connection, which the scan holds until its last row is read. The connector pushes down the column projection, `LIMIT` (as `FETCH FIRST n ROWS ONLY`), `ORDER BY`, and comparison filters (`=`, `<`, `<=`, `>`, `>=`) on columns that are not dates or timestamps. Joins, aggregates, and other filters run in Spice after the rows arrive.
+Each scan of an Oracle dataset sends one `SELECT` statement over one pooled connection, and is not split into parallel reads. The connector pushes down the column projection, `LIMIT` (as `FETCH FIRST n ROWS ONLY`), `ORDER BY` on plain columns, and comparison filters (`=`, `<`, `<=`, `>`, `>=`) on columns that are not dates or timestamps. Joins, aggregates, and other filters run in Spice after the rows arrive.
 
 Rows are fetched from Oracle 100,000 at a time and handed to the query engine in batches of 4,000 rows. A scan therefore holds up to 100,000 rows of the selected columns in client memory per fetch. The fetch size is fixed ([spiceai/spiceai#6447](https://github.com/spiceai/spiceai/issues/6447)); select only the columns a query needs to keep that memory down.
 
