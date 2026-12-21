@@ -10,7 +10,7 @@ tags:
   - embeddings
 ---
 
-A model route is a model that sends each request to one of several other models. Clients call the route by name, like any other model, and Spice picks the target for each request. A route helps keep an application running when a provider fails or rate limits it, spread traffic across providers, roll out a new model to a share of traffic, or send each request to the fastest provider.
+Give clients one model name, such as `chat`. Spice can try a local model first, split traffic between models, or prefer a target with low latency. Clients keep using the same name when the targets change.
 
 :::info
 
@@ -20,7 +20,9 @@ Model routes require Spice v2.5 or later. Earlier versions route chat requests w
 
 ## Define a route
 
-A route is an entry under `models` or `embeddings` that sets `route` in place of `from`. Its targets name other entries of the same section.
+Define the targets and the route in the same section, either `models` or `embeddings`. Use `from` for the underlying models and `route` for the model that clients call.
+
+In this example, `chat` tries `local` first. If it fails or takes more than 20 seconds to start its answer, Spice tries `hosted`. Configure the `OPENAI_API_KEY` secret for the hosted model.
 
 ```yaml
 models:
@@ -48,7 +50,7 @@ curl http://localhost:8090/v1/chat/completions \
   -d '{"model": "chat", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
-The response names the route in its `model` field, not the target that answered.
+The response returns `chat` in the `model` field.
 
 ## Choose a strategy
 
@@ -180,32 +182,47 @@ Under [`runtime.data_retention: zero`](../../reference/spicepod/runtime.md), a r
 
 ## Migrate from `load_balance` workers
 
-A worker with `load_balance` loads through the same router, and the runtime logs that it is deprecated, with the equivalent `models` entry. Move the worker to `models` under the same name, so clients keep calling it the same way:
+Spice uses the same router for a `load_balance` worker and a model route. A worker still loads. The deprecation warning shows its routing configuration as a `models` entry.
+
+:::caution Scheduled prompts
+
+Keep the worker if it uses [`cron` with `params.prompt`](../../reference/spicepod/workers.md#cron-with-a-load_balance-action). A model route handles incoming requests only. The suggested entry does not run the scheduled prompt.
+
+:::
+
+For an unscheduled worker, keep its name so clients can continue to call it. Replace each `from` in `load_balance.routing` with `model` in `route.targets`. Use the same strategy for all targets.
+
+| Worker entries | Route strategy | How to list the targets |
+| --- | --- | --- |
+| Each has `order` | `fallback` (default) | Sort by ascending `order`. Keep tied targets in their original order. Omit `order`. |
+| Each has `weight` | `weighted` | Keep each weight, including zero. |
+| Each has only `from` | `round_robin` | Keep the original list order. |
+
+For example, this worker tries `local` first because it has the lower `order`.
 
 ```yaml
-# Before
 workers:
   - name: chat
     load_balance:
       routing:
-        - from: local
-          order: 1
         - from: hosted
           order: 2
+        - from: local
+          order: 1
+```
 
-# After
+Remove that worker. Add `chat` alongside `local` and `hosted` in the existing `models` list. Fallback uses list order, so the route needs only the targets.
+
+```yaml
 models:
   - name: chat
     route:
-      strategy: fallback
       targets:
         - model: local
         - model: hosted
 ```
 
-A worker entry with `order` becomes a `fallback` route with its targets in that order. One with `weight` becomes a `weighted` route, and one with neither becomes a `round_robin` route.
-
-A target serves a route without its own `tools`. When the targets set `tools`, set the same `tools` in the route's `params`.
+A worker uses each target's tools. A model route runs its own tools. Set [`params.tools`](#set-the-routes-params) on the route if clients need them.
 
 ## Related
 

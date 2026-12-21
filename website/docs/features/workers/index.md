@@ -9,7 +9,7 @@ Workers in the Spice runtime coordinate and manage interactions between models a
 
 :::warning
 
-`load_balance` is deprecated. Define the route as a model instead, with the same name, so clients keep calling it the same way. The runtime logs the equivalent `models` entry for each `load_balance` worker. See [Model Routing](../large-language-models/model-routing.md#migrate-from-load_balance-workers).
+Spice v2.5 deprecates `load_balance`. For on-demand requests, move the route to `models` and keep its name. For scheduled prompts, keep the worker. Model routes do not run schedules. See [Model Routing](../large-language-models/model-routing.md#migrate-from-load_balance-workers).
 
 :::
 
