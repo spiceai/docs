@@ -175,6 +175,12 @@ A ready-to-copy example lives in the [`cdc-debezium-ingest`](https://github.com/
 
 Prefer a native path when one exists. Use push ingest for Oracle, SQL Server, Db2, and other engines where Debezium already ships a source connector but Spice has no native capture.
 
+## Limitations
+
+- **A value of the wrong JSON type is stored as `NULL`.** When a change event carries a value whose JSON type does not match the declared column type, such as the string `"75.25"` for a `float64` column, a number for a `utf8` column, or a string for an `int64` column, Spice stores `NULL` in that column. The request still returns `200 OK`, and nothing is logged. It happens with `utf8`, `int64`, and `float64` columns. Declare each column with the type of the JSON value Debezium sends: Debezium sends `DECIMAL` and `NUMERIC` values as strings under `decimal.handling.mode=string`, so declare those columns `utf8`, or set `decimal.handling.mode=double` and declare them `float64`. Tracked in [spiceai/spiceai#17751](https://github.com/spiceai/spiceai/issues/17751).
+- **Changes to several tables are not applied together.** Each request applies changes to one dataset. When a source transaction changes several tables, each table's changes become queryable on their own, so a query that joins those datasets can see part of the transaction. Tracked in [spiceai/spiceai#11786](https://github.com/spiceai/spiceai/issues/11786).
+- **The apply time limit is fixed at 60 seconds.** A request waits at most 60 seconds for room in the dataset's ingest queue and for the apply, then returns `504 Gateway Timeout`. The limit cannot be changed.
+
 ## Feature availability
 
 Push ingest requires the `debezium` feature, which is included in the default `spiced` builds and official container images. A build compiled without it returns `501 Not Implemented` from the ingest endpoint.
