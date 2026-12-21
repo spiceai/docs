@@ -18,6 +18,8 @@ embeddings:
       spiceai_api_key: ${secrets:SPICEAI_API_KEY}
 ```
 
+The `spiceai` embedding source is new in v2.4.4. v2.4.3 and earlier fail to load the model with the error `An unsupported model source was specified in the 'from' parameter`.
+
 ## Parameters
 
 | Parameter          | Description                                                                                                                                         | Default                   |
@@ -56,3 +58,12 @@ embeddings:
 An API key is optional for a Spice runtime that does not have [API key authentication](../../api/auth) enabled. The Spice.ai Cloud Platform always authenticates, so when `spiceai_endpoint` is unset or resolves to `https://data.spiceai.io`, an embedding model without `spiceai_api_key` fails to load with an error that begins ``Missing `spiceai_api_key`.``
 
 For chat models served the same way, see [Spice Cloud Platform models](../models/spiceai.md).
+
+## Limitations
+
+- **Loading the model sends two embedding requests.** When the model loads, Spice sends two `/v1/embeddings` requests to the endpoint, with the inputs `health` and `infer_size`, and takes the model's vector size from the second answer. Both are real requests to the endpoint.
+- **The API key is sent in the `X-API-Key` header.** Spice sends `spiceai_api_key` as the `X-API-Key` header, which the Spice.ai Cloud Platform and Spice runtimes read, and sends no `Authorization` header. For an OpenAI-compatible endpoint that expects `Authorization: Bearer`, use the [OpenAI embedding source](./openai/index.md) instead.
+- **A model loads only once the endpoint answers, and an unreachable endpoint is not logged at once.** When the endpoint is unreachable, each load attempt retries the request for about 4 minutes before it fails and logs a warning, and nothing is logged at the default log level until then. Meanwhile, `/v1/ready` reports `not ready`. Spice keeps retrying the load, and serves the model as soon as the endpoint answers.
+- **A missing `spiceai_api_key` keeps the runtime not ready.** When the endpoint is the Spice.ai Cloud Platform and `spiceai_api_key` is not set, Spice retries the load and logs a warning that begins ``Missing `spiceai_api_key`.`` on each attempt, and `/v1/ready` reports `not ready` until the Spicepod sets the key.
+- **Throttling is returned as HTTP 500.** When the endpoint answers a `/v1/embeddings` request with HTTP 429, Spice returns HTTP 500 at once, with a message that ends `(code: 429)`, and does not retry the request.
+- **Requests are limited per model.** Spice sends at most 4 `/v1/embeddings` requests at a time to the endpoint for each model, and further requests wait. No parameter changes this limit.
