@@ -68,7 +68,7 @@ Supported Data Connectors include:
 | `spark`                            | Spark                                 | Beta              | [Spark Connect][spark]       |
 | `sharepoint`                       | Microsoft SharePoint                  | Beta              | Object-store listing         |
 | `kafka`                            | Kafka                                 | Beta              | Kafka + JSON                 |
-| `abfs`                             | Azure BlobFS                          | Alpha             | Parquet, CSV, ORC            |
+| `abfs`, `abfss`                    | Azure BlobFS                          | Alpha             | Parquet, CSV, ORC            |
 | `clickhouse`                       | ClickHouse                            | Alpha             |                              |
 | `debezium`                         | [Debezium CDC][debezium] (Kafka consumer) | Alpha         | Kafka + JSON                 |
 | `cdc`                              | [Debezium push ingest][cdc] (no Kafka) | Alpha            | JSON + Avro HTTP             |
