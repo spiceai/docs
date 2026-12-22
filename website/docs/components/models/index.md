@@ -342,6 +342,8 @@ A template with no reasoning control, such as Llama 3's, takes any value.
 
 A streamed chat completion from a local model carries the reasoning as the model generates it, in `choices[].delta.reasoning_content`, the streamed counterpart of the `message.reasoning_content` that a non-streamed response returns. A chunk without reasoning has no `reasoning_content` field. In v2.4.2 and earlier, a streamed reply carried no reasoning.
 
+A client can send an earlier turn's reasoning back to a local model in the `reasoning_content` field of an assistant message, for example in a tool-calling loop, so that the model sees why it made an earlier tool call. Spice gives that text to the model's chat template as `reasoning_content`, as [llama-server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) does, on both the llama.cpp and mistral.rs engines. Whether the reasoning reaches the prompt depends on the template: the templates of Qwen3, DeepSeek, GLM, and Kimi, among others, read `reasoning_content`, and a template that does not read it leaves it out. A [gpt-oss](#gpt-oss) template reads the reasoning from `thinking` instead, so for a template that writes Harmony, Spice also gives the text as `thinking`, and drops the `content` of an assistant message that has both reasoning and tool calls, because the template refuses such a message. In v2.4.5 and earlier, Spice drops an assistant message's `reasoning_content` before it renders the chat template.
+
 To set a default for every request, use the [model provider prefix](#model-provider-prefix): `file_reasoning_effort` or `hf_reasoning_effort`. A request's own `reasoning_effort` still takes precedence. A default the chat template cannot honor fails the model's load with the same message.
 
 ```yaml

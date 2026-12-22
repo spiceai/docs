@@ -40,7 +40,7 @@ Optional. A textual description of the tool's function.
 
 ### `params`
 
-Optional. A map of key-value pairs for additional parameters specific to the tool. For MCP tools these are `mcp_args` (stdio), and `mcp_auth_token` / `mcp_headers` (Streamable HTTP) — see [MCP Tools](../../components/tools/mcp#params). The MCP server address is set via `from`, not via `params`.
+Optional. A map of key-value pairs for additional parameters specific to the tool. For MCP tools these are `mcp_args` (stdio), `mcp_auth_token`, `mcp_headers`, and `mcp_transport_security` (Streamable HTTP), and `mcp_call_timeout` (both) — see [MCP Tools](../../components/tools/mcp#params). The MCP server address is set via `from`, not via `params`.
 
 ### `env`
 

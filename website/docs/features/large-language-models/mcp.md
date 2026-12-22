@@ -65,7 +65,7 @@ tools:
 ```yaml
 tools:
   - name: external_mcp_server
-    from: mcp:http://example.com/v1/mcp
+    from: mcp:https://example.com/v1/mcp
 ```
 
 ## Using MCP Tools with Models
