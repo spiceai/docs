@@ -45,7 +45,7 @@ Spice sends the key in the `X-API-Key` header of every request. Load it from a [
 
 Each `spice.ai` model sends at most 4 chat completions at once and 500 a minute to its endpoint. Requests beyond that wait in the runtime for their turn. A streamed request holds one of the 4 places only until the endpoint starts its response, so more than 4 streams can be open at once. These limits are not configurable, and each runtime applies its own, so size the endpoint's limit for the number of runtimes that share a key.
 
-Spice does not retry a chat completion that the endpoint refuses. Retry from the client, with a backoff.
+Spice does not retry a chat completion that the endpoint refuses. When the endpoint's own rate limit is reached, the client receives a `429` with the endpoint's message, without a `Retry-After` header. Retry from the client, with a backoff.
 
 ## Loading and Readiness
 
@@ -79,5 +79,5 @@ Each metric carries a `model` label with the model's name. With tools, one clien
 | --- | --- | --- |
 | The model does not load: ``Missing `spiceai_api_key` `` | The endpoint is the Spice.ai Cloud Platform and no key is set. | Set `spiceai_api_key`. |
 | The model does not load, and `/v1/ready` returns `503` | The endpoint is unreachable, rejects the key, or does not serve the model identifier in `from`. | Read the cause in the log, or in `error_message` from [`/v1/models`](../../../api/HTTP/get-models). For a Spice runtime, `from` must name a model in its Spicepod. |
-| Chat completions return `500` with an empty body | The endpoint refused the request in a body Spice cannot read, such as a `429` or `401` from another Spice runtime. | Find the endpoint's answer in the runtime's log. |
+| Chat completions return `429` | The endpoint's rate limit is reached. | Retry from the client with a backoff, or raise the endpoint's limit. |
 | Latency rises under load, and the endpoint is not busy | More than 4 requests at once are waiting in the runtime. | Add runtime replicas, or stream responses. |
