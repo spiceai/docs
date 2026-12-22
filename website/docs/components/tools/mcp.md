@@ -57,8 +57,30 @@ This example shows how to connect to an external MCP server over Streamable HTTP
 ```yaml
 tools:
   - name: external_mcp_server
-    from: mcp:http://example.com/v1/mcp
+    from: mcp:https://example.com/v1/mcp
 ```
+
+### Plaintext HTTP to a Remote Server
+
+Spice connects to an MCP server over plaintext `http://` only when the host is loopback: `localhost`, a name ending in `.localhost`, or a loopback address such as `127.0.0.1` or `[::1]`. Spice decides this from the host as written in `from`, without a DNS lookup. Any other host needs `https://`, so that the tool's credentials and results are not sent unencrypted. A tool whose `from` is `http://` to another host fails to load, and Spice does not retry it:
+
+```text
+Failed to load tool 'external_mcp_server': MCP server URL 'http://example.com/v1/mcp' uses plaintext HTTP to a host that is not loopback, which would send the tool's credentials and results unencrypted. Use https://, or set `mcp_transport_security: allow_plaintext` on the tool if the network already encrypts this connection. See: https://spiceai.org/docs/components/tools/mcp
+```
+
+A wildcard address such as `0.0.0.0` or `::` is not loopback either, and the error suggests the loopback URL to use instead, such as `http://127.0.0.1:8090/v1/mcp`.
+
+When the network below HTTP already encrypts the connection, such as a service mesh with mutual TLS or a VPN, set `mcp_transport_security: allow_plaintext` to connect over `http://` to any host:
+
+```yaml
+tools:
+  - name: mesh_mcp_server
+    from: mcp:http://mcp.internal:8080/v1/mcp
+    params:
+      mcp_transport_security: allow_plaintext
+```
+
+`mcp_transport_security` takes `require_tls`, the default, or `allow_plaintext`. Any other value, or the parameter on a stdio tool, fails the tool's load. In v2.4.5 and earlier, Spice connects over `http://` to any host and has no `mcp_transport_security` parameter.
 
 ### Example: Connecting to an Auth-Enabled MCP Server (Streamable HTTP)
 
@@ -104,16 +126,34 @@ To stay under the limit, make the tool return a smaller result, for example by p
 
 ## Timeouts
 
-Spice bounds each request to an MCP server, so a server that stops answering does not hold up the runtime. The limits are fixed and have no setting:
+Spice bounds each request to an MCP server, so a server that stops answering does not hold up the runtime:
 
-| Request                                       | Timeout    |
-| --------------------------------------------- | ---------- |
-| Connecting to a Streamable HTTP server        | 30 seconds |
-| The initialization handshake                  | 2 minutes  |
-| `tools/list` and `ping`                       | 60 seconds |
-| `tools/call`                                  | 10 minutes |
+| Request                                       | Timeout                                     |
+| --------------------------------------------- | ------------------------------------------- |
+| Connecting to a Streamable HTTP server        | 30 seconds                                  |
+| The initialization handshake                  | 2 minutes                                   |
+| `tools/list` and `ping`                       | 60 seconds                                  |
+| `tools/call`                                  | 10 minutes, set with `mcp_call_timeout`     |
 
-A `tools/call` that times out fails the call in Spice, but Spice does not cancel it on the server, which can keep running it. Errors from the HTTP client do not include the server URL.
+Only the `tools/call` timeout has a setting. `mcp_call_timeout` takes a duration such as `30s`, `30m`, or `2h`, and applies to every tool of the server:
+
+```yaml
+tools:
+  - name: warehouse
+    from: mcp:https://mcp.example.com/mcp
+    params:
+      mcp_call_timeout: 30m
+```
+
+A value of `0`, `inf`, or `infinity`, or a value that is not a duration, fails the tool's load, and Spice does not retry it:
+
+```text
+Invalid param 'mcp_call_timeout': '0' is zero, so every call would time out. Use a duration such as `30s`, `10m` or `1h`, or remove the param to use the default of 10 minutes.
+```
+
+When Spice stops waiting for a `tools/call`, it sends the MCP server a [`notifications/cancelled`](https://modelcontextprotocol.io/specification/2025-03-26/basic/utilities/cancellation) for the request, so the server can stop running the tool. Spice stops waiting when the call times out, when a client of `/v1/mcp` cancels the call or disconnects, and when the chat request that called the tool ends. The cancellation is best effort: Spice does not wait for it, and a server can ignore it. In v2.4.5 and earlier, the `tools/call` timeout is fixed at 10 minutes, and Spice does not cancel a call on the server, which can keep running it.
+
+Errors from the HTTP client do not include the server URL.
 
 ## Using MCP Tools with Models
 
@@ -231,10 +271,13 @@ tools:
       mcp_args: -y @custom/tool
 ```
 
-For Streamable HTTP tools, the following auth parameters are supported:
+For Streamable HTTP tools, the following parameters are supported:
 
 - `mcp_auth_token` — Sends `Authorization: Bearer <token>` on every request to the MCP server.
 - `mcp_headers` — Sends additional HTTP headers using the same `Header: Value` comma- or semicolon-delimited format as the [HTTP data connector's `http_headers`](../data-connectors/https). Header values are marked sensitive.
+- `mcp_transport_security` — `require_tls` (default) or `allow_plaintext`. See [Plaintext HTTP to a Remote Server](#plaintext-http-to-a-remote-server).
+
+For every MCP tool, `mcp_call_timeout` sets the longest wait for one `tools/call`. See [Timeouts](#timeouts).
 
 Both parameters support [secret expansion](../secret-stores/). When `mcp_auth_token` is set, an `Authorization` header in `mcp_headers` is ignored and a warning is logged to avoid duplicate auth headers.
 

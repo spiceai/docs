@@ -20,9 +20,17 @@ A release to install, such as `v1.8.3`. Without a version, the latest release is
 #### flavor
 
 - ``     Install the core runtime that only includes data components
-- `cuda` Install the runtime with CUDA GPU acceleration (Linux only)
+- `cuda` Install the runtime with CUDA GPU acceleration (Linux only), when the release publishes a CUDA build
 
 Metal/CUDA acceleration is auto-detected by default.
+
+CUDA builds are part of the [Spice Cloud Platform and Spice.ai Enterprise](../../reference/distributions.md#cuda-linux) distributions, and the open source release workflow on `trunk` no longer publishes them. v2.5.0-rc.1, v2.4.5, and earlier releases include CUDA builds, as `spiced_cuda_*` assets on their [GitHub release](https://github.com/spiceai/spiceai/releases). When the release has no CUDA build for the detected GPU, `spice install` installs the build without GPU acceleration and logs a warning:
+
+```text
+Release <tag> has no spiced_cuda_<compute capability>_linux_x86_64.tar.gz, so spiced_linux_x86_64.tar.gz (without GPU acceleration) is installed instead.
+```
+
+To run with CUDA from an open source release, [build the CUDA runtime locally](../../reference/distributions.md#cuda-linux).
 
 #### Download verification
 
