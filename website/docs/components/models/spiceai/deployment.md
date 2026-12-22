@@ -77,7 +77,7 @@ Each metric carries a `model` label with the model's name. With tools, one clien
 
 | Symptom | Likely cause | Resolution |
 | --- | --- | --- |
-| The model does not load: ``Missing `spiceai_api_key` `` | The endpoint is the Spice.ai Cloud Platform, and `spiceai_api_key` is not set, or references a secret that no secret store has. For a missing secret, the log also names the secret. | Set `spiceai_api_key`, or add the secret to the store. |
+| The model does not load: ``Missing `spiceai_api_key` `` | The endpoint is the Spice.ai Cloud Platform, and `spiceai_api_key` is not set, or references a secret that no secret store has. For a missing secret, the log also names the secret. | Set `spiceai_api_key`, or add the secret to the store. Restart Spice after a change to an environment variable or a `.env` file, which Spice reads only at startup. |
 | The model does not load, and `/v1/ready` returns `503` | The endpoint is unreachable, rejects the key, or does not serve the model identifier in `from`. | Read the cause in the log, or in `error_message` from [`/v1/models?status=true`](../../../api/HTTP/get-models). For a Spice runtime, `from` must name a model in its Spicepod. |
 | Chat completions return `429` | The endpoint's rate limit is reached. | Retry from the client with a backoff, or raise the endpoint's limit. |
 | Latency rises under load, and the endpoint is not busy | More than 4 requests at once are waiting in the runtime. | Add runtime replicas, or stream responses. |
