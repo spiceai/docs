@@ -1,0 +1,70 @@
+---
+id: get-status
+title: "Check Runtime Status"
+description: "Return the status of all connections (http, flight, metrics, opentelemetry) in the runtime."
+sidebar_label: "Check Runtime Status"
+hide_title: true
+hide_table_of_contents: true
+api: eJy1Vttu2zgQ/RWCTw3AyEp2i6Z6C5JuESDILpJ0X2KjZaixxZYiVXLk1jX074uhLpZqB9kNuk+WeTln5syFs+UoV4FnD/w9WPDS8IXgOQTldYXaWZ7xW8DaW4YFsIAS68DckkljmHLWgqJTgb0qECvBlkavChSsBPRaBcFcBRbBAC1sjphucXxtUZeQcMFdBV4SxlXOM74C/NiScMEr6WUJCJ7s23IrS+AZXzpfSuSCazLuaw1+w382+b4A1p4jWyMjhMrZAIKBxgI8m/PPwdk5Z46+VVjPecIuYSlrg4GhGw6QkR6+1tpDzrOlNAEED6qAUvJsy3FTkVUBvbYrLjjYuiQ56TIXBEyKokZDx/5ojW+aBYG2JgWCOU1T+pm6ca1DdGAndBcBIHmUswgW6ZqsKqNVlHEWibPtvonSe0lSaYQyjNbd42dQOPHyoRWbvMkrpy3tdmFZCF55Chrq1vLhyAEx9qPSn+7jMnLtFSSrRLAPt9cUk6u/mMxzDyEc8UZ0wf83DHTyafQ5p0Sdc/pqk7X97hK2/TNJ2jmPBnTu78XoflIWLWlZOQsWe85bkPlGsCurUUujf2i7EuxSB/loIBfsnffOCwaokiMqCAt/LmPCP+/rjkoHpkf4TNqcWYdsA8g88Y9Sc2wIXzTiPzNFQKoRqRRUOG4EI5ro9ovw806bwQtfWzstr16+Cf6QyVP8c8uANGZOqdp7yPs2NJAK9k1jwaRlLl6SprtRQghyBT8VR4zYfiW0y0OSPuz8tbU50Fh/gV1N8wJ5O5bKOwUhpq2HpYdQUOJoDDGfYRLJfvtF4dznC0WNSGy5+2ZHRHfd+iUtv4RKObvUq5q0fKwx5o5xMoecCmFEdOPwOq7zBbVi+C7LKjbo265W+oZ91xI3zW7pYsj2S0CpTYi7A8TupaJOM+6h7Uo2m52cvknSJE1OsrP0LN311p6eHO9fu9ijnkF5m6YTlEmBj8C6JjdFu5mdj+8OhTW6N+mHz9jy+28nb8Z4bVE0CxIQvuOMHsRDr1MX4bGSkV70ZKKFnNs4aRxUUkT55rabQg7qJMbizG0/qNzMzkXv+txOHN7HIR9F5xjF/vWhxzvuU0KuqUPYFfXLi7u/pw93lKQyUh9+sg+J8hRuE00pAQvXTVJxhMKCZ3y2PpkNY1UAv+5nqtqbXRCNU9IULmB2lr5N94rtmrZZDmswriqp4FqkhF30Vde2q0/Hx4T4KeFUWwFU7TVuIp+s9McvQN+x7rRduuhuV1rdXHiwzkOlFeRsd8RoBTbEqaDL0/NKqgKOTxMyXudgUS81+OlOIzi53wKfJq+T9Li2ASnytFe5gKW0I9SLAtQXdtvysrtexomF211Q/+d5ucuMUeI0og3jtov2A1+fTOY1Ciktb7ePMsAHb5qGltvRmaLSv7fDePukb796sD7oTUyQ3Zy/lqamQzGb1tLrGCrKIMELkDkF+GHb3TqPE8no1t5oTChDlbx/d8+b5h+o83Lq
+sidebar_class_name: "get api-method"
+info_path: docs/api/HTTP/runtime
+custom_edit_url: null
+proxy: http://localhost:8090
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Check Runtime Status"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/v1/status"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Return the status of all connections (http, flight, metrics, opentelemetry) in the runtime.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-status.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-status.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-status.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      
