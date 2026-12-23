@@ -26,7 +26,7 @@ embeddings:
 
 Supported models include:
 
-- All models tagged as [text-embeddings-inference](https://huggingface.co/models?other=text-embeddings-inference) on Huggingface
+- Models tagged as [text-embeddings-inference](https://huggingface.co/models?other=text-embeddings-inference) on Hugging Face whose architecture Spice can run, such as BERT models. Not every tagged model loads: Qwen2 embedding models do not.
 - Any Huggingface repository with the correct files to be loaded as a [local embedding model](local).
 
 ## Model Weights

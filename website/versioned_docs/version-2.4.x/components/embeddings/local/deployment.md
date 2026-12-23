@@ -35,7 +35,7 @@ mkdir -p /models/tmp
 TMPDIR=/models/tmp spiced
 ```
 
-A read-only mount cannot hold the links. In Kubernetes, copy the model with an init container into a writable volume, and point `TMPDIR` at a directory in that same volume mount.
+A read-only mount cannot hold the links. In Kubernetes, keep the source copy of the model read-only: copy it with an init container into a writable `emptyDir` volume, and point `TMPDIR` at a directory in that same volume mount.
 
 ## Resilience Controls
 
@@ -59,6 +59,8 @@ Failed to create embedding: Input validation error: `inputs` must have less than
 ```
 
 Set `truncate` in the model's `params` to embed part of the input instead. `END` discards the end of the input, and `START` discards the start. `max_seq_length` sets a different limit; on its own it does not truncate.
+
+With either value, text beyond 250 characters per token of the limit is discarded from the end first. For a limit of 256 tokens that is 64,000 characters, so `START` keeps the true end of an input only up to that length.
 
 ```yaml
 embeddings:
