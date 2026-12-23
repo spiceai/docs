@@ -179,7 +179,7 @@ datasets:
     name: my_data
     params:
       sharepoint_client_id: f2b3116e-b4c4-464f-80ec-73cd9d9886b4
-      sharepoint_tenant_id: #${env:TENANT_ID}
+      sharepoint_tenant_id: ${env:TENANT_ID}
       sharepoint_bearer_token: ${secrets:SPICE_SHAREPOINT_BEARER_TOKEN}
 ```
 
