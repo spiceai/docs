@@ -24,6 +24,7 @@ catalogs:
     params:
       mode: delta_lake # or spark_connect or sql_warehouse
       databricks_endpoint: dbc-a12cd3e4-56f7.cloud.databricks.com
+      databricks_token: ${secrets:DATABRICKS_TOKEN}
     dataset_params:
       # delta_lake S3 parameters
       databricks_aws_region: us-west-2
@@ -81,8 +82,11 @@ catalogs:
     include:
       - '*.my_table_name'
     params:
+      mode: sql_warehouse
       databricks_endpoint: dbc-a12cd3e4-56f7.cloud.databricks.com
       databricks_token: ${secrets:DATABRICKS_TOKEN} # PAT
+    dataset_params:
+      databricks_sql_warehouse_id: 2b4e24cff378fb24
 ```
 
 ### Databricks service principal
@@ -100,9 +104,12 @@ catalogs:
     include:
       - '*.my_table_name'
     params:
+      mode: sql_warehouse
       databricks_endpoint: dbc-a12cd3e4-56f7.cloud.databricks.com
       databricks_client_id: ${secrets:DATABRICKS_CLIENT_ID} # service principal client id
       databricks_client_secret: ${secrets:DATABRICKS_CLIENT_SECRET} # service principal client secret
+    dataset_params:
+      databricks_sql_warehouse_id: 2b4e24cff378fb24
 ```
 
 ## `dataset_params`
@@ -163,6 +170,7 @@ catalogs:
     params:
       mode: delta_lake
       databricks_endpoint: dbc-a12cd3e4-56f7.cloud.databricks.com
+      databricks_token: ${secrets:DATABRICKS_TOKEN}
     dataset_params:
       databricks_aws_region: us-west-2
       databricks_aws_access_key_id: ${secrets:aws_access_key_id}
@@ -200,6 +208,7 @@ catalogs:
     params:
       mode: delta_lake
       databricks_endpoint: dbc-a12cd3e4-56f7.cloud.databricks.com
+      databricks_token: ${secrets:DATABRICKS_TOKEN}
     dataset_params:
       databricks_azure_storage_account_name: myaccount
       databricks_azure_storage_account_key: ${secrets:azure_storage_account_key}
@@ -223,6 +232,7 @@ catalogs:
     params:
       mode: delta_lake
       databricks_endpoint: dbc-a12cd3e4-56f7.cloud.databricks.com
+      databricks_token: ${secrets:DATABRICKS_TOKEN}
     dataset_params:
       databricks_google_service_account: /path/to/service-account.json
 ```

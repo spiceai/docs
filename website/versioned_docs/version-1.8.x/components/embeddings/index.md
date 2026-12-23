@@ -119,6 +119,8 @@ datasets:
           - from: my_embedding_model
     params:
       file_format: parquet
+      sftp_user: ${secrets:SFTP_USER}
+      sftp_pass: ${secrets:SFTP_PASS}
 
 embeddings:
   # Or any model you like!
@@ -151,6 +153,8 @@ datasets:
           - from: my_embedding_model
     params:
       file_format: parquet
+      sftp_user: ${secrets:SFTP_USER}
+      sftp_pass: ${secrets:SFTP_PASS}
 ```
 
 ### Passthrough Embeddings

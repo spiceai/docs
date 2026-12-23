@@ -24,7 +24,7 @@ catalogs:
     include:
       - 'public.*' # include all tables from the public schema
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS}
 ```
 
 ## `from`
@@ -47,7 +47,7 @@ Connection can be configured using a connection string or individual parameters.
 
 | Parameter Name         | Description                                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pg_connection_string` | A [PostgreSQL connection string](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING). E.g. `postgresql://user:password@host:port/dbname`. |
+| `pg_connection_string` | A PostgreSQL connection string in [`key=value` form](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE). E.g. `host=localhost port=5432 dbname=my_database user=my_user password=my_password`. The `postgresql://` URI form is not supported. |
 
 ### Individual parameters
 
@@ -70,7 +70,7 @@ catalogs:
   - from: pg
     name: my_pg
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS}
 ```
 
 ### Individual parameters
@@ -97,7 +97,7 @@ catalogs:
   - from: pg
     name: my_redshift
     params:
-      pg_connection_string: postgresql://${secrets:REDSHIFT_USER}:${secrets:REDSHIFT_PASS}@my-cluster.abc123.us-east-1.redshift.amazonaws.com:5439/my_database?sslmode=require
+      pg_connection_string: host=my-cluster.abc123.us-east-1.redshift.amazonaws.com port=5439 dbname=my_database user=${secrets:REDSHIFT_USER} password=${secrets:REDSHIFT_PASS} sslmode=require
 ```
 
 ## Foreign Key Discovery

@@ -42,7 +42,7 @@ Example:
 
 ```yaml
 catalogs:
-  - from: spice.ai
+  - from: spice.ai/demo-org/tpch
     name: spiceai
     include:
       - 'tpch.*' # Include only the "tpch" tables.

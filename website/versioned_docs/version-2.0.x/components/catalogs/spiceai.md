@@ -60,6 +60,9 @@ For example:
 catalogs:
   - from: spice.ai/demo-org/tpch
     name: marketplace
+    params:
+      spiceai_api_key: ${secrets:SPICEAI_API_KEY}
+      spiceai_region: us-east-1
 ```
 
 This will create tables like:
@@ -86,6 +89,9 @@ SHOW TABLES;
 catalogs:
   - from: spice.ai/demo-org/tpch/custom_catalog
     name: marketplace
+    params:
+      spiceai_api_key: ${secrets:SPICEAI_API_KEY}
+      spiceai_region: us-east-1
 ```
 
 If the remote application has tables in `custom_catalog` like:
