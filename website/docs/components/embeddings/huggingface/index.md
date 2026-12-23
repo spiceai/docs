@@ -12,7 +12,9 @@ The following parameters are specific to HuggingFace models:
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `hf_token`    | The Huggingface access token. See [access tokens](../models/huggingface#access-tokens).                                                                                   | -       |
 | `hf_endpoint` | The Hugging Face Hub endpoint to download the model from, to read through a mirror or proxy of the Hub. See [endpoint](../models/huggingface#endpoint).                   | `HF_ENDPOINT`, then `https://huggingface.co` |
-| `pooling`  | The [pooling method](https://huggingface.co/docs/text-embeddings-inference/en/cli_arguments) for embedding models. Supported values are `cls`, `mean`, `splade`, `last_token`. When unset, the pooling the repository's `1_Pooling/config.json` selects, otherwise `mean`; see [Pooling](./deployment.md#pooling) | -       |
+| `pooling` | How token embeddings are combined into one vector: `cls`, `mean` or `splade`. See [Pooling](./deployment.md#pooling). | The pooling the repository's `1_Pooling/config.json` selects, otherwise `mean` |
+| `max_seq_length` | The longest input, in tokens. | The model's own limit: `max_seq_length` in the repository's Sentence Transformers config when it has one, otherwise `max_position_embeddings` in `config.json` |
+| `truncate` | What to do with an input longer than the maximum: `NONE` rejects the request, `END` discards the end of the input, and `START` discards the start. | `NONE` |
 
 Here is an example configuration in `spicepod.yaml`:
 

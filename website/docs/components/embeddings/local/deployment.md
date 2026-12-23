@@ -18,8 +18,24 @@ Production operating guide for loading an embedding model from the local filesys
 The Local embedding provider has no authentication layer. Access control is enforced by the operating system:
 
 - The Spice runtime process must have read permission on the model files.
-- For containers, mount model files as read-only volumes.
-- For Kubernetes, mount via `PersistentVolumeClaim` or an init-container that downloads into a shared volume.
+- In containers and Kubernetes, the model files and the temporary directory must share one writable volume. See [Model Location](#model-location).
+
+## Model Location
+
+At load, Spice hard-links the weights, `config.json` and `tokenizer.json` into a new directory under the temporary directory of its process: `TMPDIR` when it is set, otherwise the system default, such as `/tmp` on Linux. A hard link cannot cross filesystems, so a model on a mounted volume fails to load when the temporary directory is elsewhere:
+
+```text
+Failed to load embedding model: Cross-device link (os error 18)
+```
+
+Keep the model files on a writable volume, and set `TMPDIR` to an existing directory on the same volume, for example:
+
+```bash
+mkdir -p /models/tmp
+TMPDIR=/models/tmp spiced
+```
+
+A read-only mount cannot hold the links. In Kubernetes, copy the model with an init container into a writable volume, and point `TMPDIR` at a directory in that same volume mount.
 
 ## Resilience Controls
 
@@ -34,9 +50,30 @@ Fixed queue parameters in the current release:
 
 These are not currently exposed as user-tunable parameters.
 
-### No Automatic Truncation for `embed_pooled`
+### Long Inputs
 
-Pooled-embed calls do **not** currently auto-truncate inputs longer than the model's max sequence length. Truncate at the caller, or configure `max_seq_length` on the dataset to enforce truncation.
+An input longer than the model's maximum sequence length fails by default:
+
+```text
+Failed to create embedding: Input validation error: `inputs` must have less than 512 tokens. Given: 2002
+```
+
+Set `truncate` in the model's `params` to embed part of the input instead. `END` discards the end of the input, and `START` discards the start. `max_seq_length` sets a different limit; on its own it does not truncate.
+
+```yaml
+embeddings:
+  - from: file:models/embed/model.safetensors
+    name: all_minilm_l6_v2
+    files:
+      - path: models/embed/config.json
+      - path: models/embed/tokenizer.json
+    params:
+      truncate: END
+```
+
+To embed all of a long text, [chunk the column](../index.md#chunking) instead.
+
+A local model does not read a Sentence Transformers config such as `sentence_bert_config.json`, so its limit can be higher than the limit of the same model loaded from Hugging Face. For `all-MiniLM-L6-v2` the limit is 512 tokens from local files and 256 from Hugging Face. Set `max_seq_length` to the value in that file to get the same embeddings for long inputs.
 
 ## Pooling
 
@@ -45,17 +82,16 @@ Pooled-embed calls do **not** currently auto-truncate inputs longer than the mod
 | `cls`         | Use the `[CLS]` token's embedding.                                   |
 | `mean`        | Mean-pool across tokens.                                              |
 | `splade`      | SPLADE sparse pooling (for sparse retrieval).                         |
-| `last_token`  | Use the final token's embedding (useful for decoder-only models).     |
 
-When `pooling` is unset, the loader defaults to `mean` and logs a warning. A local model does not read a Sentence Transformers `1_Pooling/config.json`, because the loader uses only the weights, `config.json`, and tokenizer files, so set `pooling` to the value that file selects. Set the pooling strategy explicitly for deterministic behavior across Spice versions.
+When `pooling` is unset, the loader defaults to `mean` and logs a warning. A local model does not read a Sentence Transformers `1_Pooling/config.json`, because the loader uses only the weights, `config.json`, and tokenizer files, so set `pooling` to the value that file selects. Last-token pooling is not available for a local model: `pooling: last_token` is not a valid value, and the model fails to load with `must be one of: cls, mean, splade`.
 
 ## Capacity & Sizing
 
 ### Required Files
 
-Local embedding requires all of the following in the model directory:
+Local embedding requires all of the following, listed in `from` and `files`:
 
-- Model weights (accepted formats: `.gguf`, `.ggml`, `.safetensors`, `pytorch_model.bin`).
+- Model weights, named `model.safetensors` or `pytorch_model.bin`. GGUF and GGML embedding models are not supported.
 - `config.json`
 - `tokenizer.json`
 
@@ -93,7 +129,9 @@ Embedding requests emit `text_embed` spans in [task history](../../../reference/
 ## Known Limitations
 
 - **TEI queue limits hardcoded**: `max_concurrent_requests` (512) and `max_batch_tokens` (16384) are not user-tunable in the current release.
-- **No auto-truncation for pooled embeds**: Inputs longer than `max_seq_length` fail unless truncated by the caller.
+- **Long inputs fail by default**: Set `truncate` to `END` or `START` to embed part of the input. See [Long Inputs](#long-inputs).
+- **One filesystem**: The model files and the temporary directory must be on the same filesystem. See [Model Location](#model-location).
+- **No GGUF or GGML**: Embedding models load from safetensors or PyTorch weights only.
 - **Single-process loading**: Models load into the Spice process; no shared inference server across instances.
 - **No hot reload**: Swapping the underlying model file requires a spicepod reload.
 
@@ -104,7 +142,9 @@ Embedding requests emit `text_embed` spans in [task history](../../../reference/
 | `No such file or directory`                          | Path typo or missing mount.                            | Verify the files exist in the Spice process filesystem.                                                            |
 | `Permission denied`                                  | Spice user lacks read on the files.                    | Adjust ACLs or mount with appropriate UID/GID.                                                                     |
 | `Missing tokenizer.json` at load                     | Model directory missing the fast tokenizer.            | Add `tokenizer.json`; convert via `AutoTokenizer.save_pretrained`.                                                 |
-| Input too long errors on `embed_pooled`              | No auto-truncation.                                    | Truncate at the caller, or set `max_seq_length` on the dataset.                                                    |
+| `` `inputs` must have less than <N> tokens `` | The input is longer than the model's maximum sequence length. | Set `truncate: END` or `truncate: START`, or [chunk the column](../index.md#chunking). |
+| `Cross-device link (os error 18)` at load | The model files and the temporary directory are on different filesystems. | Set `TMPDIR` to a directory on the model's volume. See [Model Location](#model-location). |
+| `Could not start a suitable backend` at load | The weights file is not named `model.safetensors` or `pytorch_model.bin`, or is another format. | Rename the file, or convert the model to safetensors. |
 | `params.pooling` not provided and no `1_Pooling/config.json` found warning | `pooling` not set.                       | Set pooling explicitly.                                                                                             |
 | Inference falls back to CPU unexpectedly             | CUDA / Metal unavailable.                              | Use a CUDA-enabled Spice build on GPU hosts; on macOS, use the Apple Silicon build.                                |
 | OOM during batched embedding                         | Batch × sequence length exceeds device memory.         | Reduce caller batch size; use a smaller model; upgrade device memory.                                              |
