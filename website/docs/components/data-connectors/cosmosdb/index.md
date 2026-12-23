@@ -131,7 +131,9 @@ datasets:
       schema_infer_max_records: '500'
 ```
 
-Each unit increase costs additional Request Units (RUs) at startup. Pin a schema explicitly via `columns:` for the most precise control.
+Each unit increase costs additional Request Units (RUs) at startup.
+
+The connector always infers the schema from the sample. [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype) does not change it: a declared column that no sampled document contains is not added, and a declared type does not replace the inferred one.
 
 ## `unsupported_type_action`
 
