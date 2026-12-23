@@ -202,7 +202,7 @@ datasets:
       enabled: true
       engine: duckdb
       mode: file
-      refresh_interval: 1h
+      refresh_check_interval: 1h
 ```
 
 :::warning[Limitations]
