@@ -60,7 +60,7 @@ Failed to create embedding: Input validation error: `inputs` must have less than
 
 Set `truncate` in the model's `params` to embed part of the input instead. `END` discards the end of the input, and `START` discards the start. `max_seq_length` sets a different limit; on its own it does not truncate.
 
-With either value, text beyond 250 characters per token of the limit is discarded from the end first. For a limit of 256 tokens that is 64,000 characters, so `START` keeps the true end of an input only up to that length.
+With either value, the end of a very long input can be discarded first: the cut starts at 250 characters per token of the limit, or 64,000 characters for a limit of 256 tokens. Beyond that length, `START` can lose the end of the input that it otherwise keeps.
 
 ```yaml
 embeddings:
