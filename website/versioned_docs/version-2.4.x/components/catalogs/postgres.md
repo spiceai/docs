@@ -24,7 +24,7 @@ catalogs:
     include:
       - 'public.*' # include all tables from the public schema
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 ## `from`
@@ -54,7 +54,7 @@ catalogs:
     exclude:
       - 'public.*_audit' # ...except the audit tables.
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 Excluded tables are filtered out before their schema is read, so narrow patterns also reduce the metadata load each refresh places on the source — see [Catalog Refresh](#catalog-refresh). A common use is to keep tables that cannot be CDC-accelerated out of an accelerated catalog's scope, which also suppresses their skip warnings — see [Table eligibility](#table-eligibility).
@@ -67,7 +67,7 @@ Connection can be configured using a connection string or individual parameters.
 
 | Parameter Name         | Description                                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pg_connection_string` | A [PostgreSQL connection string](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING). E.g. `postgresql://user:password@host:port/dbname`. |
+| `pg_connection_string` | A PostgreSQL connection string in [`key=value` form](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE). E.g. `host=localhost port=5432 dbname=my_database user=my_user password=my_password sslmode=require`. The `postgresql://` URI form is not supported. When neither the string nor `pg_sslmode` sets the SSL mode, it is `verify-full`. A password that contains a space or `=` does not work in the string: use the individual parameters, with the password in `pg_pass`. |
 
 ### Individual parameters
 
@@ -102,6 +102,8 @@ An invalid value returns a configuration error rather than being silently ignore
 catalogs:
   - from: pg
     name: my_pg
+    params:
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
     dataset_params:
       unsupported_type_action: warn # string (default) | error | warn | ignore
 ```
@@ -115,7 +117,7 @@ catalogs:
   - from: pg
     name: my_pg
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 ### Individual parameters
@@ -149,7 +151,7 @@ catalogs:
   - from: pg
     name: my_redshift
     params:
-      pg_connection_string: postgresql://${secrets:REDSHIFT_USER}:${secrets:REDSHIFT_PASS}@my-cluster.abc123.us-east-1.redshift.amazonaws.com:5439/my_database?sslmode=require
+      pg_connection_string: host=my-cluster.abc123.us-east-1.redshift.amazonaws.com port=5439 dbname=my_database user=${secrets:REDSHIFT_USER} password=${secrets:REDSHIFT_PASS} sslmode=require
 ```
 
 ## Discovered Relations
@@ -249,7 +251,7 @@ catalogs:
       engine: cayenne # optional; cayenne is the only supported engine
       refresh_mode: changes # required
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 ### `acceleration.engine`

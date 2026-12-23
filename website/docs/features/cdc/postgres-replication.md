@@ -162,14 +162,14 @@ The generated default (`spice_<dataset>_<dataset-hash>_<instance-hash>`) already
 
 ### Connecting with `pg_connection_string`
 
-`refresh_mode: changes` accepts `pg_connection_string` in place of the discrete `pg_host` / `pg_port` / `pg_user` / `pg_pass` / `pg_db` parameters, in both libpq `key=value` and `postgresql://` URI form, following the same rules as the federated read path:
+`refresh_mode: changes` accepts `pg_connection_string` in place of the discrete `pg_host` / `pg_port` / `pg_user` / `pg_pass` / `pg_db` parameters, in libpq `key=value` form. A dataset with a `postgresql://` URI does not load, because the federated read path does not accept that form:
 
 ```yaml
 datasets:
   - from: postgres:public.users
     name: users
     params:
-      pg_connection_string: postgresql://spice:${secrets:pg_pass}@pg.internal:5432/myapp
+      pg_connection_string: host=pg.internal port=5432 dbname=myapp user=spice password=${secrets:pg_pass}
     acceleration:
       enabled: true
       engine: cayenne

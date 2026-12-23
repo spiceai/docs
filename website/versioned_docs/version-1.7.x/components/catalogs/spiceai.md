@@ -59,6 +59,8 @@ For example:
 catalogs:
   - from: spice.ai/demo-org/tpch
     name: marketplace
+    params:
+      spiceai_api_key: ${secrets:SPICEAI_API_KEY}
 ```
 
 This will create tables like:
@@ -85,6 +87,8 @@ SHOW TABLES;
 catalogs:
   - from: spice.ai/demo-org/tpch/custom_catalog
     name: marketplace
+    params:
+      spiceai_api_key: ${secrets:SPICEAI_API_KEY}
 ```
 
 If the remote application has tables in `custom_catalog` like:
@@ -120,6 +124,8 @@ The name field defines what catalog name the tables will be available under in t
 ```yaml
 from: spice.ai/demo-org/tpch
 name: marketplace
+params:
+  spiceai_api_key: ${secrets:SPICEAI_API_KEY}
 ```
 
 Then tables that exist in the remote application as:

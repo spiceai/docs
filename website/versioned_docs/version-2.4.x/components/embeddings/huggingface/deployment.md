@@ -33,11 +33,11 @@ Model weights are downloaded on first use into the HF Hub cache and reused on su
 
 ### Revision Pinning
 
-Append `:<revision>` to the repository id in `from:` to pin a branch, tag, or commit SHA — the same convention the `huggingface:` model source uses. The revision is split off the repository id and passed to the loader, so the pinned revision is what gets downloaded:
+Append `:<revision>` to the repository id in `from:` to pin a branch, tag, or commit SHA — the same convention the `huggingface:` model source uses. The revision cannot contain a `/`, so a reference such as `refs/pr/21` is not supported; use its commit SHA. The revision is split off the repository id and passed to the loader, so the pinned revision is what gets downloaded:
 
 ```yaml
 embeddings:
-  - from: huggingface:huggingface.co/sentence-transformers/all-MiniLM-L6-v2:refs/pr/21
+  - from: huggingface:huggingface.co/sentence-transformers/all-MiniLM-L6-v2:1110a243fdf4706b3f48f1d95db1a4f5529b4d41
     name: pinned_minilm
 ```
 
