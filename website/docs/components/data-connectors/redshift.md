@@ -121,7 +121,7 @@ datasets:
 
 | Parameter Name              | Description                                                                                                       |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `pg_connection_string`      | Optional. A PostgreSQL connection string in [`key=value` form](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE). The `postgresql://` URI form is not supported. Overrides individual connection parameters when provided. |
+| `pg_connection_string`      | Optional. A PostgreSQL connection string in [`key=value` form](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE). The `postgresql://` URI form is not supported. When neither the string nor `pg_sslmode` sets the SSL mode, it is `verify-full`. A value that contains a space or `=` does not work in the string: use the individual parameters. Overrides individual connection parameters when provided. |
 | `pg_host`                   | Hostname or IP address of the Redshift cluster                                                                    |
 | `pg_port`                   | The PostgreSQL TCP port. Redshift uses port `5439` by default — set this explicitly.                              |
 | `pg_db`                     | Database name                                                                                                     |

@@ -24,7 +24,7 @@ catalogs:
     include:
       - 'public.*' # include all tables from the public schema
     params:
-      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS}
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 ## `from`
@@ -54,7 +54,7 @@ catalogs:
     exclude:
       - 'public.*_audit' # ...except the audit tables.
     params:
-      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS}
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 Excluded tables are filtered out before their schema is read, so narrow patterns also reduce the metadata load each refresh places on the source — see [Catalog Refresh](#catalog-refresh). A common use is to keep tables that cannot be CDC-accelerated out of an accelerated catalog's scope, which also suppresses their skip warnings — see [Table eligibility](#table-eligibility).
@@ -67,7 +67,7 @@ Connection can be configured using a connection string or individual parameters.
 
 | Parameter Name         | Description                                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pg_connection_string` | A PostgreSQL connection string in [`key=value` form](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE). E.g. `host=localhost port=5432 dbname=my_database user=my_user password=my_password`. The `postgresql://` URI form is not supported. |
+| `pg_connection_string` | A PostgreSQL connection string in [`key=value` form](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE). E.g. `host=localhost port=5432 dbname=my_database user=my_user password=my_password sslmode=require`. The `postgresql://` URI form is not supported. When neither the string nor `pg_sslmode` sets the SSL mode, it is `verify-full`. A value that contains a space or `=` does not work in the string: use the individual parameters. |
 
 ### Individual parameters
 
@@ -103,7 +103,7 @@ catalogs:
   - from: pg
     name: my_pg
     params:
-      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS}
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
     dataset_params:
       unsupported_type_action: warn # string (default) | error | warn | ignore
 ```
@@ -117,7 +117,7 @@ catalogs:
   - from: pg
     name: my_pg
     params:
-      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS}
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 ### Individual parameters
@@ -251,7 +251,7 @@ catalogs:
       engine: cayenne # optional; cayenne is the only supported engine
       refresh_mode: changes # required
     params:
-      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS}
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 ### `acceleration.engine`
