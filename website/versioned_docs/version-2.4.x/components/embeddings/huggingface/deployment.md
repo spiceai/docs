@@ -23,13 +23,13 @@ Tokens must be sourced from a [secret store](../../secret-stores/) in production
 
 ### Cache Directory
 
-The cache location honors the `HF_HUB_CACHE` environment variable. In containers, set `HF_HUB_CACHE` to a persistent volume to avoid re-downloading on every restart.
+The cache location honors the `HF_HUB_CACHE` environment variable. In containers, set `HF_HUB_CACHE` to a persistent volume to avoid re-downloading on every restart. The directory must exist before Spice starts: a path that does not exist is ignored, and the model downloads to the default cache.
 
 ## Resilience Controls
 
 ### Download & Cache
 
-Model weights are downloaded on first use into the HF Hub cache and reused on subsequent starts. Download retries follow the shared HTTP client's retry policy on transient failures.
+Model weights are downloaded on first use into the HF Hub cache and reused on subsequent starts. Spice does not retry a failed download on its own: restart Spice to try again.
 
 ### Revision Pinning
 
@@ -52,9 +52,27 @@ The TEI pipeline has fixed queue parameters in the current release:
 
 These are not currently exposed as user-tunable parameters.
 
-### No Automatic Truncation for `embed_pooled`
+### Long Inputs
 
-Pooled-embed calls do **not** currently auto-truncate inputs longer than the model's max sequence length. Truncate at the caller, or configure `max_seq_length` on the dataset to enforce truncation.
+An input longer than the model's maximum sequence length fails by default:
+
+```text
+Failed to create embedding: Input validation error: `inputs` must have less than 512 tokens. Given: 2002
+```
+
+Set `truncate` in the model's `params` to embed part of the input instead. `END` discards the end of the input, and `START` discards the start. `max_seq_length` sets a different limit; on its own it does not truncate.
+
+With either value, the end of a very long input can be discarded first: the cut starts at 250 characters per token of the limit, or 64,000 characters for a limit of 256 tokens. Beyond that length, `START` can lose the end of the input that it otherwise keeps.
+
+```yaml
+embeddings:
+  - from: huggingface:huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+    name: all_minilm_l6_v2
+    params:
+      truncate: END
+```
+
+To embed all of a long text, [chunk the column](../index.md#chunking) instead.
 
 ## Pooling
 
@@ -62,18 +80,20 @@ Pooled-embed calls do **not** currently auto-truncate inputs longer than the mod
 | ------------- | -------------------------------------------------------------------- |
 | `cls`         | Use the `[CLS]` token's embedding.                                   |
 | `mean`        | Mean-pool across tokens.                                              |
-| `splade`      | SPLADE sparse pooling (for sparse retrieval).                         |
-| `last_token`  | Use the final token's embedding (useful for decoder-only models).     |
 
-When `pooling` is unset, the loader defaults to `mean` and logs a warning. Set the pooling strategy explicitly for deterministic behavior across Spice versions.
+When `pooling` is unset, the loader uses `mean`. It does not read the model repository's Sentence Transformers `1_Pooling/config.json`, so set `pooling` to the value that file selects.
+
+Last-token pooling is not available: `pooling: last_token` is not a valid value, and the model fails to load with `must be one of: cls, mean, splade`.
+
+`pooling: splade` passes validation, but the model does not load: its startup check fails with `` `normalize` is not available for SPLADE models ``.
 
 ## Capacity & Sizing
 
 ### Required Files
 
-Local file mode (HF-downloaded) requires:
+The repository must contain:
 
-- Model weights (accepted formats: `.gguf`, `.ggml`, `.safetensors`, `pytorch_model.bin`).
+- Model weights: `model.safetensors`, sharded safetensors with `model.safetensors.index.json`, or `pytorch_model.bin`. GGUF and GGML embedding models are not supported.
 - `config.json`
 - `tokenizer.json`
 
@@ -109,7 +129,8 @@ Embedding requests emit `text_embed` spans in [task history](../../../reference/
 ## Known Limitations
 
 - **TEI queue limits hardcoded**: `max_concurrent_requests` (512) and `max_batch_tokens` (16384) are not user-tunable in the current release.
-- **No auto-truncation for pooled embeds**: Inputs longer than `max_seq_length` fail unless truncated by the caller.
+- **Long inputs fail by default**: Set `truncate` to `END` or `START` to embed part of the input. See [Long Inputs](#long-inputs).
+- **No GGUF or GGML**: Embedding models load from safetensors or PyTorch weights only.
 - **Single process loading**: Models load into the Spice process; no shared inference server across instances.
 
 ## Troubleshooting
@@ -118,7 +139,6 @@ Embedding requests emit `text_embed` spans in [task history](../../../reference/
 | ---------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `401 Unauthorized` on download                       | Missing / invalid `hf_token`; gated model.              | Set `hf_token`; accept the model's license on Hugging Face.                                                        |
 | `Missing tokenizer.json` at load                     | Model repo does not ship a fast tokenizer.              | Use a model that ships `tokenizer.json`, or convert via `AutoTokenizer.save_pretrained`.                            |
-| Input too long errors on `embed_pooled`              | No auto-truncation.                                     | Truncate at the caller; or set `max_seq_length` on the dataset.                                                     |
-| `Pooling defaulted to 'mean'` warning                | `pooling` not set.                                      | Set pooling explicitly to silence the warning and lock in behavior.                                                 |
-| First request extremely slow                         | Model downloading / warmup.                             | Pre-warm: `huggingface-cli download <repo>` into `HF_HUB_CACHE`.                                                     |
+| `` `inputs` must have less than <N> tokens `` | The input is longer than the model's maximum sequence length. | Set `truncate: END` or `truncate: START`, or [chunk the column](../index.md#chunking). |
+| Model slow to become ready at startup | The model is downloading, or its weights are `pytorch_model.bin`. | Pre-warm: `huggingface-cli download <repo>` into `HF_HUB_CACHE`. Prefer a repository with safetensors weights. |
 | OOM during batched embedding                         | Batch size × sequence length exceeds device memory.     | Reduce caller batch size; use a smaller model; upgrade device memory.                                               |
