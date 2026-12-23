@@ -39,7 +39,7 @@ A read-only mount cannot hold the links. In Kubernetes, copy the model with an i
 
 ## Resilience Controls
 
-The Local embedding provider reads local files synchronously. There is no network layer or retry logic. Failures surface as filesystem errors (`ENOENT`, `EACCES`, `EIO`) and fail the spicepod load at startup.
+The Local embedding provider reads local files synchronously. There is no network layer. A model that fails to load, for example because a file is missing or unreadable, logs a warning and is unavailable; Spice keeps retrying the load in the background, and the rest of the Spicepod still loads.
 
 ### TEI Queue Configuration
 
@@ -81,9 +81,10 @@ A local model does not read a Sentence Transformers config such as `sentence_ber
 | ------------- | -------------------------------------------------------------------- |
 | `cls`         | Use the `[CLS]` token's embedding.                                   |
 | `mean`        | Mean-pool across tokens.                                              |
-| `splade`      | SPLADE sparse pooling (for sparse retrieval).                         |
 
 When `pooling` is unset, the loader defaults to `mean` and logs a warning. A local model does not read a Sentence Transformers `1_Pooling/config.json`, because the loader uses only the weights, `config.json`, and tokenizer files, so set `pooling` to the value that file selects. Last-token pooling is not available for a local model: `pooling: last_token` is not a valid value, and the model fails to load with `must be one of: cls, mean, splade`.
+
+`pooling: splade` passes validation, but the model does not load: its startup check fails with `` `normalize` is not available for SPLADE models ``.
 
 ## Capacity & Sizing
 

@@ -78,11 +78,12 @@ To embed all of a long text, [chunk the column](../index.md#chunking) instead.
 | ------------- | -------------------------------------------------------------------- |
 | `cls`         | Use the `[CLS]` token's embedding.                                   |
 | `mean`        | Mean-pool across tokens.                                              |
-| `splade`      | SPLADE sparse pooling (for sparse retrieval).                         |
 
 When `pooling` is unset, the loader reads the pooling the model repository selects in its Sentence Transformers [`1_Pooling/config.json`](https://sbert.net/docs/package_reference/sentence_transformer/models.html), as [Text Embeddings Inference](https://huggingface.co/docs/text-embeddings-inference/en/cli_arguments) does: `cls` when `pooling_mode_cls_token` is `true`, otherwise `mean` when `pooling_mode_mean_tokens` is `true`, otherwise last-token pooling when `pooling_mode_lasttoken` is `true`. When the repository has no such file, or the file selects none of these, the loader defaults to `mean` and logs a warning. A `pooling` value that is set always takes precedence over the file.
 
 Last-token pooling can be selected only by that file. `pooling: last_token` is not a valid value, and the model fails to load with `must be one of: cls, mean, splade`.
+
+`pooling: splade` passes validation, but the model does not load: its startup check fails with `` `normalize` is not available for SPLADE models ``.
 
 In v2.4.5 and earlier, the loader ignored `1_Pooling/config.json` and used `mean` whenever `pooling` was unset, so a model trained with `cls` or last-token pooling produced different embeddings. Set `pooling` explicitly to keep the same embeddings across Spice versions.
 
@@ -140,5 +141,5 @@ Embedding requests emit `text_embed` spans in [task history](../../../reference/
 | `Missing tokenizer.json` at load                     | Model repo does not ship a fast tokenizer.              | Use a model that ships `tokenizer.json`, or convert via `AutoTokenizer.save_pretrained`.                            |
 | `` `inputs` must have less than <N> tokens `` | The input is longer than the model's maximum sequence length. | Set `truncate: END` or `truncate: START`, or [chunk the column](../index.md#chunking). |
 | `params.pooling` not provided and no `1_Pooling/config.json` found warning | `pooling` not set, and the repository selects no pooling. | Set pooling explicitly to silence the warning and lock in behavior.                                                 |
-| First request extremely slow                         | Model downloading / warmup.                             | Pre-warm: `huggingface-cli download <repo>` into `HF_HUB_CACHE`.                                                     |
+| Model slow to become ready at startup | The model is downloading, or its weights are `pytorch_model.bin`. | Pre-warm: `huggingface-cli download <repo>` into `HF_HUB_CACHE`. Prefer a repository with safetensors weights. |
 | OOM during batched embedding                         | Batch size × sequence length exceeds device memory.     | Reduce caller batch size; use a smaller model; upgrade device memory.                                               |
