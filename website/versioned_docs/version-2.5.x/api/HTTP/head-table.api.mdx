@@ -1,0 +1,70 @@
+---
+id: head-table
+title: "Check if a table exists."
+description: "This endpoint returns a 200 OK response if the table exists, otherwise it returns a 404 Not Found response."
+sidebar_label: "Check if a table exists."
+hide_title: true
+hide_table_of_contents: true
+api: eJy9VE1v2zAM/SsCTy2g2G6QAZtvQbdixbZuGLpTGzSqzcRCbUmVqLSF4f8+0HY+2qI77NCTZJF8JN8j3QKpdYD8Cs4LvEW/hoWEEkPhtSNtDeRwWekg0JTOakPCI0VvglBimmXi5zfhMThrAgq9ElShIHVbo8BHHShIYalC/6DZfBg7y2biwpI4s9GUO4gEJFiHXnHm8xJyqFCVNz0iSHDKqwYJPdfbglENQt4fwamCPTTX6xRVIMHjfdQeS8jJR5QQigobBXkL9OQ4MJDXZg0v250bMVIhdtCCMRPxI9akJzVusN7bggjIlRFy+9oLpzwF8aCp6vmIRtPWxXpRVMqrgtCLo+X1dcyyk7PlMTdOmmou62IL/Iv76Dq563TLw/902XULdh54DmyfZhkfL7Q+EA86CbNs9pZTaTEIY2nw5kKhQarsVrZeMKogh3Rzku7pStvdvUv7lkLa9mcHEgL6zVbg6GvGInJ5mta2UHVlA+Ufs0/ZK9W+s1mULI11DRqmnJEScWrNSq+jx0GS5WTCiMsEmJGARfSanvp8yumbO+T7gm3arGxP5CiMj4Z0g69SX1YogtMFlmLvUusCTUCOH9WbO1VUOJkmXLwu0ZBeafTPLZ0Ebn8AniYfkmwSTRiE7yQ4G6hR5gD1tMLijldPPVu85GWVLRTWEBp694Ue55DwkVJXK224kV7adhyQK9icgNwvcgAJ+eFaD1PCrwMTCwk8CRzZtrcq4B9fdx0/30f0vYASNsrr3pulLXXgewn5StUB/0HO0e9xo47FW8WPj8o8AaepI3+BhH52Dv5HvLrvmHicksXhIn79Mv8MXfcXPHcB3A==
+sidebar_class_name: "head api-method"
+info_path: docs/api/HTTP/runtime
+custom_edit_url: null
+proxy: http://localhost:8090
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Check if a table exists."}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"head"}
+  path={"/v1/namespaces/{namespace}/tables/{table}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+This endpoint returns a 200 OK response if the table exists, otherwise it returns a 404 Not Found response.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./head-table.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./head-table.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./head-table.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

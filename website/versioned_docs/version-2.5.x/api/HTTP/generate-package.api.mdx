@@ -1,0 +1,75 @@
+---
+id: generate-package
+title: "Generate Package"
+description: "Deprecated: removed in v2.6. Build the package from a checkout of the repository instead."
+sidebar_label: "Generate Package"
+hide_title: true
+hide_table_of_contents: true
+api: eJztV01v3DYQ/SsDXhwDsrRe20WrFgWctHULFK3huKck8HLF2RVjilTI0TrKQv+9GEraD3vTIMklh+5Jy4/hzJs3w8e1ILkMIn8lrtCil0a8SYTCUHhdk3ZW5OIXrD0WklDl4LFyK1SgLaym6XcpPG+0UUAlQi2Le7lEWHhXgYSixOLeNQRuEac91i5ocr4FbQOhVOlr+9reljoAWlU7bQmW0QfCABI+6PqxzVBjoRcaFVxp+r2ZQ3CNLzCFy83K0hkVQBJULtBrezpJJpMJLLRhm1bBKVzp5wnoAPNGG4IHTaW2cAGVtg1hSOIqZ7fxbJZKAgmkK0xFIlzNjmpn/1AiF6Pfd8MmkQiP7xoM9NypVuTrR5BeSy8rJPQBeJ32qIDcJnyQsDVUOEtoiY3Iuja6iMdmbwNbWotQlFhJ/qK2RpELN3+LBQ0esGVOLgMoElHzuYFTXHuOgDQG3hqntyYCeW2X4jERbkvcBx5qSSVzgRO8cL6SBLOlprKZ52vnl1225rR32TqUssvWvPyO3F2odYG1U2krK9PNRLfx7EAY+z5cwj22JytpGoRK1swuF+ekgXqL6jNMl2kyOnNH7h7t7FgkQiql++XXewjsR95tAGr/ktXBFV2XCNJkeOxqyNt1n7SbPvVsBd/LquY1I8ZigKdqnV9mVcv4ZHJenE7Pzi+yPWDELiq7gbCVsr4bbN/yUNzOTnW7eSffYBwItbOhD2M6mRziY8/1kYAKQlMUGMKiMab9OAk/6PogB6X3krdpwr2kaku4RC8S0bOlHzqbikRU2uqqqUQ+6XZxEz/NtZW+je2AyxjGaH7uc3B+KJ4/7EoarWAowh1mfEZB7acPvXd+x/SM8zmDhUajkqEztSChT9RYINxMPJJve0bCZxfH8ZDU8+n0aZi35V6bciv0oIn7lVoiwbPd7pf0re84AefHKjY6UABnTcsIHWjVR6Hf/NWo/Sa1edTjntwZRwM4XBg7ZbFfFEd5jLBv6ORIGqicZ2vSjs2dLXP737ZRqGQbr4a+vStJMiDBEXldhyN4dsT2ch7O4lB2dAzS8C0glQpwmp6z5RRucIEebYGwwAf0DGWopDHoB49iL5Q0npDCS0QoieqQZ30gUqccoHJFyGStM57MBjfDkOyLw5wm9NzmAnpOdA/t1ybm0kJj8X2NBVd9HAVXFI3nBjJ6c/bUm0vrqES/d0uitsvhrnSMgw7gG8s35o9DEcgFoYfZDf85ueQ/MwhYOKu+LYrJz4pu1AymjcLhgGCAm53wzyZjzF9Mj/P/7gXzKMqUVmAdwUJbHconSuebAly5B2ucVIzxtr6jiaFXfSKag1Xf48C1T/IeP12+sTf2TNWL8WAdIBj38EW56li+jOq5v48TUSGVjlVj7QLFS55KkYtsdbrZnI2IikT05c4SfS0ab0Qu+Jw8y4wrpCldoPz7yQ+TJ0rpT54GhSs0rq7Q0tA4Unjh7EIvG48RRZidnLDFWSq6N3xc0XhNbTxP1vruHvn7Dc8xMW62uvbXJ+JmIxw3woUh0HbhoggY5NJQNgf1ZQRWwXaJ0QXaEA+xsuLtl7UsSjyZphyzVmiJ3wR+f6ZLBKPWG56mF+nkpLGB5NxgVHcuUCXtjtVRw8H1RnnvebfeVsv/L6JDL6JB4hG+p6w2UlvGORJ2PVD8lVidRm4MFZJs3k38ImEm85r1ei4D/uNN1/HwuwZ9JGAiVtLrmECmYyJKlIrT/motIkfFiz5BJ7fsCS83TRSjj1tbl4w7LosCa/rIWha3zPpNvV7//fJWJGI+POkqpyKb5QM/tuSDyEV8GPLmKHrj2FoYaZcNMyoX/fH8+xcgD2nw
+sidebar_class_name: "post api-method menu__list-item--deprecated"
+info_path: docs/api/HTTP/runtime
+custom_edit_url: null
+proxy: http://localhost:8090
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Generate Package"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/v1/packages/generate"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+:::caution[deprecated]
+
+This endpoint has been deprecated and may be replaced or removed in future versions of the API.
+
+:::
+
+Deprecated: removed in v2.6. Build the package from a checkout of the repository instead.
+
+This endpoint generates a zip package from a specified GitHub source. A package holds at most
+10,000 files and 1 GiB, is built within 5 minutes, and one package is built at a time.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./generate-package.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./generate-package.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      
