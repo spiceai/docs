@@ -71,7 +71,7 @@ datasets:
 
 - `acceleration.enabled: true`
 - `acceleration.refresh_mode: changes`
-- Explicitly declared `columns` with types — there is no upstream bus or catalog to infer the schema from.
+- Explicitly declared `columns` with types — there is no upstream bus or catalog to infer the schema from. Each value in a change event must have the JSON type of its column; see [Column types and JSON values](#column-types-and-json-values).
 - `primary_key`. An update event or a repeated create event replaces the row with the same key. A dataset without `primary_key` fails to load with an error that begins ``The CDC ingest connector requires `acceleration.primary_key`, so that UPDATE and DELETE events can be applied to the rows they change``. In v2.4, the append-only [Arrow](../../components/data-accelerators/arrow/index.md) accelerator, removed in v2.5, accepted a dataset without one.
 
 ### Parameters
@@ -120,6 +120,35 @@ Example create event:
 
 The `op` field maps to a row-level change: `c` create, `u` update, `d` delete, `r` snapshot read, `t` truncate. Internal Debezium `m` (message) events are skipped.
 
+### Column types and JSON values
+
+Spice stores a value only when it has a JSON type that its declared column is read from. It does not convert between JSON types: it does not parse a number from a string, read `0` or `1` as a boolean, or round a number to an integer.
+
+| Declared column type | JSON value |
+| -------------------- | ---------- |
+| `utf8`, `text`, `varchar` | A string. |
+| `int16`, `int32`, `int64` (`smallint`, `int`, `bigint`) | An integer within the range of the type. A number written with a fraction or an exponent, such as `2.0` or `1e3`, is not an integer. |
+| `float32`, `float64` (`real`, `double precision`) | A number. An integer is accepted when the column holds it exactly, which covers every integer up to 2<sup>53</sup> in magnitude for `float64` and up to 2<sup>24</sup> for `float32`, or when it is the digits the float prints as, such as `1234567890123456800`. An integer written beyond the 64-bit range is read as a floating-point number and takes the nearest value. The strings `"NaN"`, `"Infinity"`, and `"-Infinity"` are strings, so a float column does not take them. |
+| `boolean` | `true` or `false`. |
+| `numeric(p, s)` | A number, or a decimal as Debezium encodes it: a base64 string (`decimal.handling.mode=precise`), or an object with `scale` and `value`. |
+| `date` | An integer count of days since 1970-01-01, as Debezium's `io.debezium.time.Date` is. |
+| `time` | An integer count of microseconds since midnight, or a string such as `02:12:51.219026Z`. |
+| `timestamp`, `timestamptz` | An ISO 8601 string or an integer. See [Timestamp Columns](../../components/data-connectors/debezium.md#timestamp-columns). |
+| `bytea` | A base64 string. |
+| `T[]` | An array. Each element is a value of `T` or `null`. |
+
+A JSON `null` is stored as `NULL`, and so is a column that the change event does not carry. A column declared with `nullable: false` accepts neither.
+
+When a change event carries a value that its column cannot hold, the request returns `400 Bad Request` and Spice stores nothing from the request, including the other change events of a batch. The message names the dataset, the column, the declared type, and the kind of value received, and never the value:
+
+```text
+Failed to decode CDC body for dataset 'orders': column 'amount' is declared `Float64`, but a change event carries a string for it. Send a JSON number, or declare the column with the type of the values the source sends. See: https://spiceai.org/docs/features/cdc/debezium-ingest
+```
+
+Declare each column with the type of the JSON value Debezium sends. Debezium sends `DECIMAL` and `NUMERIC` values as strings under `decimal.handling.mode=string`, so declare those columns `utf8`, or set `decimal.handling.mode=double` and declare them `float64`.
+
+In v2.4 and earlier, Spice stored `NULL` for a value of the wrong JSON type and returned `200 OK`, so an update could replace a stored value with `NULL`. It also stored an integer array element outside the range of its type as a different number.
+
 ### Avro body
 
 | Mode | How |
@@ -154,7 +183,7 @@ On success the endpoint returns the number of applied changes:
 | Status | Meaning |
 | ------ | ------- |
 | `200 OK` | Batch applied |
-| `400 Bad Request` | Malformed body, decode failure, or apply failure |
+| `400 Bad Request` | Malformed body or a decode failure, such as a value that its column cannot hold (see [Column types and JSON values](#column-types-and-json-values)): nothing from the request is stored. Also an apply failure. |
 | `403 Forbidden` | Write access required (see [API authentication](../../api/auth/index.md)) |
 | `404 Not Found` | Dataset is not registered for CDC ingest (not yet initialized, or not configured with `from: cdc:…` + `refresh_mode: changes`) |
 | `501 Not Implemented` | This `spiced` build was compiled without the `debezium` feature |
@@ -195,7 +224,6 @@ Prefer a native path when one exists. Use push ingest for Oracle, SQL Server, Db
 
 ## Limitations
 
-- **A value of the wrong JSON type is stored as `NULL`.** When a change event carries a value whose JSON type does not match the declared column type, such as the string `"75.25"` for a `float64` column, a number for a `utf8` column, or a string for an `int64` column, Spice stores `NULL` in that column. The request still returns `200 OK`, and nothing is logged. It happens with `utf8`, `int64`, and `float64` columns. Declare each column with the type of the JSON value Debezium sends: Debezium sends `DECIMAL` and `NUMERIC` values as strings under `decimal.handling.mode=string`, so declare those columns `utf8`, or set `decimal.handling.mode=double` and declare them `float64`. Tracked in [spiceai/spiceai#17751](https://github.com/spiceai/spiceai/issues/17751).
 - **Changes to several tables are not applied together.** Each request applies changes to one dataset. When a source transaction changes several tables, each table's changes become queryable on their own, so a query that joins those datasets can see part of the transaction. Tracked in [spiceai/spiceai#11786](https://github.com/spiceai/spiceai/issues/11786).
 - **The apply time limit is fixed at 60 seconds.** A request waits at most 60 seconds for room in the dataset's ingest queue and for the apply, then returns `504 Gateway Timeout`. The limit cannot be changed.
 
