@@ -67,7 +67,7 @@ Connection can be configured using a connection string or individual parameters.
 
 | Parameter Name         | Description                                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pg_connection_string` | A PostgreSQL connection string in [`key=value` form](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE). E.g. `host=localhost port=5432 dbname=my_database user=my_user password=my_password sslmode=require`. The `postgresql://` URI form is not supported. When neither the string nor `pg_sslmode` sets the SSL mode, it is `verify-full`. A value that contains a space or `=` does not work in the string: use the individual parameters. |
+| `pg_connection_string` | A PostgreSQL connection string in [`key=value` form](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE). E.g. `host=localhost port=5432 dbname=my_database user=my_user password=my_password sslmode=require`. The `postgresql://` URI form is not supported. When neither the string nor `pg_sslmode` sets the SSL mode, it is `verify-full`. A password that contains a space or `=` does not work in the string: use the individual parameters, with the password in `pg_pass`. |
 
 ### Individual parameters
 

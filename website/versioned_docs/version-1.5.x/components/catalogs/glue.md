@@ -23,7 +23,7 @@ catalogs:
       - '*.my_table_name' # include only the "my_table_name" tables
     params:
       glue_region: us-east-1 # Region of the AWS Glue Data Catalog.
-      glue_auth: key # Required when `glue_key` and `glue_secret` are set.
+      glue_auth: key # Use the access key below. Remove these three lines to load credentials from the environment or an IAM role.
       glue_key: ${secrets:aws_access_key_id} # Access key ID for the AWS Glue Data Catalog.
       glue_secret: ${secrets:aws_secret_access_key} # Secret access key for the AWS Glue Data Catalog.
 ```
@@ -48,8 +48,8 @@ The following parameters are supported for configuring the connection to the Glu
 | -------------------- | --------------------------------------------------------------------------- |
 | `glue_region`        | The AWS region for the Glue Data Catalog. E.g. `us-west-2`.                 |
 | `glue_auth`          | Set to `key` to use `glue_key`, `glue_secret`, and `glue_session_token`. The catalog does not load when they are set without it. When not set, credentials are loaded from environment variables or IAM roles. |
-| `glue_key`           | Access key (e.g. AWS_ACCESS_KEY_ID for AWS)                                 |
-| `glue_secret`        | Secret key (e.g. AWS_SECRET_ACCESS_KEY for AWS)                             |
+| `glue_key`           | Access key (e.g. AWS_ACCESS_KEY_ID for AWS). Required when `glue_auth` is `key`, and not accepted otherwise.                                 |
+| `glue_secret`        | Secret key (e.g. AWS_SECRET_ACCESS_KEY for AWS). Required when `glue_auth` is `key`, and not accepted otherwise.                             |
 | `glue_session_token` | Session token (e.g. AWS_SESSION_TOKEN for AWS) for temporary credentials    |
 
 ## Authentication

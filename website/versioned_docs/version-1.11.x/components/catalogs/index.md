@@ -44,6 +44,8 @@ Example:
 catalogs:
   - from: spice.ai/demo-org/tpch
     name: spiceai
+    params:
+      spiceai_api_key: ${secrets:SPICEAI_API_KEY}
     include:
       - 'tpch.*' # Include only the "tpch" tables.
 ```

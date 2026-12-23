@@ -127,6 +127,9 @@ The name field defines what catalog name the tables will be available under in t
 ```yaml
 from: spice.ai/demo-org/tpch
 name: marketplace
+params:
+  spiceai_api_key: ${secrets:SPICEAI_API_KEY}
+  spiceai_region: us-east-1
 ```
 
 Then tables that exist in the remote application as:
