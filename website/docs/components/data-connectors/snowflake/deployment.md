@@ -131,4 +131,4 @@ Writes are SQL statements, not bulk loads: there is no `PUT` or `COPY INTO` path
 - There are no `database` or `schema` session parameters: each dataset's `from` must name the fully qualified `DATABASE.SCHEMA.TABLE`.
 - The connector-level resilience parameters (`max_concurrent_requests`, `requests_per_second_limit`) are not implemented.
 - `unsupported_type_action` is not supported.
-- Timestamps outside the years 1677 to 2262 (approximately) are returned as `NULL`, without an error. See [Types](./index.md#types).
+- Timestamps outside the years 1677 to 2262 (approximately) are read as `NULL`, without an error when the column is nullable. See [Types](./index.md#types).
