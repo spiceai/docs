@@ -64,7 +64,7 @@ The dataset name. This will be used as the table name within Spice. The dataset 
 | `fetch_content`              | Optional. When `true`, adds a `content` column with each file's text. Default: `false`.                                                                                                                                                            |
 | `max_files`                  | Optional. The maximum number of files to return per scan. Default: `5000`. Values above `50000` are clamped to `50000`.                                                                                                                            |
 | `max_file_bytes`             | Optional. The maximum size of a file in bytes. Files larger than this are left out of the results. Default: `524288` (512 KiB). Values above `5242880` (5 MiB) are clamped to `5242880`.                                                        |
-| `cache_path`                 | Optional. The directory to clone the repository into. Default: a directory under the system temporary directory named `spice_git_cache/<sanitized_repository_url>`.                                                                             |
+| `cache_path`                 | Optional. The directory to clone the repository into. Default: a directory of its own for each repository URL, in `spice_git_cache/` under the system temporary directory.                                                                             |
 | `enable_lfs`                 | Optional. When `true`, fetches and checks out [Git LFS](https://git-lfs.com) objects after each clone or fetch, so `size` and `content` reflect the LFS object instead of its pointer file. Requires the `git-lfs` CLI on the `PATH`. Default: `false`. |
 | `git_username`               | Optional. The user name for HTTP(S) or SSH authentication.                                                                                                                                                                                         |
 | `git_password`               | Optional. The password for HTTP(S) basic authentication. Use the [secret replacement syntax](../secret-stores/) to reference a secret.                                                                                                             |
@@ -142,8 +142,7 @@ Computing `created_at` and `updated_at` walks the reference's commit history onc
 
 - `max_files` stops the tree walk once that many files have matched, so later files are not returned. No error is raised when the limit is reached.
 - Filters on `path`, `name`, `sha`, and `version` are applied after the tree walk; they do not reduce the files the connector reads. Use `include` to limit the walk.
-- The first clone downloads the full repository history into `cache_path`. Datasets that use the same repository URL and `cache_path` share one clone.
-- If the first clone fails before it writes anything, for example because the host does not resolve, it leaves an empty directory at the cache path, and later attempts fail with `could not find repository` even after the cause is fixed. Delete the empty directory to recover ([spiceai/spiceai#17769](https://github.com/spiceai/spiceai/issues/17769)).
+- The first clone downloads the full repository history into `cache_path`. Datasets that use the same repository URL and `cache_path` share one clone. A dataset whose `cache_path` holds a clone of another repository fails to load.
 
 :::
 
