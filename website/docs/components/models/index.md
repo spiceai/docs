@@ -63,13 +63,13 @@ Spice loads each model at startup. A model that has not loaded keeps the runtime
 
 A model whose first load fails is retried in the background with Fibonacci backoff, with no limit on the number of attempts. The base delay starts at 1 second and grows to 5 minutes, and each wait varies by up to 30% either way, so waits at the cap last between about 3.5 and 6.5 minutes. Each attempt logs its result. When the provider accepts the model, the model registers and `/v1/ready` returns `200` without a restart. Retries stop at shutdown, or when a Spicepod change updates or removes the model.
 
-A load that fails with a recognized configuration error is not retried, because only a Spicepod change can clear it. These errors include an unknown model source, a missing or invalid parameter, a task the model does not support, unsafe model weights, and missing local model files. Other loader errors are retried like a provider refusal, even when they come from the configuration; for example, an Azure model without an `endpoint` parameter fails and is retried at each backoff interval until the Spicepod is fixed.
+A load that fails with a recognized configuration error is not retried, because only a Spicepod change can clear it. These errors include an unknown model source, a missing or invalid parameter, a task the model does not support, unsafe model weights, and missing local model files. Other loader errors are retried like a provider refusal, even when they come from the configuration; for example, an Azure model without an `endpoint` parameter, or a Spice.ai Cloud Platform model without a `spiceai_api_key`, fails and is retried at each backoff interval until the Spicepod is fixed.
 
 After correcting the Spicepod, a runtime that watches it for changes loads the model again. `spice run` enables the watcher, while `spiced` enables it only with [`--pods-watcher-enabled`](../../cli/reference/spiced); without the watcher, restart the runtime to load the corrected model.
 
 A model's `from` can be a URL that carries a credential, such as `https://user:password@host/model` or `?token=...`. The `Loading model [<name>] from <from>...` log line, an unknown-source load error, and the [`/v1/models`](../../api/HTTP/get-models) `owned_by` and `error_message` fields report `from` with the user info removed and credential query values replaced with `***`, as [`GET /v1/datasets` does](../../reference/spicepod/datasets.md#from). In v2.4.3 and earlier, they report `from` as configured.
 
-In v2.4.0-rc.2 and earlier, a model that fails to load is not retried in the background. It loads again only when the runtime restarts, or when a change to the model's Spicepod definition reaches a runtime that watches the Spicepod; until then, the runtime stays not ready.
+In v2.4.5 and earlier, a model that fails to load is not retried in the background. It loads again only when the runtime restarts, or when a change to the model's Spicepod definition reaches a runtime that watches the Spicepod; until then, the runtime stays not ready.
 
 ## Hosted Model Endpoint Timeouts and Response Limits
 

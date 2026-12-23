@@ -122,6 +122,7 @@ Chat and Responses operations emit these [task history](../../../reference/task_
 
 | Symptom                                      | Likely cause                                           | Resolution                                                                                           |
 | -------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| The model does not load, and `/v1/ready` returns `503` | The endpoint is unreachable, refuses the key or the account, or does not serve the model in `from`. | Read the cause in the log, or in `error_message` from [`/v1/models?status=true`](../../../api/HTTP/get-models). Spice [retries the load](../index.md#model-loading-and-readiness), so a cause fixed at the endpoint, such as an exhausted quota, needs no restart. |
 | `401 Unauthorized`                           | Wrong / revoked API key.                               | Rotate the key, update the secret store.                                                             |
 | `429 rate_limit_exceeded`                    | Tier budget too low or burst exceeds concurrency.      | Raise `openai_usage_tier`, reduce `max_concurrency`, or upgrade the OpenAI tier.                     |
 | `429 tokens_per_min` errors despite pacing   | Spice rate-limits requests, not tokens.                | Reduce per-request token budget; throttle via `max_concurrency`.                                     |
