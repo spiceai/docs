@@ -122,13 +122,13 @@ The `op` field maps to a row-level change: `c` create, `u` update, `d` delete, `
 
 ### Column types and JSON values
 
-Spice stores a value only when it has a JSON type that its declared column is read from. It does not convert between JSON types: it does not parse a number from a string, read `0` or `1` as a boolean, or round a number to an integer.
+Spice stores a value only when it has a JSON type that its declared column is read from. It does not convert between JSON types: it does not parse a number from a string, read `0` or `1` as a boolean, or round a number to an integer. The one string a number column reads is the name of a float that is not finite, because JSON has no number for it.
 
 | Declared column type | JSON value |
 | -------------------- | ---------- |
 | `utf8`, `text`, `varchar` | A string. |
 | `int16`, `int32`, `int64` (`smallint`, `int`, `bigint`) | An integer within the range of the type. A number written with a fraction or an exponent, such as `2.0` or `1e3`, is not an integer. |
-| `float32`, `float64` (`real`, `double precision`) | A number. An integer is accepted when the column holds it exactly, which covers every integer up to 2<sup>53</sup> in magnitude for `float64` and up to 2<sup>24</sup> for `float32`, or when it is the digits the float prints as, such as `1234567890123456800`. An integer written beyond the 64-bit range is read as a floating-point number and takes the nearest value. The strings `"NaN"`, `"Infinity"`, and `"-Infinity"` are strings, so a float column does not take them. |
+| `float32`, `float64` (`real`, `double precision`) | A number. An integer is accepted when the column holds it exactly, which covers every integer up to 2<sup>53</sup> in magnitude for `float64` and up to 2<sup>24</sup> for `float32`, or when it is the digits the float prints as, such as `1234567890123456800`. An integer written beyond the 64-bit range is read as a floating-point number and takes the nearest value. The strings `"NaN"`, `"Infinity"`, and `"-Infinity"`, which is how Kafka Connect's JSON converter writes a float that is not finite, are stored as those values. Every other string is refused, including other spellings such as `"nan"` or `"inf"`, and so are these three when the event carries a schema that gives the source field another Kafka Connect type, such as `string` or `bytes`. |
 | `boolean` | `true` or `false`. |
 | `numeric(p, s)` | A number, or a decimal as Debezium encodes it: a base64 string (`decimal.handling.mode=precise`), or an object with `scale` and `value`. |
 | `date` | An integer count of days since 1970-01-01, as Debezium's `io.debezium.time.Date` is. |
@@ -139,6 +139,10 @@ Spice stores a value only when it has a JSON type that its declared column is re
 
 A JSON `null` is stored as `NULL`, and so is a column that the change event does not carry. A column declared with `nullable: false` accepts neither.
 
+A delete (`op: d`) is applied by its primary key, so each key column of `before` must carry a value that its column is read from. Spice refuses a delete whose `before` leaves a key column out or carries `null` for it. Spice reads the rest of `before` too, as it reads the row of any other event: a value that its column cannot hold, or a missing column declared `nullable: false`, refuses the delete, and the row stays. A delete never goes by its key alone: an image that the dataset cannot read may be the image of another table, as when a source has changed its columns or its primary key since the dataset was declared, and the key columns of such an image can name a row that the source did not delete. Debezium fills the other columns of `before` with placeholders under PostgreSQL's default replica identity, and with the deleted row's values under `REPLICA IDENTITY FULL`, so a dataset that declares each column with the type the source sends reads every delete. An update (`op: u`) is applied from `after`, and the values of its `before` are not checked against the columns.
+
+An Avro value is stored by the rules of the table above, as the JSON value of the same type. An Avro `float` or `double` that is NaN or infinite is stored as that value in a `float32` or `float64` column, and is refused for a column of any other type. Avro has a float for those values, so a `float32` or `float64` column refuses the Avro strings `NaN`, `Infinity`, and `-Infinity`, and Avro bytes, as it refuses every other string.
+
 When a change event carries a value that its column cannot hold, the request returns `400 Bad Request` and Spice stores nothing from the request, including the other change events of a batch. The message names the dataset, the column, the declared type, and the kind of value received, and never the value:
 
 ```text
@@ -147,7 +151,7 @@ Failed to decode CDC body for dataset 'orders': column 'amount' is declared `Flo
 
 Declare each column with the type of the JSON value Debezium sends. Debezium sends `DECIMAL` and `NUMERIC` values as strings under `decimal.handling.mode=string`, so declare those columns `utf8`, or set `decimal.handling.mode=double` and declare them `float64`.
 
-In v2.4 and earlier, Spice stored `NULL` for a value of the wrong JSON type and returned `200 OK`, so an update could replace a stored value with `NULL`. It also stored an integer array element outside the range of its type as a different number.
+In v2.4 and earlier, Spice stored `NULL` for a value of the wrong JSON type and returned `200 OK`, so an update could replace a stored value with `NULL`. That included the strings `"NaN"`, `"Infinity"`, and `"-Infinity"` and an Avro float that is not finite, which are now stored as those floats. It also stored an integer array element outside the range of its type as a different number.
 
 ### Avro body
 

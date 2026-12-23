@@ -62,6 +62,8 @@ Failed to decode a change event for dataset 'orders' from Kafka topic 'dbserver1
 
 [Column types and JSON values](../../features/cdc/debezium-ingest.md#column-types-and-json-values) lists the JSON value each column type is read from. In v2.4 and earlier, Spice stored `NULL` for such a value and applied the event.
 
+A float column reads the strings `"NaN"`, `"Infinity"`, and `"-Infinity"`, which is how Kafka Connect's JSON converter writes a float that is not finite, as those values, unless the event's schema gives the source field another Kafka Connect type, such as `string` or `bytes`. A delete is applied by the topic's key, and Spice skips a delete whose `before` carries `null` for a key column (cause `delete_key_not_carried`). Spice reads the rest of `before` too, as it reads the row of any other event, and skips a delete with a value that its column cannot hold. A delete never goes by its key alone: `before` disagrees with the schema Spice holds only when the source table has changed since Spice read it, and the key may have changed with it. A skipped delete is reported like any other skipped event, as described above.
+
 ## Consumer Group Management
 
 The Debezium connector manages consumer groups to ensure data consistency across restarts. Offsets are committed to Kafka, so Spice can track consumption progress.
