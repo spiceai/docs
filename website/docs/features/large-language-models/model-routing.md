@@ -64,6 +64,8 @@ workers:
 
 For a single model, set `model: local` instead. Each run uses the loaded model or route. Changing the route updates both clients and scheduled prompts.
 
+Each runtime that loads a worker runs its own schedule. If two replicas load the same worker, both can run the task. Use one scheduler for tasks that must run once. Make tool calls safe to repeat.
+
 The Spicepod stores the prompt even when zero data retention is enabled. Keep secrets out of the prompt. Scheduled prompts run with the runtime's permissions. Review the tools the model can call.
 
 ## Choose a strategy

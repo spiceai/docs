@@ -38,6 +38,8 @@ Set exactly one of `model` and `sql`. [Migrate older `load_balance` workers](../
 
 Specify when to run the task. Prompt workers require a schedule. A SQL worker without a schedule does not run automatically.
 
+Each runtime that loads a worker runs its own schedule. If two replicas load the same worker, both can run the task. Use one scheduler for tasks that must run once. Make tool calls safe to repeat.
+
 ### `params.prompt`
 
 A prompt worker requires a nonempty string. The worker sends the prompt as a user message. The runtime executes it with operator permissions, including access to configured tools. Review those tools before enabling the schedule.
