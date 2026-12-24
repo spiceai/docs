@@ -63,6 +63,8 @@ The baseline is the sum of a fixed process cost and a per-dataset cost. The per-
 | ----------------------------- | ------------------------------------------- | --------------------------------------------------------- |
 | Runtime process overhead      | Always                                      | ~500 MB                                                    |
 | Cayenne segment cache         | The process, once, when any Cayenne table exists | 1/64 of total memory, clamped to 256 MB–2 GB          |
+| Cayenne footer cache          | The process, once, when any Cayenne table exists | 1/32 of total memory, clamped to 50 MiB–2 GiB (`cayenne_footer_cache_mb`) |
+| Cayenne scan caches           | The process, once, when any Cayenne table exists | 1/40 of total memory, clamped to 192 MiB–2 GiB: two thirds for cached predicate results, one third for per-file aggregates |
 | Cayenne PK keyset cache       | Each Cayenne CDC/upsert dataset             | 1/32 of total memory, clamped to 256 MiB–8 GiB, and additionally bounded by a process-wide ceiling across all datasets |
 | CDC coalesce buffer           | Each CDC dataset                            | 128 MiB (`cdc_max_coalesced_bytes`)                        |
 | Results caches                | Runtime                                     | 128 MiB each for SQL, search, and embedding results        |
@@ -138,13 +140,13 @@ Spice Cayenne is DataFusion query-native, meaning all query execution adheres to
 
 | Parameter                  | Scope                  | Default | Description                                                                                                                                  |
 | -------------------------- | ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cayenne_footer_cache_mb`  | `runtime.params`       | `50` (unset) | Size of the engine-global in-memory Vortex footer cache in megabytes, shared by all Cayenne datasets. Larger values improve query performance for repeated scans by caching file metadata. Optional; when unset, DataFusion's default file-metadata-cache limit of 50 MB applies. |
+| `cayenne_footer_cache_mb`  | `runtime.params`       | derived | Size of the engine-global in-memory Vortex footer cache in megabytes, shared by all Cayenne datasets. Larger values improve query performance for repeated scans by caching file metadata. When unset, it is derived as 1/32 of total memory, clamped to 50 MiB–2 GiB, when the Spicepod has a Cayenne acceleration or a Cayenne catalog at startup; otherwise DataFusion's default file-metadata-cache limit of 50 MB applies. In v2.5.0-rc.1 and earlier, the default is always DataFusion's 50 MB. The runtime subtracts the cache's size, derived or set, from the query memory limit it derives. |
 | `cayenne_segment_cache_mb` | `runtime.params`       | derived | Total size of the process-wide in-memory Vortex segment cache in megabytes, shared by every Cayenne table. Caches decompressed data segments for improved query performance. When unset, derived as 1/64 of total memory, clamped to 256 MB–2 GB; `0` disables it. A value set under a dataset's `acceleration.params` is reported at startup and otherwise ignored. |
 
 **Memory Usage Guidelines:**
 
 - Base memory: ~500 MB for runtime overhead
-- Footer cache: unset by default (DataFusion's 50 MB file-metadata-cache limit applies); increase for datasets with many files
+- Footer cache: derived once for the process as 1/32 of total memory, clamped to 50 MiB–2 GiB, when unset; increase for datasets with many files
 - Segment cache: auto-derived once for the process with a 256 MB floor; increase for workloads with repeated scans on the same data
 - Query execution memory: Depends on query complexity and concurrency
 
@@ -239,7 +241,7 @@ This is the usual reason a container is OOM-killed despite having a memory limit
 
 Operators such as Sort, Join, and GroupByHash spill intermediate results to disk when memory limits are exceeded, preventing out-of-memory errors. DataFusion writes spill files using the [Arrow IPC Stream format](https://arrow.apache.org/docs/format/Columnar.html#ipc-streaming-format).
 
-Spill files are written under `runtime.query.temp_directory`, which defaults to the operating system's temporary directory — on most hosts the root volume. Set it to a directory on local NVMe or SSD with room for 2–4× the largest spillable input: each spilled batch is a synchronous write the query waits on, so the directory's per-I/O latency lands directly on query time; a spill that runs out of space fails the query with `ResourcesExhausted` rather than falling back to memory; and a RAM-backed directory (`tmpfs`, a Kubernetes `emptyDir` with `medium: Memory`) charges the spilled bytes to the same memory the query was trying to release. DataFusion stops spilling at 100 GB in total per runtime environment. See [Spill-to-Disk and the Temporary Directory](./performance-tuning#spill-to-disk-and-the-temporary-directory) and [Storage](./performance-tuning#storage).
+Spill files are written under `runtime.query.temp_directory`, which defaults to the operating system's temporary directory — on most hosts the root volume. Set it to a directory on local NVMe or SSD with room for 2–4× the largest spillable input: each spilled batch is a synchronous write the query waits on, so the directory's per-I/O latency lands directly on query time; a spill that runs out of space fails the query with `ResourcesExhausted` rather than falling back to memory; and a RAM-backed directory (`tmpfs`, a Kubernetes `emptyDir` with `medium: Memory`) charges the spilled bytes to the same memory the query was trying to release. Query execution and Cayenne compaction share one spill limit: 80% of the space available on the spill directory's volume when the runtime starts, and never more than 100 GiB. The limit is measured once, so a volume that was nearly full at startup keeps a small limit until the next restart, even after space is freed. When the available space cannot be measured, the limit is 100 GiB. A query that reaches the limit fails with `Resources exhausted: The shared spill limit of <size> was reached. Process fewer rows per query or retry after other spills finish.` See [Spill-to-Disk and the Temporary Directory](./performance-tuning#spill-to-disk-and-the-temporary-directory) and [Storage](./performance-tuning#storage).
 
 **Spill Compression:**
 
@@ -257,6 +259,8 @@ runtime:
     memory_limit: 4GiB
     spill_compression: lz4_frame
 ```
+
+Cayenne compaction and clustered refreshes compress their spill files with the same setting. In v2.5.0-rc.1 and earlier, they write them uncompressed.
 
 ### Spill Limitations
 
