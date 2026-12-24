@@ -62,7 +62,7 @@ Failed to create embedding: Input validation error: `inputs` must have less than
 
 Set `truncate` in the model's `params` to embed part of the input instead. `END` discards the end of the input, and `START` discards the start. `max_seq_length` sets a different limit; on its own it does not truncate.
 
-A very long input is cut before it is tokenized, at 250 characters per token of the limit, or 64,000 characters for a limit of 256 tokens. The cut is on the side being discarded. In v2.5 and earlier, it always discarded the end, so with `START` a longer input lost the end that it should keep.
+A very long input is cut before it is tokenized, at 250 characters per token of the limit, or 64,000 characters for a limit of 256 tokens. The cut is on the side being discarded. If it leaves only blank text, the request is rejected. In v2.5 and earlier, it always discarded the end, so with `START` a longer input lost the end that it should keep.
 
 ```yaml
 embeddings:
@@ -76,7 +76,7 @@ To embed all of a long text, [chunk the column](../index.md#chunking) instead.
 
 ### Token IDs
 
-The `input` of a `/v1/embeddings` request can be token IDs instead of text. They must be IDs from this model's own tokenizer, not from another tokenizer such as OpenAI's `cl100k_base`. A request with an ID outside the model's vocabulary, or with IDs that do not read back as the same tokens, such as a word fragment on its own, is rejected. Send the text instead.
+The `input` of a `/v1/embeddings` request can be token IDs instead of text. They must be IDs from this model's own tokenizer, not from another tokenizer such as OpenAI's `cl100k_base`. A request with an ID outside the model's vocabulary, or with IDs that do not read back as the same tokens, such as a word fragment on its own, is rejected. Send the text instead. So is a request whose token IDs stand for more than 250 bytes of text per token of the limit.
 
 ## Pooling
 
