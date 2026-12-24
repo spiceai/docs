@@ -65,10 +65,10 @@ When Spice embeds a dataset column, a search query, or a call to `embed()`, a fa
 
 - A rate limit: HTTP `429` with the code `rate_limit_exceeded` or `429`, or with no code. An exhausted quota (`insufficient_quota`) is not retried
 - A server error: HTTP `5xx`
-- Any other refusal that carries no error code, such as a `401`, `403`, or `404` from a gateway or proxy
+- Any other refusal that carries no error code, such as a `401`, `403`, or `404` from a gateway or proxy, or a `400` in another provider's format
 - A connection failure, a timeout, or a response body that is not the expected JSON
 
-A request that the endpoint refuses as invalid (HTTP `400`, `413`, or `422`) is not retried, because the same texts would be refused again. An input longer than the model's context window fails this way, and the query or refresh reports the endpoint's message at once.
+A request that the endpoint refuses as invalid is not retried, because the same texts would be refused again: HTTP `400` with the type `invalid_request_error`, `413`, or `422`. On OpenAI, an input longer than the model's context window fails this way, and the query or refresh reports the endpoint's message at once.
 
 A `/v1/embeddings` request is sent once. Retry it in the client.
 
