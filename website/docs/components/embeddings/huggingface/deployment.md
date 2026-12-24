@@ -50,7 +50,7 @@ The TEI pipeline has fixed queue parameters in the current release:
 - `max_concurrent_requests`: **512**
 - `max_batch_tokens`: **16384**
 
-These are not currently exposed as user-tunable parameters.
+These are not currently exposed as user-tunable parameters. An input cannot be longer than one batch, so the longest input is 16,384 tokens, even when the model or `max_seq_length` allows more.
 
 ### Long Inputs
 
@@ -62,7 +62,7 @@ Failed to create embedding: Input validation error: `inputs` must have less than
 
 Set `truncate` in the model's `params` to embed part of the input instead. `END` discards the end of the input, and `START` discards the start. `max_seq_length` sets a different limit; on its own it does not truncate.
 
-With either value, the end of a very long input can be discarded first: the cut starts at 250 characters per token of the limit, or 64,000 characters for a limit of 256 tokens. Beyond that length, `START` can lose the end of the input that it otherwise keeps.
+A very long input is cut before it is tokenized, at 250 characters per token of the limit, or 64,000 characters for a limit of 256 tokens. The cut is on the side being discarded. In v2.5 and earlier, it always discarded the end, so with `START` a longer input lost the end that it should keep.
 
 ```yaml
 embeddings:
@@ -73,6 +73,10 @@ embeddings:
 ```
 
 To embed all of a long text, [chunk the column](../index.md#chunking) instead.
+
+### Token IDs
+
+The `input` of a `/v1/embeddings` request can be token IDs instead of text. They must be IDs from this model's own tokenizer, not from another tokenizer such as OpenAI's `cl100k_base`. A request with an ID outside the model's vocabulary, or with IDs that do not read back as the same tokens, such as a word fragment on its own, is rejected. Send the text instead.
 
 ## Pooling
 
