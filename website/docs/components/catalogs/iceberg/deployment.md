@@ -19,10 +19,13 @@ For AWS Glue, use the [AWS Glue Catalog Connector](../glue.md). Hadoop-style cat
 
 Spice depends on two services at query time:
 
-- **The catalog service** answers which tables exist and which snapshot of a table is current. Spice asks it for the table again in every query.
+- **The catalog service** answers which tables exist and which snapshot of a table is current. Spice asks it for the table again each time it runs a query.
 - **The object store** holds the manifests and data files, which Spice reads directly.
 
-Every Spice instance discovers the catalog itself, and instances share no state, so several can serve the same catalog behind a load balancer. Because each query asks for the current snapshot, a row committed through one instance, or by another engine, is visible to the next query on every instance. New and dropped tables are different: each instance finds them at its own refresh, which runs every 60 seconds.
+Every Spice instance discovers the catalog itself, and instances share no state, so several can serve the same catalog behind a load balancer. Rows and tables become visible on different schedules:
+
+- **Rows committed through another instance, or by another engine**, are visible to the next query that Spice runs, because it asks for the current snapshot. A result that an instance has [cached](../../../features/caching/index.md) is returned without asking, until it expires, which is after 1 second by default. When a read must see the latest commit, send it with `Cache-Control: no-cache`, or turn the cache off with `runtime.caching.sql_results.enabled: false`.
+- **New and dropped tables** are found by each instance at its own refresh, which runs every 60 seconds.
 
 ## Authentication & Secrets
 
@@ -55,7 +58,7 @@ catalogs:
 
 Keep credentials in a [secret store](../../secret-stores/index.md).
 
-A catalog is read-only unless it sets `access: read_write`. With `read_write`, any client that can reach the Spice API can change its tables, so configure [`runtime.auth`](../../../api/auth/index.md) too.
+A catalog is read-only by default. With `access: read_write`, any client that can reach the Spice API can change its tables, so configure [`runtime.auth`](../../../api/auth/index.md) too.
 
 ## Capacity & Sizing
 
@@ -67,7 +70,7 @@ At startup and at each refresh, every Spice instance sends the catalog service:
 
 Up to 10 tables load at a time. For example, a catalog with 4 namespaces of 10 tables each receives 85 requests a minute from each instance. With `include: ['n0.*']`, which selects one of those namespaces, it receives 25: every namespace is still listed, and only the selected tables are loaded.
 
-Each query adds 1 request to the catalog service per table scanned, before any data is read. For a dashboard or an application that repeats queries, [accelerate](../../../features/data-acceleration/index.md) the tables it uses as [datasets](../../data-connectors/iceberg.md), so that its queries need neither service.
+Each query that is not answered from the results cache adds 1 request to the catalog service per table scanned, before any data is read. For a dashboard or an application that repeats queries, [accelerate](../../../features/data-acceleration/index.md) the tables it uses as [datasets](../../data-connectors/iceberg.md), so that its queries need neither service.
 
 When the catalog service limits request rates, multiply the refresh requests by the number of instances, and narrow `include` before raising the limit.
 
