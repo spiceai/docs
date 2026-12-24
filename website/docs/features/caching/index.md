@@ -40,6 +40,8 @@ runtime:
 | `search_results` | Yes      | Enabled by default. Configures the Runtime cache for results from searches. See the [Common Caching Parameters](#common-caching-parameters) for cache parameter details.     |
 | `embeddings`     | Yes      | Enabled by default. Configures the Runtime cache for embeddings requests. See the [Common Caching Parameters](#common-caching-parameters) for cache parameter details.       |
 
+Every embedding model reads and writes only its own entries in the embeddings cache, so two models that use the same provider model with different `params` never return each other's vectors. The models still share the cache's `max_size`, eviction, and metrics. In v2.5.0-rc.1 and earlier, most providers key an entry by the provider's model ID and the input alone, so such models can return each other's cached vectors until the entry expires.
+
 ## Common Caching Parameters
 
 Every cache type (`sql_results`, `search_results`, `embeddings`) supports the following parameters:
