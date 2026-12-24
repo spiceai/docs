@@ -37,7 +37,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA sales GRANT SELECT ON TABLES TO spice_reader;
 
 The last statement covers tables created later, but only those created by the role that ran it. Run it as each role that creates tables, or add [`FOR ROLE`](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html). Without it, a new table stays out of the catalog until `SELECT` is granted.
 
-When a grant is revoked, PostgreSQL refuses queries on that table immediately. The table leaves the catalog at the next refresh.
+When a grant is revoked, PostgreSQL refuses the next query on that table, and the table leaves the catalog at the next refresh. A result that Spice has already [cached](../../../features/caching/index.md) is still returned until it expires, which is after 1 second by default. With a longer `item_ttl`, restart Spice when access must end at once.
 
 ### Spicepod
 
@@ -51,17 +51,24 @@ catalogs:
       pg_host: db.example.com
       pg_port: '5432'
       pg_db: app
-      pg_user: spice_reader
+      pg_user: ${secrets:PG_USER}
       pg_pass: ${secrets:PG_PASS}
       pg_sslmode: verify-full
       pg_sslrootcert: /etc/spice/certs/pg-ca.crt
 ```
 
-Keep the password in a [secret store](../../secret-stores/index.md).
+Keep the user name and password in a [secret store](../../secret-stores/index.md).
 
 ### Password Rotation
 
-Spice uses the password it had when the catalog loaded. After the password changes in PostgreSQL, connections that are already open keep working, and new ones are refused. To rotate without failed queries, create a second role with the same grants, update the secrets, restart the Spice instances one at a time, and then drop the old role.
+Spice uses the user name and password it had when the catalog loaded. After the password changes in PostgreSQL, connections that are already open keep working, and new ones are refused.
+
+To rotate without failed queries:
+
+1. Create a second role with the same grants, connection limit, and settings.
+2. Update both secrets, `PG_USER` and `PG_PASS`, to the new role.
+3. Restart the Spice instances one at a time, waiting for each to return `200` from `/v1/ready`.
+4. Remove the old role once no instance uses it.
 
 ### TLS
 
@@ -99,7 +106,7 @@ Spice does not limit how long a query runs in PostgreSQL, and a long query holds
 ALTER ROLE spice_reader SET statement_timeout = '60s';
 ```
 
-A query over the limit fails with `canceling statement due to statement timeout`.
+A query over the limit fails with `canceling statement due to statement timeout`. The setting applies to new connections only, so set it before Spice connects, or restart the Spice instances afterwards.
 
 ## Outages and Recovery
 
