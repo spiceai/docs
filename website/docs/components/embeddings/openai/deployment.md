@@ -78,11 +78,11 @@ Throttling (429 with rate-limit body) is detected explicitly and surfaces as a s
 
 ## Metrics
 
-Embedding requests use a dedicated metric namespace separate from chat/LLM metrics:
+Spice v2.5 and later use `model` and `encoding_format` as request metric labels. The [metrics reference](../../../features/observability/index.md#available-metrics) lists the labels for each metric.
 
 | Metric                                         | Type      | Labels                                        | Description                        |
 | ---------------------------------------------- | --------- | --------------------------------------------- | ---------------------------------- |
-| `embeddings_requests`                          | Counter   | `model`, `encoding_format`, optional `user`, optional `dimensions` | Total embedding requests issued.   |
+| `embeddings_requests`                          | Counter   | `model`, `encoding_format`                    | Total embedding requests issued.   |
 | `embeddings_failures`                          | Counter   | same as above                                 | Total embedding request failures.  |
 | `embeddings_internal_request_duration_ms`      | Histogram | same as above                                 | Request latency (client-side).     |
 | `embeddings_load_errors`                       | Counter   | -                                             | Runtime load-time errors.          |
