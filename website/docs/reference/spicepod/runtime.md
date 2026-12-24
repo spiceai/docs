@@ -606,6 +606,8 @@ runtime:
 
 With zero data retention enabled, [task history](../task_history.md) and traces keep metadata but omit request and response content. Spice limits log verbosity to `INFO` and disables the plan, search and embedding caches. This setting controls request content. It does not change how long a dataset stores rows.
 
+The [SQL results cache](#runtimecachingsql_results) stays enabled by default. Its keys can contain SQL text. To disable this cache, set `runtime.caching.sql_results.enabled` to `false`.
+
 Spice rejects conflicting settings, including `runtime.task_history.captured_output: truncated`. Remove the conflicting setting before restarting. Use synchronous SQL queries because asynchronous queries persist SQL text and results.
 
 For a hosted provider, confirm that the account has a zero data retention agreement. Then set `params.zero_data_retention: true` on each hosted model. This declaration records the agreement. It does not change the provider's retention policy.
