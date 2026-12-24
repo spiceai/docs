@@ -50,6 +50,10 @@ Any other URL scheme is rejected with an error. A `file://` URL must contain an 
 
 The cached clone keeps the local branch it checked out, so `HEAD` and the remote's default branch name (for example `@trunk` or `@main`) stay at the commit the repository was first cloned at. Later fetches update the remote-tracking references `refs/remotes/origin/<branch>`, so set the reference to `refs/remotes/origin/<branch>` to read new commits on the default branch. A branch other than the default has no local branch in the clone, so its short name resolves to the remote-tracking reference and follows new commits.
 
+A tag that is moved on the remote, and a branch that is rewritten, are read at their new commit on the next scan. To pin a dataset to one commit, use the full commit SHA. Abbreviated SHAs are not supported.
+
+A branch or tag that is deleted on the remote stays in the cached clone, so an existing clone keeps returning its last commit, while a new clone fails with `Could not resolve reference`.
+
 The connector treats the last `@` after the host as the reference separator, so a user name in the URL (such as the `git@` in the SSH shorthand) is not mistaken for a reference.
 
 ### `name`
@@ -142,6 +146,7 @@ Computing `created_at` and `updated_at` walks the reference's commit history onc
 
 - `max_files` stops the tree walk once that many files have matched, so later files are not returned. No error is raised when the limit is reached.
 - Filters on `path`, `name`, `sha`, and `version` are applied after the tree walk; they do not reduce the files the connector reads. Use `include` to limit the walk.
+- A Git file name does not have to be valid UTF-8. In `name` and `path`, each invalid byte sequence is replaced with `�` (U+FFFD), so two such files can show the same path. Use `sha` to tell their contents apart.
 - The first clone downloads the full repository history into `cache_path`. Datasets that use the same repository URL and `cache_path` share one clone. A dataset whose `cache_path` holds a clone of another repository fails to load.
 
 :::
