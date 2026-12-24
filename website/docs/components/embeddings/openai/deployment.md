@@ -61,14 +61,16 @@ Large embedding jobs are transparently split across multiple API calls.
 
 ### Retry Behavior
 
-Embeddings retry with fibonacci backoff, up to **10 retries**. Retriable conditions:
+When Spice embeds a dataset column, a search query, or a call to `embed()`, a failed request is retried up to **10 times** with Fibonacci backoff, about four minutes in total. These failures are retried:
 
-- An OpenAI API error carrying code `429` (rate limit, throttling), `500`, or `503` — or no code at all
-- A transport-level response with status `429`, `500`, `502`, `503`, or `504`
-- Transient `reqwest` errors (connect failures, timeouts, request/body errors)
-- Malformed response bodies that fail JSON deserialization
+- A rate limit: HTTP `429` with the code `rate_limit_exceeded` or `429`, or with no code. An exhausted quota (`insufficient_quota`) is not retried
+- A server error: HTTP `5xx`
+- Any other refusal that carries no error code, such as a `401`, `403`, or `404` from a gateway or proxy
+- A connection failure, a timeout, or a response body that is not the expected JSON
 
-Throttling (429 with rate-limit body) is detected explicitly and surfaces as a structured rate-limit error after retries are exhausted.
+A request that the endpoint refuses as invalid (HTTP `400`, `413`, or `422`) is not retried, because the same texts would be refused again. An input longer than the model's context window fails this way, and the query or refresh reports the endpoint's message at once.
+
+A `/v1/embeddings` request is sent once. Retry it in the client.
 
 ## Capacity & Sizing
 
