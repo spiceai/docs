@@ -14,7 +14,7 @@ Give clients one model name, such as `chat`. Spice can try a local model first, 
 
 :::info
 
-Model routes require Spice v2.5 or later. Earlier versions route chat requests with [`load_balance` workers](../workers/index.md), which still load but are deprecated.
+Model routes require Spice v2.5 or later. [Migrate any workers that use `load_balance`](#migrate-a-worker) before upgrading.
 
 :::
 
@@ -35,11 +35,8 @@ models:
 
   - name: chat
     route:
-      strategy: fallback
       timeout: 20s
-      targets:
-        - model: local
-        - model: hosted
+      targets: [local, hosted]
 ```
 
 A client calls the route as it calls a model:
@@ -51,6 +48,23 @@ curl http://localhost:8090/v1/chat/completions \
 ```
 
 The response returns `chat` in the `model` field.
+
+## Schedule a prompt
+
+A [worker](../workers/index.md) can call the same `chat` route as a client. Add this worker to the Spicepod above.
+
+```yaml
+workers:
+  - name: daily_tip
+    model: chat
+    cron: '0 8 * * *'
+    params:
+      prompt: Suggest one way to reduce query latency.
+```
+
+For a single model, set `model: local` instead. Each run uses the loaded model or route. Changing the route updates both clients and scheduled prompts.
+
+The Spicepod stores the prompt even when zero data retention is enabled. Keep secrets out of the prompt. Scheduled prompts run with the runtime's permissions. Review the tools the model can call.
 
 ## Choose a strategy
 
@@ -87,9 +101,7 @@ A route takes the `params` that shape what a client gets from a model: `system_p
 models:
   - name: chat
     route:
-      targets:
-        - model: local
-        - model: hosted
+      targets: [local, hosted]
     params:
       tools: auto
       system_prompt: Answer in one paragraph.
@@ -129,9 +141,7 @@ embeddings:
 
   - name: embed
     route:
-      targets:
-        - model: openai_embed
-        - model: azure_embed
+      targets: [openai_embed, azure_embed]
 ```
 
 An embeddings route loads once its first target loads. The first target sets the size of the route's vectors, and the vectors that each other target must match, so the route's vectors stay in the same space after a restart. Before another target serves, the route embeds three fixed texts with it and compares the vectors with those of the first target. A target whose vectors have another size, or whose vectors for any text have a cosine similarity below 0.9 with the first target's, gets no request, and the runtime logs why:
@@ -184,17 +194,11 @@ Set [`runtime.zero_data_retention: enabled`](../../reference/spicepod/runtime.md
 
 Spice checks each target, including fallback targets. Declare `params.zero_data_retention: true` on each hosted target only after confirming the provider agreement. A declaration on the route cannot replace a target's declaration.
 
-## Migrate from `load_balance` workers
+## Migrate a worker
 
-Spice uses the same router for a `load_balance` worker and a model route. A worker still loads. The deprecation warning shows its routing configuration as a `models` entry.
+Spice v2.5 rejects `workers[].load_balance`. Move routing to `models` and keep the old worker name as the route name. Clients can keep using that name.
 
-:::caution Scheduled prompts
-
-Keep the worker if it uses [`cron` with `params.prompt`](../../reference/spicepod/workers.md#cron-with-a-load_balance-action). A model route handles incoming requests only. The suggested entry does not run the scheduled prompt.
-
-:::
-
-For an unscheduled worker, keep its name so clients can continue to call it. Replace each `from` in `load_balance.routing` with `model` in `route.targets`. Use the same strategy for all targets.
+List each target's `from` value in `route.targets`. For weighted routing, use `{ model: name, weight: number }` for each target.
 
 | Worker entries | Route strategy | How to list the targets |
 | --- | --- | --- |
@@ -202,31 +206,33 @@ For an unscheduled worker, keep its name so clients can continue to call it. Rep
 | Each has `weight` | `weighted` | Keep each weight, including zero. |
 | Each has only `from` | `round_robin` | Keep the original list order. |
 
-For example, this worker tries `local` first because it has the lower `order`.
+Remove the old worker if it served only client requests. For a scheduled prompt, keep `cron` and `params.prompt` on the worker. Replace `load_balance` with `model`.
 
-```yaml
-workers:
-  - name: chat
-    load_balance:
-      routing:
-        - from: hosted
-          order: 2
-        - from: local
-          order: 1
-```
-
-Remove that worker. Add `chat` alongside `local` and `hosted` in the existing `models` list. Fallback uses list order, so the route needs only the targets.
+For example, assume the original scheduled worker is named `chat`. Its targets are `local` with order 1 and `hosted` with order 2. Add the route alongside the two existing models and update the worker in the same edit.
 
 ```yaml
 models:
+  - name: local
+    from: huggingface:huggingface.co/Qwen/Qwen3-8B-GGUF
+  - name: hosted
+    from: openai:gpt-4o-mini
+    params:
+      openai_api_key: ${secrets:OPENAI_API_KEY}
   - name: chat
     route:
-      targets:
-        - model: local
-        - model: hosted
+      targets: [local, hosted]
+
+workers:
+  - name: chat
+    model: chat
+    cron: '0 8 * * *'
+    params:
+      prompt: Suggest one way to reduce query latency.
 ```
 
-A worker uses each target's tools. A model route runs its own tools. Set [`params.tools`](#set-the-routes-params) on the route if clients need them.
+The worker and the route have separate names in separate sections. They can share a name. A worker name alone does not create a model endpoint.
+
+Set [`params.tools`](#set-the-routes-params) on the route if the old worker used tools from its targets. Verify the schedule with `spice workers`. Check the route and its targets with `GET /v1/models?status=true`.
 
 ## Related
 

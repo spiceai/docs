@@ -79,19 +79,16 @@ Defines the model as a route over other models of the Spicepod, in place of `fro
 models:
   - name: chat
     route:
-      strategy: fallback
       timeout: 20s
-      targets:
-        - model: local
-        - model: hosted
+      targets: [local, hosted]
 ```
 
 | Field                    | Description                                                                                                                                       |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `route.strategy`         | How the route picks a target: `fallback` (default), `weighted`, `round_robin`, or `lowest_latency`.                                               |
 | `route.timeout`          | Optional. The longest each target may take to send its first output, such as `20s`. A target that takes longer is abandoned for the next target. |
-| `route.targets`          | The models the route sends requests to.                                                                                                           |
-| `route.targets[].model`  | The `name` of another model in the `models` section.                                                                                              |
+| `route.targets`          | List model names in fallback order. Use objects to set weights.                                                                                                           |
+| `route.targets[].model`  | For a weighted target, set this field to the model name.                                                                                              |
 | `route.targets[].weight` | Only with `strategy: weighted`. The target's share of requests, relative to the other targets' weights. Default `1`. A weight of `0` makes the target a fallback only. |
 
 A model sets `from` or `route`, not both. A route takes the `params` that shape what a client gets, such as `system_prompt` and `tools`. See [Set the route's params](../../features/large-language-models/model-routing.md#set-the-routes-params).

@@ -48,9 +48,7 @@ The targets of an embeddings route must be the same model, because vectors from 
 embeddings:
   - name: embed
     route:
-      targets:
-        - model: openai_embed
-        - model: azure_embed
+      targets: [openai_embed, azure_embed]
 ```
 
 An embedding model sets `from` or `route`, not both.
