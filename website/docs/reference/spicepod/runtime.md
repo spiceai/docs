@@ -12,7 +12,7 @@ Editing a Spicepod on disk reloads it into the running process, but **most of `r
 
 **Applied when `spiced` starts — a reload logs a warning and the previous value stays in effect:**
 
-`runtime.allowed_hosts` · `runtime.auth` · `runtime.caching` · `runtime.cors` · `runtime.cpu` · `runtime.dataset_load_parallelism` · `runtime.mcp` · `runtime.metrics` · `runtime.output_level` · `runtime.query` · `runtime.ready_state` · `runtime.scheduler` · `runtime.state` · `runtime.task_history` · `runtime.telemetry` · `runtime.tls` · `runtime.tracing`
+`runtime.allowed_hosts` · `runtime.auth` · `runtime.caching` · `runtime.cors` · `runtime.cpu` · `runtime.dataset_load_parallelism` · `runtime.mcp` · `runtime.metrics` · `runtime.output_level` · `runtime.query` · `runtime.ready_state` · `runtime.scheduler` · `runtime.state` · `runtime.task_history` · `runtime.telemetry` · `runtime.tls` · `runtime.tracing` · `runtime.zero_data_retention`
 
 **Applied when `spiced` starts, except for components the same reload recreates** — a connector rebuilt by the reload reads the new value, while the process-wide use of it does not change until a restart:
 
@@ -591,6 +591,26 @@ runtime:
       ...
       -----END CERTIFICATE-----
 ```
+
+## `runtime.zero_data_retention`
+
+Spice v2.5 and later support `enabled` and `disabled`. The default is `disabled`. Restart the runtime after changing this setting.
+
+```yaml
+version: v1
+kind: Spicepod
+name: private-requests
+runtime:
+  zero_data_retention: enabled
+```
+
+With zero data retention enabled, [task history](../task_history.md) and traces keep metadata but omit request and response content. Spice limits log verbosity to `INFO` and disables the plan, search and embedding caches. This setting controls request content. It does not change how long a dataset stores rows.
+
+Spice rejects conflicting settings, including `runtime.task_history.captured_output: truncated`. Remove the conflicting setting before restarting. Use synchronous SQL queries because asynchronous queries persist SQL text and results.
+
+For a hosted provider, confirm that the account has a zero data retention agreement. Then set `params.zero_data_retention: true` on each hosted model. This declaration records the agreement. It does not change the provider's retention policy.
+
+Use the same setting on the scheduler and each executor. An executor without a local Spicepod can use `--set-runtime zero_data_retention=enabled`.
 
 ## `runtime.task_history`
 

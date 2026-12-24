@@ -178,7 +178,9 @@ In [task history](../../reference/task_history.md), the label `route_target` nam
 
 ## Zero data retention
 
-Under [`runtime.data_retention: zero`](../../reference/spicepod/runtime.md), a route is not checked as a model of its own: it sends requests only to its targets, and each target is checked as a model.
+Set [`runtime.zero_data_retention: enabled`](../../reference/spicepod/runtime.md#runtimezero_data_retention) to keep request and response content out of task history and traces. The default is `disabled`.
+
+Spice checks each target, including fallback targets. Declare `params.zero_data_retention: true` on each hosted target only after confirming the provider agreement. A declaration on the route cannot replace a target's declaration.
 
 ## Migrate from `load_balance` workers
 
