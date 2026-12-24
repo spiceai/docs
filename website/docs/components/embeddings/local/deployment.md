@@ -66,7 +66,7 @@ To embed all of a long text, [chunk the column](../index.md#chunking) instead.
 
 ### Token IDs
 
-The `input` of a `/v1/embeddings` request can be token IDs instead of text. They must be IDs from this model's own tokenizer, not from another tokenizer such as OpenAI's `cl100k_base`. A request with an ID outside the model's vocabulary, or with IDs that do not read back as the same tokens, such as a word fragment on its own, is rejected. Send the text instead. So is a request whose token IDs stand for more than 250 bytes of text per token of the limit.
+The `input` of a `/v1/embeddings` request can be token IDs instead of text. They must be IDs from this model's own tokenizer, not from another tokenizer such as OpenAI's `cl100k_base`. A request with an ID outside the model's vocabulary, or with IDs that do not read back as the same tokens, such as a word fragment on its own, is rejected. So is a request whose token IDs stand for more than 250 bytes of text per token of the limit. Send the text instead.
 
 A local model does not read a Sentence Transformers config such as `sentence_bert_config.json`, so its limit can be higher than the limit of the same model loaded from Hugging Face. For `all-MiniLM-L6-v2` the limit is 512 tokens from local files and 256 from Hugging Face. Set `max_seq_length` to the value in that file to get the same embeddings for long inputs.
 
