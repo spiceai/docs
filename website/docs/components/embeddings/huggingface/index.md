@@ -27,6 +27,7 @@ embeddings:
 Supported models include:
 
 - Models tagged as [text-embeddings-inference](https://huggingface.co/models?other=text-embeddings-inference) on Hugging Face whose architecture Spice can run, such as BERT models. Not every tagged model loads: Qwen2 embedding models do not.
+- [Google EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (`from: huggingface:huggingface.co/google/embeddinggemma-2`), which Spice runs from the repository's single `model.safetensors` file and uses for text only. v2.5.0-rc.1 and earlier do not load it.
 - Any Huggingface repository with the correct files to be loaded as a [local embedding model](local).
 
 ## Model Weights
