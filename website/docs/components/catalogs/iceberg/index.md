@@ -14,7 +14,9 @@ tags:
 
 The Iceberg Catalog Connector helps connect Spice to an [Apache Iceberg](https://iceberg.apache.org/) catalog, making Iceberg tables and schemas available for federated SQL queries. Iceberg table format versions V1, V2, and V3 are supported. Every Iceberg table must be registered in a catalog, which manages table metadata and access. Using a catalog connector is the recommended approach for working with multiple Iceberg datasets, as it helps organize tables and schemas efficiently and mirrors the structure of the source catalog provider.
 
-For connecting to a single Iceberg table, see the [Iceberg Data Connector documentation](../data-connectors/iceberg). For AWS Glue-based catalogs, see the [AWS Glue Catalog Connector documentation](./glue).
+For running this connector in production, see the [Deployment Guide](./deployment.md).
+
+For connecting to a single Iceberg table, see the [Iceberg Data Connector documentation](../../data-connectors/iceberg.md). For AWS Glue-based catalogs, see the [AWS Glue Catalog Connector documentation](../glue.md).
 
 Iceberg catalogs can be of several types:
 
@@ -58,7 +60,7 @@ catalogs:
 
 The `from` field specifies the catalog provider. For Iceberg, use `iceberg:<namespace_path>`, where `namespace_path` is the URL to the Iceberg namespace in the catalog provider. The format is `http[s]://<iceberg_catalog_host>/v1/{prefix}/namespaces/<namespace_name>`.
 
-For AWS Glue catalogs, the URL format is `https://glue.<region>.amazonaws.com/iceberg/v1/catalogs/<account_id>/namespaces`, where `<account_id>` is the AWS account ID. While possible to connect to Iceberg tables hosted by Glue using this generic connector, it is recommended to instead use the [AWS Glue Catalog Connector](./glue) for connecting to Iceberg tables managed by Glue for a better experience.
+For AWS Glue catalogs, the URL format is `https://glue.<region>.amazonaws.com/iceberg/v1/catalogs/<account_id>/namespaces`, where `<account_id>` is the AWS account ID. While possible to connect to Iceberg tables hosted by Glue using this generic connector, it is recommended to instead use the [AWS Glue Catalog Connector](../glue.md) for connecting to Iceberg tables managed by Glue for a better experience.
 
 The selected namespace must have sub-namespaces where the tables are stored.
 
@@ -92,7 +94,7 @@ A valid `from` value would be `iceberg:https://iceberg-catalog-host.com/v1/names
 
 For loading a multi-part namespace, separate the namespace parts with the `%1F` character. For example, `/v1/namespaces/unity%1Fvery%1Fnested` would load the `foobar` table from the `unity/very/nested/namespace` namespace as `<name>.namespace.foobar`.
 
-To connect to a single Iceberg table directly, see the [Iceberg Data Connector documentation](../data-connectors/iceberg).
+To connect to a single Iceberg table directly, see the [Iceberg Data Connector documentation](../../data-connectors/iceberg.md).
 
 ## `name`
 
@@ -136,7 +138,7 @@ The following parameters are supported for configuring the connection to the Ice
 | `iceberg_gcs_service_path`    | Custom endpoint URL for GCS (for emulators or custom endpoints).                                                                                                                                     |
 | `iceberg_gcs_no_auth`         | Set to `true` to allow anonymous access to GCS (for public buckets).                                                                                                                                 |
 
-The Iceberg Catalog Connector supports both REST and Hadoop-style Catalogs. In both cases, the warehouse path (for example, s3://bucket/warehouse/) specifies the object store location where tables are physically stored. With a Hadoop-style Catalog, the metadata is resolved directly from the filesystem using the Hadoop convention (starting from the version in `metadata/version-hint.text` and reading the newest consecutive version, or otherwise the metadata file with the highest version number; see [Find the current metadata file](../data-connectors/iceberg#find-the-current-metadata-file)), rather than through a catalog service. The warehouse path itself does not change between using a REST Catalog and a Hadoop-style Catalog — only how the metadata is discovered and managed differs. The warehouse path is discovered automatically from the catalog service, but must be explicitly specified when using Hadoop-style Iceberg tables. Hadoop-style catalogs are most commonly used for local development or legacy deployments.
+The Iceberg Catalog Connector supports both REST and Hadoop-style Catalogs. In both cases, the warehouse path (for example, s3://bucket/warehouse/) specifies the object store location where tables are physically stored. With a Hadoop-style Catalog, the metadata is resolved directly from the filesystem using the Hadoop convention (starting from the version in `metadata/version-hint.text` and reading the newest consecutive version, or otherwise the metadata file with the highest version number; see [Find the current metadata file](../../data-connectors/iceberg.md#find-the-current-metadata-file)), rather than through a catalog service. The warehouse path itself does not change between using a REST Catalog and a Hadoop-style Catalog — only how the metadata is discovered and managed differs. The warehouse path is discovered automatically from the catalog service, but must be explicitly specified when using Hadoop-style Iceberg tables. Hadoop-style catalogs are most commonly used for local development or legacy deployments.
 
 Example using Hadoop Catalog with a local warehouse:
 
@@ -154,9 +156,9 @@ catalogs:
     name: s3_hadoop
 ```
 
-A REST catalog can return storage endpoints and regions with each table. Spice refuses a catalog-supplied endpoint that resolves to a private, loopback, or link-local address, so a REST catalog that points tables at a local or private S3-compatible store, such as MinIO, needs `iceberg_s3_endpoint` and `iceberg_s3_region` set in the Spicepod. See [Storage endpoints supplied by a REST catalog](../data-connectors/iceberg#storage-endpoints-supplied-by-a-rest-catalog).
+A REST catalog can return storage endpoints and regions with each table. Spice refuses a catalog-supplied endpoint that resolves to a private, loopback, or link-local address, so a REST catalog that points tables at a local or private S3-compatible store, such as MinIO, needs `iceberg_s3_endpoint` and `iceberg_s3_region` set in the Spicepod. See [Storage endpoints supplied by a REST catalog](../../data-connectors/iceberg.md#storage-endpoints-supplied-by-a-rest-catalog).
 
-The same applies to a catalog URL or OAuth2 token endpoint that the catalog's `GET /v1/config` response substitutes for the configured one: Spice refuses a private, loopback, or link-local address, and a value that is not an `http` or `https` URL. See [Catalog endpoints supplied by a REST catalog](../data-connectors/iceberg#catalog-endpoints-supplied-by-a-rest-catalog).
+The same applies to a catalog URL or OAuth2 token endpoint that the catalog's `GET /v1/config` response substitutes for the configured one: Spice refuses a private, loopback, or link-local address, and a value that is not an `http` or `https` URL. See [Catalog endpoints supplied by a REST catalog](../../data-connectors/iceberg.md#catalog-endpoints-supplied-by-a-rest-catalog).
 
 ### AWS Authentication
 
@@ -299,7 +301,7 @@ Writes need the following policy in addition to the read policy. It permits new 
 
 ## Write Support
 
-This catalog supports writing data to Iceberg tables using SQL [`INSERT INTO`](../../reference/sql/dml#insert) statements. Writes are currently append-only — inserted data is added as new data files and registered through a new Iceberg table snapshot. Schema validation ensures inserted data matches the target table schema.
+This catalog supports writing data to Iceberg tables using SQL [`INSERT INTO`](../../../reference/sql/dml.md#insert) statements. Writes are currently append-only — inserted data is added as new data files and registered through a new Iceberg table snapshot. Schema validation ensures inserted data matches the target table schema.
 
 To enable writes for all tables in the catalog, set `access: read_write` on the catalog:
 
@@ -322,9 +324,9 @@ INSERT INTO ice.sales.transactions
 SELECT * FROM staging_transactions;
 ```
 
-Inserting into partitioned Iceberg tables is supported. `DELETE FROM` is supported on Iceberg v2+ tables, written as equality delete files — which constrains what a `WHERE` condition may read, see [Deleting rows](../data-connectors/iceberg#deleting-rows). Federated scans and `refresh_mode: full` apply those v2 position/equality delete files on table scan; `refresh_mode: append` does not retract already-accelerated rows when delete files appear. See [Delete files on federated reads](../data-connectors/iceberg#delete-files-on-federated-reads). `UPDATE` operations are not currently supported.
+Inserting into partitioned Iceberg tables is supported. `DELETE FROM` is supported on Iceberg v2+ tables, written as equality delete files — which constrains what a `WHERE` condition may read, see [Deleting rows](../../data-connectors/iceberg.md#deleting-rows). Federated scans and `refresh_mode: full` apply those v2 position/equality delete files on table scan; `refresh_mode: append` does not retract already-accelerated rows when delete files appear. See [Delete files on federated reads](../../data-connectors/iceberg.md#delete-files-on-federated-reads). `UPDATE` operations are not currently supported.
 
-Write operations require `s3:PutObject` on the target table's S3 prefix in addition to the read permissions listed above. When the catalog is AWS Glue, writes also require `glue:UpdateTable` on the target table, its database, and the catalog to commit the new table snapshot. See [Write IAM Permissions](#write-iam-permissions). For more details, see [Data Ingestion](../../features/data-ingestion).
+Write operations require `s3:PutObject` on the target table's S3 prefix in addition to the read permissions listed above. When the catalog is AWS Glue, writes also require `glue:UpdateTable` on the target table, its database, and the catalog to commit the new table snapshot. See [Write IAM Permissions](#write-iam-permissions). For more details, see [Data Ingestion](../../../features/data-ingestion/index.md).
 
 ## When the S3 endpoint cannot be reached
 
@@ -342,9 +344,13 @@ A table or namespace that fails to load does not fail the catalog. The catalog l
 
 In v2.4.3 and earlier, one table or namespace that failed to load failed the whole catalog: at startup the catalog was not registered and the runtime did not report ready, and on a running catalog every refresh failed, so added or dropped tables were not picked up.
 
+## Limitations
+
+- **A catalog service that accepts a request and never answers is waited on without a time limit.** A query waits until its client gives up. A refresh that is waiting stops all later refreshes of that catalog, with no error in the log, until Spice restarts. See [When the catalog service stops answering](./deployment.md#when-the-catalog-service-stops-answering).
+
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
 
 ## Cookbook
 
