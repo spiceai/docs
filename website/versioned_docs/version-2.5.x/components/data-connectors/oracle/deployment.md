@@ -112,7 +112,7 @@ To see the SQL that reaches Oracle, run [`EXPLAIN`](../../../reference/sql/expla
 - Pool size, lifetimes, and timeouts are fixed and cannot be changed per dataset, and the fetch size is fixed at 100,000 rows ([spiceai/spiceai#6447](https://github.com/spiceai/spiceai/issues/6447)).
 - Only one wallet directory is used per `spiced` process, taken from the first dataset that sets one.
 - Filters on date and timestamp columns are not pushed down and are applied in Spice after the rows are read ([spiceai/spiceai#6325](https://github.com/spiceai/spiceai/issues/6325)).
-- A column whose name Oracle stores in lower case (created as a quoted name such as `"at"`) fails with `ORA-00904: invalid identifier` when it is selected ([spiceai/spiceai#15097](https://github.com/spiceai/spiceai/issues/15097)).
+- Names that Oracle stores in lower case (created as quoted names, such as `"at"`) are read as upper case ([spiceai/spiceai#15097](https://github.com/spiceai/spiceai/issues/15097)). Selecting such a column fails with `ORA-00904: invalid identifier`. **If the table also has an upper-case column of the same name, such as `"id"` and `"ID"`, a query for `"id"` returns the values of `"ID"` without an error.** In the same way, a dataset for a table named `"orders"` reads `"ORDERS"` when both exist. Read such a table through a view whose name and columns are upper case.
 - Reading `TIMESTAMP WITH TIME ZONE` values stored with a time zone region name (such as `UTC` rather than `+00:00`) fails with `ORA-01805` ([spiceai/spiceai#15098](https://github.com/spiceai/spiceai/issues/15098)).
 - `INTERVAL YEAR TO MONTH`, `INTERVAL DAY TO SECOND`, `UROWID`, `BFILE`, and `JSON` columns are skipped ([spiceai/spiceai#6502](https://github.com/spiceai/spiceai/issues/6502)).
 
