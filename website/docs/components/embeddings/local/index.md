@@ -38,4 +38,4 @@ A path can be absolute, or relative to the directory `spiced` runs in.
 - A tokenizer file, named `tokenizer.json` or listed with `type: tokenizer`.
 - A config file, named `config.json` or listed with `type: config`.
 
-The files must be on the same filesystem as the temporary directory of the Spice process. See [Model Location](./deployment.md#model-location).
+The files can be on any volume the Spice process can read. See [Model Location](./deployment.md#model-location).

@@ -18,24 +18,13 @@ Production operating guide for loading an embedding model from the local filesys
 The Local embedding provider has no authentication layer. Access control is enforced by the operating system:
 
 - The Spice runtime process must have read permission on the model files.
-- In containers and Kubernetes, the model files and the temporary directory must share one writable volume. See [Model Location](#model-location).
+- In containers and Kubernetes, the model files can be on a read-only volume. See [Model Location](#model-location).
 
 ## Model Location
 
-At load, Spice hard-links the weights, `config.json` and `tokenizer.json` into a new directory under the temporary directory of its process: `TMPDIR` when it is set, otherwise the system default, such as `/tmp` on Linux. A hard link cannot cross filesystems, so a model on a mounted volume fails to load when the temporary directory is elsewhere:
+The model files can be on any volume the Spice process can read, including a read-only mount. While a model loads, Spice links the weights, `config.json` and `tokenizer.json` into a new directory under the temporary directory of its process (`TMPDIR` when it is set, otherwise the system default, such as `/tmp` on Linux), and removes that directory afterwards. The temporary directory must be writable, so in a container with a read-only root filesystem, mount a small writable volume there.
 
-```text
-Failed to load embedding model: Cross-device link (os error 18)
-```
-
-Keep the model files on a writable volume, and set `TMPDIR` to an existing directory on the same volume, for example:
-
-```bash
-mkdir -p /models/tmp
-TMPDIR=/models/tmp spiced
-```
-
-A read-only mount cannot hold the links. In Kubernetes, keep the source copy of the model read-only: copy it with an init container into a writable `emptyDir` volume, and point `TMPDIR` at a directory in that same volume mount.
+In v2.5 and earlier, the links are hard links, which cannot cross filesystems, so a model on a mounted volume fails to load with `Cross-device link (os error 18)`. In those versions, keep the model files on a writable volume and set `TMPDIR` to an existing directory on the same volume.
 
 ## Resilience Controls
 
@@ -48,7 +37,7 @@ Fixed queue parameters in the current release:
 - `max_concurrent_requests`: **512**
 - `max_batch_tokens`: **16384**
 
-These are not currently exposed as user-tunable parameters.
+These are not currently exposed as user-tunable parameters. An input cannot be longer than one batch, so the longest input is 16,384 tokens, even when the model or `max_seq_length` allows more.
 
 ### Long Inputs
 
@@ -60,7 +49,7 @@ Failed to create embedding: Input validation error: `inputs` must have less than
 
 Set `truncate` in the model's `params` to embed part of the input instead. `END` discards the end of the input, and `START` discards the start. `max_seq_length` sets a different limit; on its own it does not truncate.
 
-With either value, the end of a very long input can be discarded first: the cut starts at 250 characters per token of the limit, or 64,000 characters for a limit of 256 tokens. Beyond that length, `START` can lose the end of the input that it otherwise keeps.
+A very long input is cut before it is tokenized, at 250 characters per token of the limit, or 64,000 characters for a limit of 256 tokens. The cut is on the side being discarded. If it leaves only blank text, the request is rejected. In v2.5 and earlier, it always discarded the end, so with `START` a longer input lost the end that it should keep.
 
 ```yaml
 embeddings:
@@ -74,6 +63,10 @@ embeddings:
 ```
 
 To embed all of a long text, [chunk the column](../index.md#chunking) instead.
+
+### Token IDs
+
+The `input` of a `/v1/embeddings` request can be token IDs instead of text. They must be IDs from this model's own tokenizer, not from another tokenizer such as OpenAI's `cl100k_base`. A request with an ID outside the model's vocabulary, or with IDs that do not read back as the same tokens, such as a word fragment on its own, is rejected. So is a request whose token IDs stand for more than 250 bytes of text per token of the limit. Send the text instead.
 
 A local model does not read a Sentence Transformers config such as `sentence_bert_config.json`, so its limit can be higher than the limit of the same model loaded from Hugging Face. For `all-MiniLM-L6-v2` the limit is 512 tokens from local files and 256 from Hugging Face. Set `max_seq_length` to the value in that file to get the same embeddings for long inputs.
 
@@ -133,7 +126,6 @@ Embedding requests emit `text_embed` spans in [task history](../../../reference/
 
 - **TEI queue limits hardcoded**: `max_concurrent_requests` (512) and `max_batch_tokens` (16384) are not user-tunable in the current release.
 - **Long inputs fail by default**: Set `truncate` to `END` or `START` to embed part of the input. See [Long Inputs](#long-inputs).
-- **One filesystem**: The model files and the temporary directory must be on the same filesystem. See [Model Location](#model-location).
 - **No GGUF or GGML**: Embedding models load from safetensors or PyTorch weights only.
 - **Single-process loading**: Models load into the Spice process; no shared inference server across instances.
 - **No hot reload**: Swapping the underlying model file requires a spicepod reload.
@@ -142,11 +134,11 @@ Embedding requests emit `text_embed` spans in [task history](../../../reference/
 
 | Symptom                                              | Likely cause                                           | Resolution                                                                                                        |
 | ---------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `No such file or directory`                          | Path typo or missing mount.                            | Verify the files exist in the Spice process filesystem.                                                            |
-| `Permission denied`                                  | Spice user lacks read on the files.                    | Adjust ACLs or mount with appropriate UID/GID.                                                                     |
+| `Cannot read '<path>': No such file or directory` | Path typo or missing mount. | Verify the file exists in the Spice process filesystem. |
+| `Cannot read '<path>': Permission denied` | Spice user lacks read on the file. | Adjust ACLs or mount with appropriate UID/GID. |
 | `Missing tokenizer.json` at load                     | Model directory missing the fast tokenizer.            | Add `tokenizer.json`; convert via `AutoTokenizer.save_pretrained`.                                                 |
 | `` `inputs` must have less than <N> tokens `` | The input is longer than the model's maximum sequence length. | Set `truncate: END` or `truncate: START`, or [chunk the column](../index.md#chunking). |
-| `Cross-device link (os error 18)` at load | The model files and the temporary directory are on different filesystems. | Set `TMPDIR` to a directory on the model's volume. See [Model Location](#model-location). |
+| `Cross-device link (os error 18)` at load | In v2.5 and earlier, the model files and the temporary directory are on different filesystems. | Upgrade, or set `TMPDIR` to a directory on the model's volume. See [Model Location](#model-location). |
 | `Could not start a suitable backend` at load | The weights file is not named `model.safetensors` or `pytorch_model.bin`, or is another format. | Rename the file, or convert the model to safetensors. |
 | `params.pooling` not provided and no `1_Pooling/config.json` found warning | `pooling` not set.                       | Set pooling explicitly.                                                                                             |
 | Inference falls back to CPU unexpectedly             | CUDA / Metal unavailable.                              | Use a CUDA-enabled Spice build on GPU hosts; on macOS, use the Apple Silicon build.                                |
