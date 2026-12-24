@@ -20,7 +20,7 @@ Creating schemas and tables within the `spice` catalog is configured by the `nam
 
 Catalog Connectors connect to external catalog providers and make their tables available for federated SQL query in Spice. The schema hierarchy of the external catalog is preserved in Spice.
 
-Accelerating a catalog as a whole is supported by the [PostgreSQL Catalog Connector](./postgres.md), which CDC-accelerates every discovered table from a single replication slot — see [Catalog-Level CDC Acceleration](./postgres.md#catalog-level-cdc-acceleration). For every other Catalog Connector, an `acceleration` block on the catalog is a configuration error rather than a silent no-op. To accelerate an individual table from one of those catalogs, define it as a [dataset](../../reference/spicepod/datasets.md) with its own `acceleration` block.
+Accelerating a catalog as a whole is supported by the [PostgreSQL Catalog Connector](./postgres/index.md), which CDC-accelerates every discovered table from a single replication slot — see [Catalog-Level CDC Acceleration](./postgres/index.md#catalog-level-cdc-acceleration). For every other Catalog Connector, an `acceleration` block on the catalog is a configuration error rather than a silent no-op. To accelerate an individual table from one of those catalogs, define it as a [dataset](../../reference/spicepod/datasets.md) with its own `acceleration` block.
 
 Supported Catalog Connectors include:
 
@@ -39,7 +39,7 @@ Supported Catalog Connectors include:
 | `adbc`          | ADBC                    | Alpha             | Arrow (ADBC)                 |
 | `oracle`        | Oracle                  | Alpha             | Oracle Net                   |
 
-The `pg` Catalog Connector also connects to PostgreSQL-compatible databases such as Amazon Redshift, on a best-effort basis and outside the stability claim above: the quality level in the table covers PostgreSQL, and Redshift clusters are not part of the connector's test matrix. See [PostgreSQL Catalog Connector](./postgres.md) for the limitations that apply.
+The `pg` Catalog Connector also connects to PostgreSQL-compatible databases such as Amazon Redshift, on a best-effort basis and outside the stability claim above: the quality level in the table covers PostgreSQL, and Redshift clusters are not part of the connector's test matrix. See [PostgreSQL Catalog Connector](./postgres/index.md) for the limitations that apply.
 
 ## Catalog Connector Docs
 
