@@ -172,6 +172,8 @@ Spice records two metrics for each routed request:
 | `model_route_requests`                 | _count_     | `model` (the route), `target`, `outcome`: `ok`, `error`, `timeout`, `rate_limited` or `skipped` |
 | `model_route_first_token_duration_ms`  | _histogram_ | `model`, `target`. For an embeddings route, the time to the answer.              |
 
+Chat and embedding routes share metrics when both the route name and target name match. For example, one successful chat request and one successful embedding request increase the same counter by two. Give the routes different names to track them separately.
+
 A `skipped` outcome counts a target that a request passed over, because the target was not loaded, was passed over for its health, or failed the vector check of an embeddings route.
 
 In [task history](../../reference/task_history.md), the label `route_target` names the target that answered. A chat route has an `ai_completion` row for each request it sends to a target, one per round of tool calls, with the label. An embeddings route's `text_embed` rows have it too.
