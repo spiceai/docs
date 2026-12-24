@@ -31,10 +31,12 @@ Every Spice instance discovers the catalog itself, and instances share no state,
 
 ### Catalog Service
 
-| Method                                    | Renewal                                                                                                               |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `iceberg_oauth2_credential` (recommended) | Spice requests a new token when the current one expires. Queries and refreshes continue.                               |
-| `iceberg_token`                           | None. Spice uses the token it had when the catalog loaded. After the service stops accepting it, queries fail with `401 Unauthorized`. |
+| Method                                    | Renewal                                                                                                                                 |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `iceberg_oauth2_credential` (recommended) | Spice requests a new token when the current one expires, as long as the token endpoint returns `expires_in` with each token.            |
+| `iceberg_token`                           | None. Spice uses the token it had when the catalog loaded.                                                                               |
+
+A token that is not renewed keeps being used after it expires, and queries fail with `401 Unauthorized` until Spice restarts. That includes an OAuth2 token from an endpoint that leaves out [`expires_in`](https://www.rfc-editor.org/rfc/rfc6749#section-5.1), which the standard recommends but does not require. Check the token endpoint's response before relying on renewal.
 
 Use OAuth2 client credentials when the catalog service supports them. To replace an `iceberg_token` without failed queries, issue the new token while the old one is still valid, update the secret, restart the Spice instances one at a time, waiting for each to return `200` from `/v1/ready`, and then revoke the old token.
 
@@ -110,7 +112,7 @@ Spice logs no error in any of these cases. To bound the wait, put a proxy or loa
 | Symptom                                                              | Likely cause                                                                       | Resolution                                                                                                        |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `An unknown error occurred while interacting with the Iceberg catalog` with `401 Unauthorized`, at startup | The catalog service rejected `iceberg_token` or `iceberg_oauth2_credential`. | Check the credential. Spice keeps retrying, and loads the catalog once the service accepts it.                     |
-| A query fails with `401 Unauthorized`                                | An `iceberg_token` expired or was revoked.                                         | Update the secret and restart Spice, or switch to `iceberg_oauth2_credential`.                                     |
+| A query fails with `401 Unauthorized`                                | An `iceberg_token` expired or was revoked, or the OAuth2 token endpoint does not return `expires_in`. | Restart Spice, with a new secret if the credential changed. To stop it recurring, use `iceberg_oauth2_credential` with an endpoint that returns `expires_in`. |
 | `Failed to connect to the Iceberg catalog or object store`           | The URL in `from` is wrong, or the service is not reachable from the Spice host.   | Request the URL's `/v1/config` path with `curl` from the Spice host.                                              |
 | A new table does not appear                                          | The next refresh has not run, `include` does not match it, or refresh has stopped. | Wait a minute, then check the patterns, then see [When the catalog service stops answering](#when-the-catalog-service-stops-answering). |
 | `INSERT operations are not allowed on read-only dataset`             | The catalog does not set `access: read_write`.                                     | Set it if Spice should write to these tables.                                                                      |
