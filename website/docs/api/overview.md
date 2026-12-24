@@ -46,6 +46,12 @@ HTTP and Arrow Flight responses, including query errors, name the instance that 
 
 With Flight SQL, `GetFlightInfo` and `DoGet` can reach different instances behind a load balancer. The query runs on `DoGet`, so read the instance from the `DoGet` response.
 
+### HTTP Request Body Size
+
+The HTTP API accepts a request body of up to 128 MiB, enough for a large `INSERT` sent to `/v1/sql` or a chat request that carries images or a long context. Two groups of routes accept less: `/v1/mcp` accepts up to 32 MiB, and `/health` and `/v1/ready` accept up to 128 KiB. A larger body is refused with HTTP `413`. These limits have no setting. [OpenTelemetry ingest](../features/data-ingestion/index.md#opentelemetry-data-ingestion) also limits the size of an export after it is decompressed.
+
+In v2.5.0-rc.1 and earlier, routes that parse the whole body, including `/v1/sql` and `/v1/chat/completions`, refuse a body over 2 MiB with `413 Failed to buffer the request body: length limit exceeded`.
+
 ### HTTP SQL Request Bodies
 
 `POST /v1/sql` reads the request body as JSON when the `Content-Type` is `application/json`, compared without regard to case and ignoring parameters such as `charset`, so `application/json; charset=utf-8` and `Application/JSON` are also JSON. Any other `Content-Type`, or none, sends the body as SQL text.
