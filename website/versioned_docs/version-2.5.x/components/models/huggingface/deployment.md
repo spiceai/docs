@@ -24,13 +24,13 @@ Tokens must be sourced from a [secret store](../../secret-stores/) in production
 
 ### Token Discovery Fallback
 
-When `hf_token` is unset, the loader falls back to the `HF_TOKEN` environment variable, then `HF_HUB_TOKEN`, then the Hugging Face token file (`$HF_HOME/token`, default `~/.cache/huggingface/token`, written by `huggingface-cli login`). This makes local development portable but should be explicitly set in production via the secret store to avoid surprise auth behavior across environments.
+When `hf_token` is unset, the loader falls back to the `HF_TOKEN` environment variable, then `HUGGING_FACE_HUB_TOKEN`, then the deprecated `HF_HUB_TOKEN`, then the token file that `hf auth login` writes (`HF_TOKEN_PATH`, by default `$HF_HOME/token`, that is `~/.cache/huggingface/token`). This makes local development portable but should be explicitly set in production via the secret store to avoid surprise auth behavior across environments.
 
 ## Resilience Controls
 
 ### Download & Cache
 
-Models are downloaded on first use into the standard Hugging Face Hub cache, resolved in this order: `HF_HUB_CACHE`, then `$HF_HOME/hub`, then `~/.cache/huggingface/hub`. Blobs already present in that cache are reused on subsequent starts. Download requests use bearer auth when a token is configured. Set `HF_HUB_CACHE` (or `HF_HOME`) to place the cache on a volume with enough space and to share it between restarts or replicas.
+Models are downloaded on first use into the standard Hugging Face Hub cache, resolved in this order: `HF_HUB_CACHE`, then `HUGGINGFACE_HUB_CACHE`, then `$HF_HOME/hub`, then `~/.cache/huggingface/hub`. Blobs already present in that cache are reused on subsequent starts. Download requests use bearer auth when a token is configured. Set `HF_HUB_CACHE` (or `HF_HOME`) to place the cache on a volume with enough space and to share it between restarts or replicas.
 
 ### Revision Pinning
 
@@ -38,7 +38,7 @@ Model IDs support explicit revision pinning by appending a **colon** and the rev
 
 ### Retry Behavior
 
-Download retries follow the shared HTTP-client policy with exponential/fibonacci backoff on transient failures. Models are downloaded and instantiated during startup, so a slow or large download delays the model reaching `Ready` rather than slowing the first request. For very large models over slow networks, pre-download into the cache directory with the Hugging Face CLI (passing `--revision` when the `from` pins one).
+A request to the Hub that fails to connect, or is answered with a transient error, is tried up to 5 times. The wait starts at 250 ms and doubles each time, up to 8 seconds. A rate-limited request waits for the limit to reset, when that is within 30 seconds. Models are downloaded and instantiated during startup, so a slow or large download delays the model reaching `Ready` rather than slowing the first request. For very large models over slow networks, pre-download into the cache directory with the Hugging Face CLI (passing `--revision` when the `from` pins one).
 
 ## Capacity & Sizing
 
@@ -97,7 +97,8 @@ Local inference operations emit `ai_completion` spans (and `health` spans for pr
 
 | Symptom                                                         | Likely cause                                               | Resolution                                                                                                                    |
 | --------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `401 Unauthorized` on download                                  | Missing or invalid `hf_token`; gated model.                | Set `hf_token`; accept the model's license on Hugging Face; verify token has `read` scope.                                    |
+| `the Hub rejected the token from ...` | The token is invalid, expired, or has no access to the repository. | Set `hf_token` to a token with `read` access to the repository. |
+| `the repo is gated` | The account the token belongs to has no access to a gated repository yet. | Accept the access conditions on the repository's page with that account. Some repositories also need approval from their authors: until they approve, the model cannot load, and the repository's page shows the state of the request. |
 | OOM on model load                                               | Model size exceeds device memory.                          | Choose a smaller quantized variant; switch to CPU + larger system RAM; use multi-GPU if supported.                             |
 | Inference falls back to CPU unexpectedly                        | CUDA / Metal unavailable or not detected.                  | Use a CUDA-enabled Spice build on GPU hosts; verify `nvidia-smi` shows devices; for macOS, use Apple Silicon build.            |
 | Model output changes between restarts                           | Revision unpinned (default branch).                        | Pin the revision with a colon: `from: huggingface:huggingface.co/org/model:<commit_sha>`.                                       |
