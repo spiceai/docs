@@ -80,7 +80,7 @@ A `/v1/embeddings` request that the endpoint refuses is not retried. Retry it in
 
 ## Metrics
 
-Embedding requests use a dedicated metric namespace separate from chat/LLM metrics:
+Spice v2.5 and later use `model` and `encoding_format` as request metric labels. The [metrics reference](../../../features/observability/index.md#available-metrics) lists the labels for each metric.
 
 | Metric                                         | Type      | Labels                                        | Description                        |
 | ---------------------------------------------- | --------- | --------------------------------------------- | ---------------------------------- |

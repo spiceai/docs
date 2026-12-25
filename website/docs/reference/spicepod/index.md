@@ -277,7 +277,7 @@ The runtime keeps one component per name, so a dependency cannot declare a compo
 <Spicepod> declares <component>, but <other Spicepod> already declares <component>, and the runtime keeps one component per name: rename one of them.
 ```
 
-Names are compared the way the runtime resolves them. Dataset and view names are table names: a name without a schema is in `public`, and unquoted parts ignore case. Models, workers, and rerankers share one set of names, and scalar functions share the set of tool names. Other names ignore case. In v2.4.3 and earlier, the runtime started with such a name and kept only one of the two components.
+Names are compared the way the runtime resolves them. Dataset and view names are table names: a name without a schema is in `public`, and unquoted parts ignore case. Workers have their own names. Models and rerankers share one set of names, and scalar functions share the set of tool names. Other names ignore case. In v2.4.3 and earlier, the runtime started with such a name and kept only one of the two components.
 
 ## `views` {#views}
 
@@ -304,42 +304,16 @@ views:
 
 ## `workers`
 
-A Spicepod can contain one or more [workers](spicepod/workers) defining configurable units of compute.
-
-**Example**
+[Workers](./workers.md) schedule SQL queries and prompts. On Spice v2.5 or later, set `model` to a chat model or [route](../../features/large-language-models/model-routing.md).
 
 ```yaml
 workers:
-  - name: round-robin
-    description: |
-      Distributes requests between 'llama3_2' and 'gpt4_1' models in a round-robin fashion.
-    load_balance:
-      routing:
-        - from: llama3_2
-        - from: gpt4_1
-  - name: fallback
-    description: |
-      Attempts 'gpt4_1' first, then 'llama3_2', then 'anth_haiku' if previous models fail.
-    load_balance:
-      routing:
-        - from: llama3_2
-          order: 2
-        - from: gpt4_1
-          order: 1
-        - from: anth_haiku
-          order: 3
-  - name: weighted
-    description: |
-      Routes 80% of traffic to 'llama3_2'.
-    load_balance:
-      routing:
-        - from: llama3_2
-          weight: 4
-        - from: gpt4_1
-          weight: 1
+  - name: daily_tip
+    model: chat
+    cron: '0 8 * * *'
+    params:
+      prompt: Suggest one way to reduce query latency.
 ```
-
-For a complete specification of worker configuration, see the [Workers Reference](spicepod/workers).
 
 ## `tools`
 
