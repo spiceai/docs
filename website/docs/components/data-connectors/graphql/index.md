@@ -389,13 +389,29 @@ The connector infers each column's Apache Arrow type from the JSON values in the
 
 Because the type comes from the values, a column can be typed differently than its GraphQL field:
 
-- A field whose values are all whole numbers when the dataset loads is typed `Int64`, even when its GraphQL type is `Float`. Some servers serialize `2.0` as `2`. A fractional value the endpoint returns later is truncated: `2.5` is read as `2`, without an error ([spiceai/spiceai#17767](https://github.com/spiceai/spiceai/issues/17767)).
-- A field that is `null` in every row when the dataset loads is typed `Null`. Once the endpoint returns a value for it, queries on the dataset fail with `whilst decoding field '<field>': expected null got ...` ([spiceai/spiceai#17767](https://github.com/spiceai/spiceai/issues/17767)).
+- A field whose values are all whole numbers when the dataset loads is typed `Int64`, even when its GraphQL type is `Float`. Some servers serialize `2.0` as `2`. If the endpoint later returns a fractional value, queries on the dataset fail with `whilst decoding field '<field>': failed to parse 2.5 as Int64`. Declare the column as `Float64` to read it.
+- A field that is `null` in every row when the dataset loads is typed `Null`. Once the endpoint returns a value for it, queries on the dataset fail with `whilst decoding field '<field>': expected null got ...`. Declare the column's type to read it.
 - A field that holds both whole and fractional numbers is typed `Float64`.
 - A JSON number outside the 64-bit integer range, or with more digits than a 64-bit float holds, loses precision: `18446744073709551615` is read as `1.8446744073709552e19`. A value the server sends as a string is read as `Utf8` and keeps every digit; cast it in SQL, for example `CAST(amount AS DECIMAL(38, 10))`.
 - A field that is a number in some rows and a string in others, as a custom `JSON` scalar can be, fails the dataset load with `whilst decoding field '<field>': expected string got ...`.
 
-Declaring a column's type with [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype) does not change the type the GraphQL connector reads. Restarting Spice after the endpoint returns representative values for every selected field infers the types again.
+To set the type of a column whose values at load do not show it, declare it with [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype):
+
+```yaml
+datasets:
+  - from: graphql:https://example.com/graphql
+    name: products
+    params:
+      json_pointer: /data/products
+      graphql_query: 'query { products { id price note } }'
+    columns:
+      - name: price # whole numbers at load
+        type: Float64
+      - name: note # null at load
+        type: Utf8
+```
+
+A declared type applies only where it widens the inferred one: a field that was `null` in every row takes its declared type, and whole numbers declared as `Float64` are read as `Float64`. In every other case the column keeps its inferred type, for example whole numbers declared as a decimal. Restarting Spice after the endpoint returns representative values for every selected field also infers the types again.
 
 Date and time scalars are usually serialized as ISO 8601 strings and read as `Utf8`. Cast them to timestamps in SQL:
 
