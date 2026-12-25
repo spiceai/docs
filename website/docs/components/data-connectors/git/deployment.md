@@ -87,8 +87,13 @@ With `disable_on_permanent_error: true`, rotating a token or fixing a key takes 
 ## Capacity and Sizing
 
 - **Disk**: the full repository history in the cache path, plus the working tree. With `enable_lfs: true`, add the LFS objects of the resolved commit.
-- **Memory**: a scan holds every row it returns in memory before the query reads it. With `fetch_content: true`, that includes each file's text, up to `max_files` files of up to `max_file_bytes` each. The defaults (5,000 files of up to 512 KiB) bound the content of one scan at about 2.5 GiB. The caps (50,000 files of up to 5 MiB) bound it at about 250 GiB. Narrow `include` to the files you query, and keep `max_files` and `max_file_bytes` near what the repository needs.
-- **CPU and scan time**: computing `created_at` and `updated_at` walks the reference's commit history once for each returned file. A scan of many files in a repository with a long history takes much longer than the fetch. Acceleration keeps that cost off the query path.
+- **Memory**: a scan streams its rows in batches. With `fetch_content: true`, a batch ends once it holds 8 MiB of file text, so reading a large repository does not hold all of it in memory. These cases hold more:
+  - With `enable_lfs: true`, a scan holds every row it returns, file text included, before the query reads it.
+  - A query step that gathers rows, such as a sort or a filter that Spice applies after the scan, holds the text of the rows it gathers. Select `content` only where the query needs it.
+  - An in-memory acceleration that includes `content` holds the text of every file.
+
+  In these cases, narrow `include` to the files you query, and keep `max_files` and `max_file_bytes` near what the repository needs. With the defaults, one dataset returns at most 5,000 files of up to 512 KiB each, about 2.5 GiB of text.
+- **CPU and scan time**: a query that reads `created_at` or `updated_at` walks the reference's commit history once for each returned file. Such a scan of many files in a repository with a long history takes much longer than the fetch. Acceleration keeps that cost off the query path.
 - **Row limit**: `max_files` stops the tree walk silently. If a dataset should return every matching file, check that its row count is below `max_files`.
 
 ## Observability
