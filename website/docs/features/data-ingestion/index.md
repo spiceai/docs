@@ -573,12 +573,13 @@ GROUP BY function
 ORDER BY cpu_seconds DESC
 LIMIT 20;
 
--- Hottest stacks of one service
-SELECT stack_id, min(stack) AS stack, sum(value) AS total
+-- Stacks that used the most CPU in one service
+SELECT stack_id, min(stack) AS stack, sum(value) AS cpu_nanoseconds
 FROM otel_profiles
 WHERE service_name = 'checkout'
+  AND sample_type = 'cpu' AND sample_unit = 'nanoseconds'
 GROUP BY stack_id
-ORDER BY total DESC
+ORDER BY cpu_nanoseconds DESC
 LIMIT 10;
 ```
 
