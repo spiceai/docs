@@ -34,7 +34,16 @@ GRANT SELECT ON sales.* TO 'spice_reader'@'%';
 
 A grant on `sales.*` covers tables created later. To expose only some tables, grant each one instead, for example `GRANT SELECT ON sales.orders TO 'spice_reader'@'%'`: the catalog lists only the tables the account can see.
 
-When a grant is revoked, MySQL refuses the next query on that table with `ERROR 1142`, and the table leaves the catalog at the next refresh. A result that Spice has already [cached](../../../features/caching/index.md) is still returned until it expires, which is after 1 second by default. With a longer `item_ttl`, restart Spice when access must end at once.
+Replace `'%'` with the hosts or address range that Spice connects from.
+
+### Revoking Access
+
+After revoking a grant, restart every Spice instance. A revoked grant does not always take effect at once:
+
+- **A grant on one table**: MySQL refuses the next query on that table with `ERROR 1142`, and the table leaves the catalog at the next refresh.
+- **A grant on the database that `mysql_db` names**: connections that are already open can keep reading it until Spice replaces them, by default within about 6 minutes. The refresh fails in the meantime, so the tables stay listed. MySQL describes this in [When Privilege Changes Take Effect](https://dev.mysql.com/doc/refman/8.4/en/privilege-changes.html).
+
+A result that Spice has already [cached](../../../features/caching/index.md) is also returned until it expires, which is after 1 second by default. A restart closes the connections and clears the cached results.
 
 ### Spicepod
 
@@ -71,7 +80,7 @@ Without `RETAIN CURRENT PASSWORD`, connections that are already open keep workin
 
 ### Connections
 
-Each catalog opens up to **101** connections per Spice instance: 100 for queries, and one for the refresh. After a burst, up to 10 query connections stay open while idle. The [dataset parameters](../../data-connectors/mysql/deployment.md#connection-pool-sizing) `mysql_pool_min` and `mysql_pool_max` do not apply to a catalog, which ignores them with a warning.
+By default, each catalog opens up to **101** connections per Spice instance: 100 for queries, and one for the refresh. After a burst, up to 10 query connections stay open while idle. The [dataset parameters](../../data-connectors/mysql/deployment.md#connection-pool-sizing) `mysql_pool_min` and `mysql_pool_max` do not apply to a catalog, which ignores them with a warning. A `mysql_connection_string` can set its own `pool_min` and `pool_max`, which replace the 10 and the 100; the numbers here are for the individual parameters this guide uses.
 
 A query that finds all 100 connections busy waits for one, with no time limit.
 
@@ -146,7 +155,7 @@ SELECT command, COUNT(*) FROM information_schema.processlist WHERE user = 'spice
 | ------- | ------------ | ---------- |
 | `ERROR 1226`, `max_user_connections` | The account is at its connection limit. | Raise `MAX_USER_CONNECTIONS`, or run fewer queries at once. |
 | `ERROR 1045`, `Access denied for user` | The password changed after Spice started, or is wrong. | Update the secret and restart Spice. See [Password Rotation](#password-rotation). |
-| `ERROR 1142`, `SELECT command denied` | The grant was revoked after the last refresh. | Grant `SELECT` again, or stop querying the table. |
+| `ERROR 1142`, `SELECT command denied` | The grant was revoked after the last refresh. | Grant `SELECT` again, or stop querying the table. See [Revoking Access](#revoking-access). |
 | `ERROR 3024`, `maximum statement execution time exceeded` | The query ran longer than `max_execution_time`. | Filter the query, accelerate the table, or raise the limit. |
 | A table is missing | The account cannot see it, the patterns do not select it, Spice could not read its columns, or the next refresh has not run. | Check `SHOW GRANTS FOR 'spice_reader'@'%';`, then the patterns, then the log for a warning that names the table, then wait a minute. |
 
