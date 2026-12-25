@@ -96,13 +96,15 @@ To send fewer queries to MySQL, [accelerate](../../../features/data-acceleration
 
 ### Refresh Load
 
-Each instance reads the catalog again 60 seconds after the previous refresh finishes. A refresh runs these statements, one after another:
+Each instance reads the catalog again 60 seconds after the previous refresh finishes. A refresh reads the metadata with these statements, one after another:
 
 - one to list databases,
 - two for each database the account can see, whether or not `include` matches it, and
 - one `SHOW COLUMNS` for each table and view that `include` and `exclude` select.
 
-A catalog on one database with 100 tables runs 103 statements per refresh. The system databases `information_schema`, `mysql`, `performance_schema`, and `sys` add none.
+A catalog on one database with 100 tables runs 103 of these statements per refresh. The system databases `information_schema`, `mysql`, `performance_schema`, and `sys` add none.
+
+Spice also opens a new connection for each of the first two kinds, and sends short session statements, such as `SET time_zone`, each time it opens or reuses a connection. Count them when sizing by statement rate: when a catalog with two databases and four selected tables loaded, MySQL logged 9 metadata statements, 27 session statements, and 5 connections opened and closed.
 
 `include` lowers the number of `SHOW COLUMNS` statements. To avoid the statements for databases the catalog does not need, do not grant the account access to them.
 
