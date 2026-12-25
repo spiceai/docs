@@ -34,7 +34,7 @@ Back up the metadata database together with the data files. The Parquet files al
 
 Spice's Docker images include the DuckDB library. For any other installation, see [Requirements](./index.md#requirements).
 
-DuckDB downloads the `icu`, `ducklake`, and `httpfs` extensions from `extensions.duckdb.org` when Spice first opens a lake, and the `postgres` extension when the metadata is in PostgreSQL. It stores them in `~/.duckdb/extensions/<DuckDB version>/<platform>/`. On a host without internet access, or to keep a restart from depending on the download, put the extensions for the installed DuckDB version in that directory beforehand, for example in the container image. Spice then loads them without a network connection.
+DuckDB downloads the `icu`, `ducklake`, and `httpfs` extensions from `extensions.duckdb.org` when Spice first opens a lake, the `postgres` extension when the metadata is in PostgreSQL, and the `aws` extension when `ducklake_aws_region` or `ducklake_aws_endpoint` is set without an access key. It stores them in `~/.duckdb/extensions/<DuckDB version>/<platform>/`. On a host without internet access, or to keep a restart from depending on the download, put the extensions for the installed DuckDB version in that directory beforehand, for example in the container image. Spice then loads them without a network connection.
 
 ## Credentials
 
