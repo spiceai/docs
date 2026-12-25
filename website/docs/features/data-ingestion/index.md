@@ -506,6 +506,84 @@ FROM otel_logs l JOIN otel_traces t ON l.trace_id = t.trace_id AND l.span_id = t
 WHERE t.duration_ns > 1e9;
 ```
 
+### Profiles
+
+Spice stores OpenTelemetry profiles ([OTLP Profiles](https://github.com/open-telemetry/opentelemetry-proto/tree/main/opentelemetry/proto/profiles/v1development), development version 1) in one table, a row per sample observation. Add a dataset with `from: otlp:profiles`:
+
+```yaml
+datasets:
+  - from: otlp:profiles
+    name: otel_profiles
+    access: read_write
+    time_column: timestamp
+    time_format: timestamptz
+    acceleration:
+      enabled: true
+      engine: cayenne
+      mode: file
+      refresh_mode: append
+```
+
+Profiles are received as logs are, and an export needs write access the same way. An export with no writable `from: otlp:profiles` dataset gets `UNIMPLEMENTED` (HTTP `501`):
+
+- **OTLP/gRPC**: `opentelemetry.proto.collector.profiles.v1development.ProfilesService/Export` on the Flight port (default `127.0.0.1:50051`).
+- **OTLP/HTTP**: `POST /v1development/profiles` on the HTTP port (default `127.0.0.1:8090`), with a protobuf or JSON body, optionally gzip-compressed.
+
+An export declares its development version in the `OTLP-Profiles-Development-Version` header (gRPC metadata `otlp-profiles-development-version`), and an export without it is read as version 1. An export that declares another version, more than one value, or a value that is not a positive integer without leading zeros is refused before it is decoded, with HTTP `400` or gRPC `INVALID_ARGUMENT`.
+
+A profile is stored whole or not at all. A profile is rejected when it refers to a dictionary entry its export does not hold, has a sample with neither values nor timestamps (or different numbers of each), has a stack deeper than 4,096 frames, has a time after 2262-04-11T23:47:16Z, which no nanosecond timestamp can hold, or has a duration longer than a signed 64-bit count of nanoseconds holds. The export's other profiles are stored, and the response reports the rejected profiles as a partial success in `rejected_profiles`. When every profile of an export is rejected, the export gets HTTP `400`. Like logs and spans, samples are not deduplicated: delivery is at least once, so a retried export is stored again.
+
+The `otlp_profile_samples_written` metric counts the sample observations written to each profiles dataset, labeled by `dataset`.
+
+#### Profiles schema
+
+OTLP records a sample as one total, as one value per timestamp, or as timestamps without values. Each observation is one row, so `sum(value)` over a sample's rows is its total whatever shape the sender used. A timestamp without a value is an observation of value `1`.
+
+| Column | Type | Description |
+| ------ | ---- | ----------- |
+| `timestamp` | `Timestamp(ns, UTC)` | When the sample was observed. A sample without timestamps takes its profile's start time, and one whose profile has none takes the time Spice received it. |
+| `value` | `Int64` | The observation, in `sample_type` and `sample_unit`. |
+| `sample_type`, `sample_unit` | `Utf8` | The profile's sample type and unit, such as `cpu` and `nanoseconds`. |
+| `function` | `Utf8` | The function of the leaf frame. `NULL` when the stack has no frame or the leaf has no function name. |
+| `stack` | `Utf8` | The stack as a JSON array of frames, leaf first. Each frame holds only the keys it has a value for, among `function`, `system_name`, `file`, `line`, `column`, `start_line`, `inlined`, `address`, `attributes`, and `mapping`. |
+| `stack_id` | `Utf8` | 32 lowercase hexadecimal digits that equal stacks share. Group by it to aggregate by stack without reading `stack`. |
+| `attributes` | `Utf8` | The sample's attributes, as a JSON object. |
+| `trace_id`, `span_id` | `Utf8` | The span the sample is linked to, in lowercase hex. `NULL` without a link, or when the id is all zero. |
+| `profile_id` | `Utf8` | The profile's id, in lowercase hex. `NULL` when absent or all zero. |
+| `profile_timestamp` | `Timestamp(ns, UTC)` | When the profile started. |
+| `profile_duration_ns` | `Int64` | The profile's duration in nanoseconds. |
+| `period_type`, `period_unit`, `period` | `Utf8`, `Utf8`, `Int64` | The profile's sampling period. `period` is `NULL` when it is `0`. |
+| `profile_attributes` | `Utf8` | The profile's attributes, as a JSON object. |
+| `dropped_attributes_count` | `UInt32` | As sent. |
+| `original_payload_format` | `Utf8` | The format of the original profile, such as `pprof`. `NULL` when empty. |
+| `service_name` | `Utf8` | The `service.name` resource attribute. |
+| `resource_attributes`, `scope_attributes` | `Utf8` | JSON objects. |
+| `resource_schema_url`, `scope_schema_url` | `Utf8` | `NULL` when empty. |
+| `scope_name`, `scope_version` | `Utf8` | The instrumentation scope. `NULL` when empty. |
+
+#### Querying profiles
+
+```sql
+-- Functions that used the most CPU in the last hour
+SELECT function, sum(value) / 1e9 AS cpu_seconds
+FROM otel_profiles
+WHERE sample_type = 'cpu' AND sample_unit = 'nanoseconds'
+  AND timestamp > now() - INTERVAL '1 hour'
+GROUP BY function
+ORDER BY cpu_seconds DESC
+LIMIT 20;
+
+-- Hottest stacks of one service
+SELECT stack_id, min(stack) AS stack, sum(value) AS total
+FROM otel_profiles
+WHERE service_name = 'checkout'
+GROUP BY stack_id
+ORDER BY total DESC
+LIMIT 10;
+```
+
+v2.5.0-rc.1 and earlier have no profiles store.
+
 ## Benefits
 
 Spice.ai OSS includes built-in data ingestion support for collecting the latest data from edge nodes for use in subsequent queries. This feature eliminates the need for additional ETL pipelines and improves the speed of the feedback loop.
