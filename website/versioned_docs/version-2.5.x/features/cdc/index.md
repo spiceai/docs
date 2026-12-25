@@ -23,6 +23,10 @@ When configuring datasets to be accelerated with CDC, ensure that the [data conn
 
 The startup time for CDC-accelerated datasets may be longer than for non-CDC-accelerated datasets due to the initial synchronization.
 
+When the embedding model of a dataset with [column embeddings](../search/index.md) cannot embed a changed row from PostgreSQL or MySQL replication, Spice applies no later change to that dataset, so no change is lost. The log says `Changes stream for <dataset> stopped`, with the model's error, and queries keep returning the rows applied before it. Fix the model, then restart Spice: the dataset continues from the last change it applied. A model error that Spice retries, such as an HTTP `500`, stops the dataset only after the retries run out, about four minutes for an OpenAI-compatible model.
+
+While a PostgreSQL dataset is stopped, its replication slot makes the source keep its write-ahead log, which takes disk space there until Spice restarts.
+
 When a change from Debezium, Kafka, DynamoDB, MySQL replication, or PostgreSQL replication fails to decode, the error describes the failure, such as the column and the kind of failure, without the values of the change, so a source row's contents do not reach the log.
 
 :::tip

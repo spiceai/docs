@@ -23,6 +23,14 @@ When configuring datasets to be accelerated with CDC, ensure that the [data conn
 
 The startup time for CDC-accelerated datasets may be longer than for non-CDC-accelerated datasets due to the initial synchronization.
 
+:::warning Changes whose embedding fails are lost
+
+When the embedding model of a dataset with [column embeddings](../search/index.md) cannot embed a changed row from PostgreSQL or MySQL replication, Spice skips that batch of changes and applies the ones after it. The dataset then differs from its source. The log says `Changes stream error for <dataset>: Arrow error: Failed to create embedding`, with the model's error. On MySQL the change arrives after Spice restarts. On PostgreSQL it does not.
+
+To recover on PostgreSQL, stop Spice, delete the `.spice` directory that holds its acceleration files, and start Spice again. Every dataset accelerated there then reads its whole table from the source. In v2.5 and later, the dataset stops at the change instead and continues from it after a restart.
+
+:::
+
 When a change from Debezium, Kafka, DynamoDB, MySQL replication, or PostgreSQL replication fails to decode, the error describes the failure, such as the column and the kind of failure, without the values of the change, so a source row's contents do not reach the log.
 
 :::tip
