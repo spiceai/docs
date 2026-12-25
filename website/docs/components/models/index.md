@@ -165,6 +165,14 @@ The node at `node_rank` _r_ serves its GPU on port `12345` plus _r_, at its own 
 Model '<name>' is split across nodes over connections that are neither authenticated nor encrypted, so it loads only when spiced runs with `--allow-insecure-connections`. Start spiced with `--allow-insecure-connections` on every node in `nodes`, and only on a trusted private network: any host that reaches a node's GPU server can use that GPU.
 ```
 
+These parameters are for `spiced` instances that run outside a [distributed query cluster](../../features/distributed-query/index.md). In cluster mode, the scheduler decides which executors hold a local GGUF model and assigns their ranks, so a model that sets `distributed_backend`, `node_rank`, `nodes`, or `head_url` fails to load without a retry:
+
+```text
+Model '<name>' sets params.node_rank, but spiced is running in cluster mode, where the scheduler assigns ranks. Remove distributed_backend, node_rank, nodes, and head_url from '<name>'.
+```
+
+In v2.5.0-rc.1 and earlier, cluster mode does not refuse these parameters.
+
 ### Multi-Token Prediction Draft Heads
 
 A multi-token prediction (MTP) draft head proposes the next tokens, and one forward pass of the model verifies them, so the model decodes more tokens per pass. Spice finds the draft head without configuration:

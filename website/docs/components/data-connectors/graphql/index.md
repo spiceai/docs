@@ -158,6 +158,14 @@ The `graphql_query` must include the `pageInfo` field as per [spec](https://rela
 
 The query must have the correct pagination arguments in the associated paginated field.
 
+When a page reports that more rows follow (`hasNextPage` or `hasPreviousPage` is `true`) but its cursor is null, empty, absent, not a string, or the same cursor the page was requested with, the query or refresh fails instead of returning the rows read so far. The rows of a page that repeats its cursor are not used, because the endpoint may have sent the same page again. A query whose `LIMIT` the rows already read satisfy still returns them. The error names the dataset and the problem, for example:
+
+```text
+Failed to read every row of dataset 'stargazers' (graphql): after 200 rows the endpoint reported that more follow, but returned the cursor it had just been sent. Check the `pageInfo` the endpoint returns for this query. See: https://spiceai.org/docs/components/data-connectors/graphql
+```
+
+In v2.5.0-rc.1 and earlier, such a page ended the scan, and the query returned part of the rows with only a warning in the log.
+
 ### Example
 
 **Forward Pagination:**

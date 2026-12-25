@@ -302,7 +302,7 @@ The following values are supported:
 - `fail` - Set the dataset to an error status with an actionable message when the projected source schema diverges from the registered schema. Self-heals if the source reverts.
 - `append_new_columns` - Adopt new nullable source columns in place; type changes and relaxed/tightened nullability are treated as `block` (the dataset keeps serving on the old schema) and a warning is logged.
 - `sync_all_columns` - Adopt the full set of lossless, widening changes in place: new nullable columns, widened column types (for example `Int32`→`Int64`, an increase in decimal precision, or `Utf8`→`LargeUtf8`), and relaxed nullability. Non-widening changes (column removals, narrowing type changes) remain `block`-equivalent and are warned.
-- `drop_and_recreate` - Everything `sync_all_columns` does (adopt lossless widening changes in place), and additionally **recreate** the accelerated table for changes that cannot be applied in place — column removals, narrowing or otherwise incompatible type changes, and new non-nullable columns. Recreation is **destructive**: the accelerated data is dropped and rebuilt from the source, so it is only performed with `refresh_mode: full` (a full refresh re-fetches every row). With `refresh_mode: append` or `changes`, an incompatible change is rejected and the existing table is preserved (recreating would drop rows that cannot be re-fetched). Supported on the `cayenne` engine.
+- `drop_and_recreate` - Everything `sync_all_columns` does (adopt lossless widening changes in place), and additionally **recreate** the accelerated table for changes that cannot be applied in place — column removals, narrowing or otherwise incompatible type changes, and new non-nullable columns. Recreation is **destructive**: the accelerated data is dropped and rebuilt from the source, so it is only performed with `refresh_mode: full` (a full refresh re-fetches every row). With `refresh_mode: append` or `changes`, an incompatible change is rejected and the existing table is preserved (recreating would drop rows that cannot be re-fetched). Supported on the `cayenne` engine. With `refresh_mode: full`, a column that keeps its kind of type but changes its fixed-size list length (such as an embedding's vector size), decimal precision or scale, or timestamp unit or time zone also counts as a schema change, and the table is recreated when the change is not applied in place. In v2.5.0-rc.1 and earlier, those changes were not detected, and the table kept its old column types and values.
 
 ```yaml
 datasets:
@@ -329,7 +329,8 @@ cannot be widened in place.
 For column removals or narrowing, `on_schema_change: drop_and_recreate` with `refresh_mode: full`
 recreates the table from the source. [`mode: file_update`](#accelerationmode) drops and recreates
 the accelerated table on an incompatible schema change; a streaming dataset only when it has a schema checkpoint,
-which it writes when it creates or loads an acceleration [snapshot](../../features/data-acceleration/snapshots).
+which it writes when it creates or loads an acceleration [snapshot](../../features/data-acceleration/snapshots). With `refresh_mode: full`,
+both also treat a changed list length, decimal precision or scale, or timestamp unit or time zone as a schema change.
 
 :::
 

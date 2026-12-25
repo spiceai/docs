@@ -80,12 +80,14 @@ When the catalog service limits request rates, multiply the refresh requests by 
 
 | Situation                                      | What Spice does                                                                                                                                                       |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The catalog service refuses connections, or rejects the credential, at startup | Logs an error and retries until the catalog loads. `/v1/ready` returns `503` until then, and `/health` returns `200`.                       |
+| The catalog service refuses connections, or rejects the credential, at startup | Logs an error and retries until the catalog loads. Each failed attempt sets `catalog_load_state` to `3` (Error) and adds one to `catalog_load_errors`. `/v1/ready` returns `503` until the catalog loads, `/v1/ready?allow_unhealthy=true` does not wait for it, and `/health` returns `200`. |
 | The catalog service refuses connections later  | Queries on the catalog's tables fail at once with `Failed to execute http request`. The tables stay listed, and each refresh logs an error that starts with `Failed to refresh catalog`. |
 | The object store refuses connections later     | A query retries its reads, then fails after about 7 seconds.                                                                                                          |
 | The service comes back                         | Queries work again without restarting Spice. Tables added or dropped during the outage are picked up at the next refresh.                                           |
 
 After the catalog has loaded, an outage changes neither `/v1/ready` nor `catalog_load_state`: both keep reporting that the catalog is ready. Detect an outage from query failures and the refresh error, as described in [Monitoring](#monitoring).
+
+In v2.5.0-rc.1 and earlier, a catalog that cannot reach the catalog service at startup keeps `catalog_load_state` at `0` (Initializing) and `catalog_load_errors` at `0` while it retries, and `/v1/ready?allow_unhealthy=true` returns `503` until it loads.
 
 ### When the Catalog Service Stops Answering
 
