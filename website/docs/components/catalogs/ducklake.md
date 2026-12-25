@@ -14,7 +14,7 @@ tags:
 
 Connect to a [DuckLake](https://ducklake.select/) catalog for federated SQL query. DuckLake is an open lakehouse format that stores metadata in a SQLite-compatible database (or PostgreSQL) and data in Parquet files, providing lakehouse-style operations without a separate metadata service.
 
-For connecting to individual DuckLake tables, see the [DuckLake Data Connector documentation](../data-connectors/ducklake).
+For connecting to individual DuckLake tables, see the [DuckLake Data Connector documentation](../data-connectors/ducklake/index.md). To run either connector in production, see the [Deployment Guide](../data-connectors/ducklake/deployment.md).
 
 ## Requirements
 
@@ -105,11 +105,9 @@ Spice pins the DuckDB session backing this catalog to `SET TimeZone = 'UTC'`, so
 
 ### AWS S3
 
-When no explicit S3 credentials are configured, DuckDB falls back to its built-in credential chain provider:
+With no `ducklake_aws_*` parameter set, DuckDB reads S3 credentials only from the environment variables `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN`, and the region from `AWS_REGION`.
 
-1. Environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`)
-2. Shared credentials file (`~/.aws/credentials`)
-3. IAM instance profiles (on EC2/ECS)
+To use a shared credentials file (`~/.aws/credentials`) or an IAM role, set `ducklake_aws_region`, and no access key. DuckDB then looks for credentials in the environment variables, the shared credentials file, and the IAM role of the host, in turn.
 
 To provide explicit S3 credentials, use the `ducklake_aws_*` parameters:
 
@@ -211,6 +209,10 @@ catalogs:
 INSERT INTO my_lakehouse.main.customers (id, name, email)
 VALUES (1, 'Acme Corp', 'info@acme.com');
 ```
+
+:::danger[Give a local metadata file one writer]
+When the metadata is a local file, write to the lake through this catalog only. A second catalog or a [dataset](../data-connectors/ducklake/index.md) that also writes to the file corrupts it. See the [Deployment Guide](../data-connectors/ducklake/deployment.md#choose-a-metadata-database).
+:::
 
 ## Secrets
 

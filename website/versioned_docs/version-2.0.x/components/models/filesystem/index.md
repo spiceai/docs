@@ -13,7 +13,7 @@ models:
     name: llama3
 ```
 
-Supported formats include GGUF, GGML, and SafeTensor for large language models (LLMs) and ONNX for traditional machine learning (ML) models.
+Supported formats include GGUF and SafeTensor for large language models (LLMs) and ONNX for traditional machine learning (ML) models.
 
 ## Configuration
 
@@ -54,18 +54,6 @@ The `files` field specifies additional files required by the model, such as toke
 ```
 
 ## Examples
-
-### Loading a GGML Model
-
-```yaml
-models:
-  - from: file://absolute/path/to/my/model.ggml
-    name: local_ggml_model
-    files:
-      - path: models/llms/ggml/tokenizer.json
-      - path: models/llms/ggml/tokenizer_config.json
-      - path: models/llms/ggml/config.json
-```
 
 ### Example: Loading a SafeTensor Model
 

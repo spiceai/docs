@@ -116,11 +116,11 @@ For production Spicepod and Helm reference configurations, see [Read/Write Separ
 
 ### Cache coherency is a refresh policy, not a protocol
 
-Sidecars pull from the cluster on a configurable interval using append or full refresh. They do **not** participate in a distributed invalidation protocol. A pull-based model with explicit refresh intervals makes staleness bounded, predictable, and debuggable.
+Sidecars pull from the cluster with `refresh_mode: full` on a `refresh_check_interval`, or subscribe to its append stream with `refresh_mode: append`. The cluster forwards appends only for an acceleration with no primary key or unique constraint, and only from `refresh_mode: append` refreshes, so a sidecar dataset over a cluster dataset with a `primary_key` or `refresh_mode: changes` receives the initial snapshot and then no updates. Use `refresh_mode: full` with a `refresh_check_interval` for such a dataset (see [Spice.ai Data Connector](../../components/data-connectors/spiceai/deployment)). Sidecars do **not** participate in a distributed invalidation protocol. A pull-based model with explicit refresh intervals makes staleness bounded, predictable, and debuggable.
 
-For workloads that need sub-second freshness, the cluster consumes [CDC streams](../../features/cdc) (Postgres logical replication, DynamoDB Streams, Debezium, Kafka) once, and the sidecars pull the resulting accelerated dataset on a short interval. That gives near-real-time propagation without a fleet-wide invalidation bus.
+For workloads that need sub-second freshness, the cluster consumes [CDC streams](../../features/cdc) (Postgres logical replication, DynamoDB Streams, Debezium, Kafka) once, and the sidecars pull the resulting accelerated dataset with a full refresh on a short interval. That gives near-real-time propagation without a fleet-wide invalidation bus.
 
-If the cluster is temporarily unavailable — a rolling upgrade, a network blip, a zone event — sidecars keep serving cached data and their accelerated working sets. Refreshes pause and resume when connectivity returns. The blast radius of a cluster incident is slightly staler data, not application downtime.
+If the cluster is temporarily unavailable — a rolling upgrade, a network blip, a zone event — sidecars keep serving cached data and their accelerated working sets. A scheduled full refresh that fails while the cluster is unreachable leaves the previous data in place, and later refreshes run once it returns. An append-stream subscription resubscribes at most 10 times in a row and then stops resubscribing. The blast radius of a cluster incident is slightly staler data, not application downtime.
 
 ## Example Spicepods
 
@@ -188,7 +188,7 @@ datasets:
       enabled: true
       engine: cayenne
       mode: file
-      refresh_mode: append
+      refresh_mode: full # the cluster's orders has a primary key, so it forwards no appends
       refresh_check_interval: 10s
 
   - from: spice.ai/<your-org>/<your-app>/datasets/events

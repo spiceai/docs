@@ -158,6 +158,14 @@ The `graphql_query` must include the `pageInfo` field as per [spec](https://rela
 
 The query must have the correct pagination arguments in the associated paginated field.
 
+When a page reports that more rows follow (`hasNextPage` or `hasPreviousPage` is `true`) but its cursor is null, empty, absent, not a string, or the same cursor the page was requested with, the query or refresh fails instead of returning the rows read so far. The rows of a page that repeats its cursor are not used, because the endpoint may have sent the same page again. A query whose `LIMIT` the rows already read satisfy still returns them. The error names the dataset and the problem, for example:
+
+```text
+Failed to read every row of dataset 'stargazers' (graphql): after 200 rows the endpoint reported that more follow, but returned the cursor it had just been sent. Check the `pageInfo` the endpoint returns for this query. See: https://spiceai.org/docs/components/data-connectors/graphql
+```
+
+In v2.5.0-rc.1 and earlier, such a page ended the scan, and the query returned part of the rows with only a warning in the log.
+
 ### Example
 
 **Forward Pagination:**
@@ -371,6 +379,52 @@ params:
         }
       }
     }
+```
+
+## Types
+
+The connector infers each column's Apache Arrow type from the JSON values in the response it receives when the dataset loads, not from the endpoint's GraphQL schema. The inferred types stay fixed until the dataset loads again.
+
+| GraphQL type                                 | JSON value in the response         | Arrow type                                   |
+| -------------------------------------------- | ---------------------------------- | -------------------------------------------- |
+| `Int`                                        | Number with no fraction            | `Int64`                                      |
+| `Float`                                      | Number with a fraction             | `Float64`                                    |
+| `String`, `ID`, enum                         | String                             | `Utf8`                                       |
+| `Boolean`                                    | `true` or `false`                  | `Boolean`                                    |
+| List, for example `[Int]`                    | Array                              | `List` of the element type                   |
+| Object                                       | Object                             | `Struct` with one field per selected field   |
+| Custom scalar, for example `DateTime`        | As the server serializes it        | The type of that JSON value, from this table |
+
+Because the type comes from the values, a column can be typed differently than its GraphQL field:
+
+- A field whose values are all whole numbers when the dataset loads is typed `Int64`, even when its GraphQL type is `Float`. Some servers serialize `2.0` as `2`. If the endpoint later returns a fractional value, queries on the dataset fail with `whilst decoding field '<field>': failed to parse 2.5 as Int64`. Declare the column as `Float64` to read it.
+- A field that is `null` in every row when the dataset loads is typed `Null`. Once the endpoint returns a value for it, queries on the dataset fail with `whilst decoding field '<field>': expected null got ...`. Declare the column's type to read it.
+- A field that holds both whole and fractional numbers is typed `Float64`.
+- A JSON number outside the 64-bit integer range, or with more digits than a 64-bit float holds, loses precision: `18446744073709551615` is read as `1.8446744073709552e19`. A value the server sends as a string is read as `Utf8` and keeps every digit; cast it in SQL, for example `CAST(amount AS DECIMAL(38, 10))`.
+- A field that is a number in some rows and a string in others, as a custom `JSON` scalar can be, fails the dataset load with `whilst decoding field '<field>': expected string got ...`.
+
+To set the type of a column whose values at load do not show it, declare it with [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype):
+
+```yaml
+datasets:
+  - from: graphql:https://example.com/graphql
+    name: products
+    params:
+      json_pointer: /data/products
+      graphql_query: 'query { products { id price note } }'
+    columns:
+      - name: price # whole numbers at load
+        type: Float64
+      - name: note # null at load
+        type: Utf8
+```
+
+A declared type applies only where it widens the inferred one: a field that was `null` in every row takes its declared type, and whole numbers declared as `Float64` are read as `Float64`. In every other case the column keeps its inferred type, for example whole numbers declared as a decimal. Restarting Spice after the endpoint returns representative values for every selected field also infers the types again.
+
+Date and time scalars are usually serialized as ISO 8601 strings and read as `Utf8`. Cast them to timestamps in SQL:
+
+```sql
+SELECT CAST(created_at AS TIMESTAMP) AS created_at FROM my_dataset;
 ```
 
 ## Cookbook

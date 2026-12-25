@@ -1,0 +1,70 @@
+---
+id: mcp-stream
+title: "Open an MCP server-to-client SSE stream"
+description: "Legacy-era only (`2025-11-25` and earlier). Open a long-lived server-to-client SSE stream for an MCP session created via `POST /v1/mcp`. `2026-07-28` clients do not use GET; they POST `subscriptions/listen` instead. The `Mcp-Session-Id` header must identify an existing legacy session."
+sidebar_label: "Open an MCP server-to-client SSE stream"
+hide_title: true
+hide_table_of_contents: true
+api: eJztVc1u3EYMfhViTnYhadfbOE23pyBwUwMNbMDOyTGsscRdER7NyENq7c1igT5En7BPUlA/63WcIIf20ENPEmaG5MePH8mNEbtkM78yddGY68SUyEWkRih4Mze/49IW6xSjheDdGg7y2XR2nB4dpbPjHKwvAW10hPEwg7MGPVhwwS9TRyssgTGuMKYS0sIReoGLixNgiWhrWIQI1sOHd+fAyEzBQxHRCpawIgv5+dnFJUxWR5O6aPIMNO7rdPpTOnuTQ++NoQzgg0DLCO9PLn8BqXANnWHO7e0uD544YkGfA3kWtGUGlxVC/qFo0os+dnpa5lChLTFC3bIAleiFFmvFiI/EQn4JrmNjxJuZxIQGo9UYp6WZK4U3fXomMY2NtkbBqOxujLc1mrl5HtMkhpTmPrL5J+wPTkfghBEiShs9lhA85ORJyDr6jL1lxPuWYn+pZOF9qxXSY2RhIA9SWdklC6dLH/S9Fu5ZNUaTBB4qKiqwEUcrh8xK0xjMzBfWMW6v9Yib4BnZzDdmNp3q53n2e2I5yAUfZYIr9JL2Z/khhMWosBBpSb4TjwqqRma7RM7MNjGvpkcvfX/0tpUqRPqMoxpGrQH6sgk0cEERGfLYeqEaMzXKQQLcIhTBL2jZRnXwbvxXubw9P4U7XEMTw4pUUORhHdoIFw0V2IRy4F/iGh5IKtV9VzTrRsQ/vkT8a4i3VJboB7i/BZadZFVcDBaqwKJdAANgKANy1yPW8wNGhX7AiHsZORcesLxRS84PEwixc5CfdZTuIlDvhvyTaREi7+z7CnCegQKD/OqT+eGTuc6hJLa3Drnz2t0VFRZ3GfQB9l7iY2N9yYrRhcK6LpkSF7Z1wvDXH38CyV5CRYGNAK4wrgdfA3mvvlbuOx8evCaHj00n+y+7PzPbbWJqlCpoKy9Ruh6WyszNIA2TmF5vfUe30WnrijTzyWSHeP5m+vP0ZSfrNZS4QheaWhut97QvnU4LeZqqR4VzreGKNpKsu3i2oZs71P9rvSO/CJqpkDidLENZXoRWtbAqr4SnJ44K9IxqPwymt40tKkxnmYJ/GiLPb7aJ0fR7x7PsOJumrWfRAutdE1hq6/e89jthHPPf3AZfgt6YInhBL/+voO+uIFk3ynQ3IBtnyWslOm1uBv1emdWRScYFryLVs83m1jJ+jG671eP7FmOnrcSsbKSupKq0ZFxOKsGhmcc5/i9V7T+9ur5Kb9eGL3f5yrpWH3e9uxsl708uzXb7Nz2iPQg=
+sidebar_class_name: "get api-method"
+info_path: docs/api/HTTP/runtime
+custom_edit_url: null
+proxy: http://localhost:8090
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Open an MCP server-to-client SSE stream"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/v1/mcp"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Legacy-era only (`2025-11-25` and earlier). Open a long-lived server-to-client SSE stream for an MCP session created via `POST /v1/mcp`. `2026-07-28` clients do not use GET; they POST `subscriptions/listen` instead. The `Mcp-Session-Id` header must identify an existing legacy session.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./mcp-stream.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./mcp-stream.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./mcp-stream.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

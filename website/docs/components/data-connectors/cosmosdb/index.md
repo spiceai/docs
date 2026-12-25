@@ -64,7 +64,7 @@ The connector applies per-account concurrency limits, bounded retries with backo
 | Parameter Name                | Description                                                                                                                                                                                          | Default        |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | `max_concurrent_requests`     | Maximum number of concurrent Cosmos DB requests per account endpoint, shared across all datasets pointing at the same account.                                                                       | `4`            |
-| `http_max_retries`            | Maximum number of retries for transient errors (HTTP 429, 5xx, network) during the schema-inference pass at dataset registration. Retries honor `Retry-After` and `x-ms-retry-after-ms` headers.    | `3`            |
+| `http_max_retries`            | Maximum number of retries for a transient error (HTTP 408, 410, 429, 449, 5xx, or a broken connection), when Spice samples documents at dataset registration and for each page of a scan. Retries honor `Retry-After` and `x-ms-retry-after-ms` headers.    | `3`            |
 | `backoff_method`              | Backoff strategy between retries. `exponential` doubles the delay each attempt (capped at 30s); `fibonacci` follows the Fibonacci sequence (capped at 30s).                                          | `exponential`  |
 | `disable_on_permanent_error`  | When `true`, a permanent error (401/403/404) latches the connector into a disabled state and short-circuits subsequent requests until Spice is restarted.                                            | `true`         |
 
@@ -108,12 +108,12 @@ Cosmos DB has no native schema. At dataset registration the connector runs the c
 | Cosmos / JSON value         | Arrow type   | Notes                                                                                                                                            |
 | --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `"abc"`                     | `Utf8`       |                                                                                                                                                  |
-| Integer (`42`, `-7`)        | `Int64`      | Widens to `Float64` if any sampled document contains a decimal value for the same field.                                                         |
+| Integer (`42`, `-7`)        | `Int64`      | `Float64` if a sampled document holds a decimal value for the same field, or if the column is declared as `Float64`. See [Limitations](#limitations) for decimals outside the sample. |
 | Floating (`3.14`, `1.0e9`)  | `Float64`    |                                                                                                                                                  |
 | `true` / `false`            | `Boolean`    |                                                                                                                                                  |
 | Object `{ ... }`            | `Struct`     | Nested objects are preserved as Arrow structs.                                                                                                   |
 | Array `[ ... ]`             | `List`       | The element type is inferred from the first non-null item; heterogeneous arrays may surface as `Utf8` or require a wider sample to disambiguate. |
-| All-null in sample          | `Null`       | Warn-dropped by default. Set `unsupported_type_action: string` to coerce to `Utf8`, or widen the sample so real values appear.                   |
+| All-null in sample          | `Null`       | Warn-dropped by default. Declare the column's type in `columns`, set `unsupported_type_action: string` to coerce to `Utf8`, or widen the sample so real values appear.                   |
 | System fields (`_rid`, ...) | stripped     | The system fields `_rid`, `_self`, `_etag`, `_attachments`, and `_ts` are stripped and never appear in the dataset schema.                       |
 
 Cosmos does not emit `Date`, `Time`, `Timestamp`, `Decimal`, or `Binary` natively — they round-trip as strings and should be handled with `CAST` at query time.
@@ -131,11 +131,32 @@ datasets:
       schema_infer_max_records: '500'
 ```
 
-Each unit increase costs additional Request Units (RUs) at startup. Pin a schema explicitly via `columns:` for the most precise control.
+Each unit increase costs additional Request Units (RUs) at startup.
+
+Alternatively, declare the type of a field that the sample does not show in full with [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype):
+
+```yaml
+datasets:
+  - from: cosmosdb:store.orders
+    name: orders
+    params:
+      cosmosdb_connection_string: ${secrets:COSMOSDB_CONNECTION_STRING}
+    columns:
+      - name: discount # whole numbers in the sample
+        type: Float64
+      - name: coupon # null in the sample
+        type: Utf8
+      - name: tags # empty arrays in the sample
+        type: List<Utf8>
+      - name: shipping # an object whose `carrier` is null in the sample
+        type: 'Struct("carrier": Utf8)'
+```
+
+A declared type applies only where it widens the inferred one: a field, array element, or object property that is `null` in every sampled document takes its declared type, and whole numbers declared as `Float64` are read as `Float64`. An object's declared type must name every property the sample contains. In every other case the column keeps its inferred type, for example whole numbers declared as a decimal. A declared column that no sampled document contains is not added.
 
 ## `unsupported_type_action`
 
-Optional. Controls behavior for fields that infer as `DataType::Null` (every sampled document had `null` for the field). Defaults to `warn`.
+Optional. Controls behavior for fields that infer as `DataType::Null` (every sampled document had `null` for the field) and have no declared type in `columns`. Defaults to `warn`.
 
 - `error` — Fail dataset registration.
 - `warn` — Log a warning and drop the column. (Default.)
@@ -222,6 +243,8 @@ datasets:
 - **Read-only**: Only `SELECT` scans are supported. Writes (`INSERT` / `UPDATE` / `DELETE`) are not implemented.
 - **Partial filter pushdown**: When `query` is left at its default, `SELECT * FROM c`, Spice pushes the projection and supported `WHERE` conditions into the Cosmos DB query. Supported conditions are a column compared with a literal (`=`, `<>`, `<`, `<=`, `>`, `>=`), `IS NULL`, `IS NOT NULL`, `BETWEEN` with literal bounds, an `IN` list of up to 256 non-null literals, `LIKE 'prefix%'` and DataFusion's built-in `starts_with` with a non-empty literal prefix on a string column, a boolean column or its `NOT`, and `AND` and `OR` combinations of these. `NOT IN`, `NOT BETWEEN`, and other functions are evaluated in Spice. A condition pushes down only on a column of type `Utf8`, `Int64`, `Float64`, or `Boolean`. A comparison on a boolean column supports only `=` and `<>` (and `BETWEEN` does not push down on one), a string range comparison (`<`, `<=`, `>`, `>=`) needs an ASCII bound, an integer literal must be smaller than 2^53 in absolute value, and a floating-point literal must be finite: a condition on `NaN`, `Infinity`, or `-Infinity` is evaluated in Spice. Spice evaluates any other condition itself. Each pushed condition reads a superset of the matching documents, and DataFusion filters the rows again, so the returned rows match a query that pushes nothing down. A document that a pushed condition excludes is not read, so a value in it that another column cannot hold no longer fails the query. With a custom `query`, Spice pushes no conditions or projection and reads the documents that query returns. With either kind of query, a `LIMIT` stops the read once enough documents have been read.
 - **Schema is frozen at registration**: New fields added in Cosmos after startup are not picked up until the runtime restarts.
+- **Decimals outside the schema sample fail the query**: A field whose sampled values are all whole numbers is typed `Int64`. When a document outside the sample holds a decimal value for that field, a query that reads the field fails with `whilst decoding field '<field>': failed to parse 2.5 as Int64` (with a custom `query`, so does a query that does not read the field). Declare the column as `Float64` in `columns`, or raise `schema_infer_max_records` until the sample includes a decimal value for the field.
+- **Empty arrays and nested nulls in the sample**: A field that holds only empty arrays in every sampled document, or an object property that is `null` in every sampled document, gets an element or property type of `Null`. A query that reads the field then fails with `expected null got ...` at the first document that holds a value there (with a custom `query`, so does a query that does not read the field), and `unsupported_type_action` does not apply, because it covers only top-level fields. [Declare the field's type](#tuning-schema-inference) in `columns`, or raise `schema_infer_max_records` until the sample includes a value.
 - **No change feed**: `acceleration.refresh_mode: changes` is not supported.
 - **No native temporal / decimal / binary types**: Cosmos stores everything as JSON. Round-trip these as strings and `CAST` in SQL.
 - **Microsoft Entra ID / managed identity not supported**: Use account keys via connection string or `account_endpoint` + `account_key`.

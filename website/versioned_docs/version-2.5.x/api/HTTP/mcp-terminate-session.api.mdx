@@ -1,0 +1,70 @@
+---
+id: mcp-terminate-session
+title: "Terminate an MCP Streamable HTTP session"
+description: "Legacy-era only (`2025-11-25` and earlier). Terminate the MCP session identified by the `Mcp-Session-Id` header. `2026-07-28` requests are sessionless and do not use DELETE. Subsequent legacy requests bearing the same session id will receive `404 Not Found`."
+sidebar_label: "Terminate an MCP Streamable HTTP session"
+hide_title: true
+hide_table_of_contents: true
+api: eJztVc1uG0cMfhViTkmxu/qpnaa6BamDGEjaALZPjuEd7VBawrMzG86sFEUQ0IfoE+ZJUu6PJFu+tYceetrFcEh+/PiRs1VRL4Oa3aqqqNVdogyGgqmO5J2aqQ+41MUmRdbgnd3Ai3w6np6nk0k6Pc9BOwOo2RLyywyukStyOiLEEuHj208QMATyDsigi7QgNDDftNb8Y1GnV505vTQ5lKgNcgYS/1U6/iWdvs6B8UuDIQbQjEMwiyG0iY0H5yM0AeG3iw8X1xcZXDXzIC4ugm2BHyLMUTO5ZZs86AqPsMGarAXGAmmFkJ+Nz+B3H+Gdb5zJM5UoXyNrIeTSqJnwdB+HUu/7MCpRtWZdYUQWNrfK6QrVTD2uUyWKhNauWvVP2L56yi0DY2zYoQHvICdHkbSlb9h5ChPEnTEceNoTRA5iqePASwaXS+fl/sLz811JYF1SUT5tjjA2JFOzhbYBd3dyFGrvAgY126rp+Ew+j6sfKtqTazK1S9TZeHJ698bpJpae6RuaDK5FUaPVZFQVdQ7oTO2pr40YA+TcuEgVZuKUQ/QwRyi8W9CyYQnwdvgH7eDNp0t4wA3U7FdkkIWajW8YrmoqsPam5zPyBtYUSygY2yZoG3rEP58ifud5Tsag6+G+9yEOsgcRSwANpQ+xlWgPGIzH0Mpcu7BGFugvAuJRRdb6NZp78Qz5ywQ8dwP2B9OS3D4DdWHIHVwLz2Hv79vrIc9AgEF++1n99Fnd5WAo6LnF0EZtbUWJxUMGXYKjm/i11s4EwWh9oW1bjMGFbuzfA/j9z7+A4lFBRYF1BFwhb/pYPXnPSOPGPTi/dlKctozabNKDSk6WSaZ2u0RVGEsvA2vQYsR2QmOpZqoXikpUQF4N89qwlcGMsZ6NRnv8s9fjX8encypmMLhC6+tKxqiLdCykVhl5mkpEQXQn6YqGKW7afLqm+weU/zuxkVt4qTtStLI3+iadpBbtBNGhgcMVSwW6gOLfr503tS5KTKeZgD+siMeWXaKk/C7wNDvPxmnjQpR2i632IVbaHUU9bHjt2gV/FRl1JQ7w/vp6v/Cfot6qwruILv7/onQvStzUwmfEr3FUW01O+G4VuO1VeqtWE5UMj7JIUc6227kOeMN2t5PjLw1yq6BErTRT2zjRUzI8MCK0foCHXfwvteY//fw8S287bKfv8UrbRi63E7rfGV3/1W73A3WPJVs=
+sidebar_class_name: "delete api-method"
+info_path: docs/api/HTTP/runtime
+custom_edit_url: null
+proxy: http://localhost:8090
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Terminate an MCP Streamable HTTP session"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"delete"}
+  path={"/v1/mcp"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Legacy-era only (`2025-11-25` and earlier). Terminate the MCP session identified by the `Mcp-Session-Id` header. `2026-07-28` requests are sessionless and do not use DELETE. Subsequent legacy requests bearing the same session id will receive `404 Not Found`.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./mcp-terminate-session.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./mcp-terminate-session.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./mcp-terminate-session.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

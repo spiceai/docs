@@ -1,0 +1,70 @@
+---
+id: mcp-message
+title: "Send a Model Context Protocol message"
+description: "Send a JSON-RPC message to the Spice MCP server using the MCP Streamable HTTP transport. Spice is dual-era: `2026-07-28` clients call `server/discover` and tools without a session; legacy clients may still `initialize` and use `Mcp-Session-Id`. The response is either a single JSON-RPC response (`application/json`) or an SSE stream (`text/event-stream`), selected via the `Accept` header."
+sidebar_label: "Send a Model Context Protocol message"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: docs/api/HTTP/runtime
+custom_edit_url: null
+proxy: http://localhost:8090
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Send a Model Context Protocol message"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/v1/mcp"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Send a JSON-RPC message to the Spice MCP server using the MCP Streamable HTTP transport. Spice is dual-era: `2026-07-28` clients call `server/discover` and tools without a session; legacy clients may still `initialize` and use `Mcp-Session-Id`. The response is either a single JSON-RPC response (`application/json`) or an SSE stream (`text/event-stream`), selected via the `Accept` header.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./mcp-message.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./mcp-message.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./mcp-message.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

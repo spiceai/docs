@@ -256,7 +256,7 @@ A dataset is served from its existing acceleration this way when its configurati
 - The source is not the [`file`](../../components/data-connectors/file) connector.
 - [`on_schema_change`](../../reference/spicepod/datasets#on_schema_change) is `block`, the default.
 
-A snapshot reader whose first [acceleration snapshot](./snapshots) download is still pending at startup is also not served this way.
+A snapshot reader whose first [acceleration snapshot](./snapshots) download is still pending at startup is also not served this way. A [`refresh_mode: snapshot`](./refresh-modes/snapshot.md) reader reports Ready only after the current process restores a snapshot; a local copy from an earlier run is not served as current. Once a snapshot is loaded, the reader keeps serving it if the writer stops publishing, and keeps polling until a newer snapshot is available.
 
 Connectors that reach their source only when the dataset is first read, such as [HTTP(S)](../../components/data-connectors/https) and [S3](../../components/data-connectors/s3), fall back to the existing acceleration when that first read fails, except while the checkpoint does not record the acceleration's primary key (see [Checkpoints Without a Primary Key](#checkpoints-without-a-primary-key)).
 

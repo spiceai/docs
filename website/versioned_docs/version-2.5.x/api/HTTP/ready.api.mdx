@@ -1,0 +1,106 @@
+---
+id: ready
+title: "Check Readiness"
+description: "Check the runtime status of all the components of the runtime. If the service is ready, it returns an HTTP 200 status with the message 'ready'. If not, it returns a 503 status with the message 'not ready'."
+sidebar_label: "Check Readiness"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: docs/api/HTTP/runtime
+custom_edit_url: null
+proxy: http://localhost:8090
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Check Readiness"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/v1/ready"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Check the runtime status of all the components of the runtime. If the service is ready, it returns an HTTP 200 status with the message "ready". If not, it returns a 503 status with the message "not ready".
+
+The behavior for when an accelerated dataset is considered ready is configurable via the `ready_state` parameter. See [Data refresh](https://spiceai.org/docs/components/data-accelerators/data-refresh#ready-state) for more details.
+
+In distributed (scheduler) mode the readiness response can additionally be gated on executor
+availability via the `min_ready_executors` and `min_ready_executors_percent` query parameters
+(both optional). Both must pass when supplied. Pass `verbose=true` to get a multi-line
+diagnostic body explaining each gate.
+
+### Readiness Probe
+In production deployments, the /v1/ready endpoint can be used as a readiness probe for a Spice deployment to ensure traffic is routed to the Spice runtime only after all datasets have finished loading.
+
+Example Kubernetes readiness probe:
+```yaml
+readinessProbe:
+ httpGet:
+   path: /v1/ready
+   port: 8090
+```
+
+To route traffic to the healthy datasets of a runtime where one dataset failed to load, while
+still waiting for every dataset to finish its first attempt (retries after a failure do not
+flip the probe back to not ready):
+```yaml
+readinessProbe:
+ httpGet:
+   path: /v1/ready?allow_unhealthy=true
+   port: 8090
+```
+
+Example with executor gating (scheduler role):
+```yaml
+readinessProbe:
+ httpGet:
+   path: /v1/ready?min_ready_executors=3&min_ready_executors_percent=80
+   port: 8090
+```
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./ready.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./ready.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./ready.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

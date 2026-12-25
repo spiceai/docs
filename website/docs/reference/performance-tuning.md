@@ -172,7 +172,7 @@ Plan for the loss rather than trying to prevent it:
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Cayenne data files                     | 0.25–0.5× raw data size (Vortex with `btrblocks`), plus room for a compaction pass to hold the old and new copies of a file set at once |
 | Cayenne metastore                      | ~10 MB per 1,000 files, plus its WAL                                                                                                        |
-| Query spill (`runtime.query.temp_directory`) | 2–4× the largest join or sort input that can exceed memory; DataFusion stops spilling at 100 GB in total, see [Spill-to-Disk](#spill-to-disk-and-the-temporary-directory) |
+| Query spill (`runtime.query.temp_directory`) | 2–4× the largest join or sort input that can exceed memory; spill stops at 80% of the volume's free space at startup, at most 100 GiB, shared with Cayenne compaction, see [Spill-to-Disk](#spill-to-disk-and-the-temporary-directory) |
 | Headroom                               | Keep at least 20% free. Cayenne warns at startup when a data or metastore volume has under 10% or under 2 GiB free, because a full volume fails CDC ingestion. |
 
 **File system and mount guidance.** Use `ext4` or `xfs`. Mount with `noatime`. Mount the device at its own path rather than sharing the root file system: the root volume on a cloud instance is usually a small network-attached disk, and a spill directory that silently lands there is the most common cause of a large query failing with `ResourcesExhausted` while memory was still available. When an instance has several NVMe devices, either dedicate one to spill or stripe them (RAID 0) for capacity and throughput — the array is no less durable than its members, which are ephemeral anyway.
@@ -314,7 +314,7 @@ datasets:
 The footer cache stores file metadata. Size based on file count:
 
 - 1-10 KB per file
-- Default: unset — when omitted, DataFusion's 50 MB file-metadata-cache limit applies
+- Default: 1/32 of total memory, clamped to 50 MiB–2 GiB, when the Spicepod has a Cayenne acceleration or a Cayenne catalog at startup; DataFusion's 50 MB file-metadata-cache limit in v2.5.0-rc.1 and earlier
 - Increase for datasets with more files
 
 **Segment Cache Sizing:**
@@ -572,7 +572,7 @@ Guidance for the directory:
 - **Local NVMe/SSD.** Each spilled batch is a synchronous write the operator waits on, and the merge pass reads the batches back the same way, so per-I/O latency accumulates along the query's critical path while the query holds its memory reservation. On NVMe a spill is a modest slowdown; on a `gp3` volume each of those waits is a millisecond or more, and the spill is additionally bounded by the volume's throughput and competes with data reads for the instance's EBS bandwidth; on a network file system it is slower still. See [Storage](#storage).
 - **Never RAM-backed.** A `tmpfs` spill directory charges the spilled bytes to the same memory the query was trying to free — see [RAM-backed storage](#ram-backed-storage-tmpfs).
 - **Size it for 2–4× the largest input** that can exceed memory, and account for concurrent spilling queries.
-- **Know the cap.** DataFusion refuses to spill more than **100 GB in total** per runtime environment; a query whose spill would exceed it fails with `The used disk space during the spilling process has exceeded the allowable limit`. The cap is not configurable in the current release: there is no `runtime.query` setting for it, and `SET datafusion.runtime.max_temp_directory_size` is rejected because Spice's query APIs do not accept `SET` statements. Queries and compaction have separate environments, so each has its own 100 GB. A workload that approaches the cap needs more memory, fewer concurrent queries, or a smaller working set (more selective predicates, sorted data, `sort_columns`), not a larger volume.
+- **Know the cap.** Query execution and Cayenne compaction share one spill limit: 80% of the space available on the spill directory's volume when the runtime starts, and never more than 100 GiB. The limit is measured once, so a volume that was nearly full at startup keeps a small limit until the next restart, even after space is freed. When the available space cannot be measured, the limit is 100 GiB. A query whose spill would exceed it fails with `Resources exhausted: The shared spill limit of <size> was reached. Process fewer rows per query or retry after other spills finish.` The cap is not configurable: there is no `runtime.query` setting for it, and `SET datafusion.runtime.max_temp_directory_size` is rejected because Spice's query APIs do not accept `SET` statements. A spilling query can use space that compaction needs, and the reverse. In v2.5.0-rc.1 and earlier, queries and compaction each have their own 100 GiB limit, and the error reads `The used disk space during the spilling process has exceeded the allowable limit`. A workload that approaches the cap needs more memory, fewer concurrent queries, or a smaller working set (more selective predicates, sorted data, `sort_columns`); free space beyond about 125 GiB does not raise it.
 - **Watch free space.** Monitor the volume's free bytes; a full volume fails Cayenne ingestion.
 
 **Not every operator spills.** Hash joins, the external sort's final merge, and repartition merges cannot spill; a query that exceeds memory in one of those fails regardless of the temporary directory. See [Spill Limitations](./memory#spill-limitations).
@@ -585,7 +585,7 @@ Guidance for the directory:
 | `lz4_frame`      | Medium     | Lowest       | Local NVMe, CPU-constrained hosts         |
 | `uncompressed`   | Highest    | None         | Local NVMe when CPU is the bottleneck and space is abundant; debugging |
 
-Compression trades CPU for bytes. On a volume whose throughput is the constraint (EBS at its provisioned MiB/s, an instance near its EBS bandwidth cap), `zstd` writes fewer bytes and usually finishes sooner. On local NVMe, which can absorb several GB/s, the compression itself can become the bottleneck, and `lz4_frame` or `uncompressed` is often faster end-to-end. Measure with the actual spill-heavy query rather than assuming; the difference shows in total query duration.
+The setting also applies to the spill files of Cayenne compaction and clustered refreshes, which v2.5.0-rc.1 and earlier write uncompressed. Compression trades CPU for bytes. On a volume whose throughput is the constraint (EBS at its provisioned MiB/s, an instance near its EBS bandwidth cap), `zstd` writes fewer bytes and usually finishes sooner. On local NVMe, which can absorb several GB/s, the compression itself can become the bottleneck, and `lz4_frame` or `uncompressed` is often faster end-to-end. Measure with the actual spill-heavy query rather than assuming; the difference shows in total query duration.
 
 ### Batch Processing
 

@@ -15,20 +15,22 @@ Spice supports various model providers for large language models (LLMs).
 | [`openai`][openai]         | OpenAI (or compatible) LLM endpoint          | Stable            | OpenAI-compatible HTTP endpoint |
 | [`bedrock`][bedrock]       | Amazon Bedrock                               | Alpha             | OpenAI-compatible HTTP endpoint |
 | [`xai`][xai]               | Models hosted on xAI                         | Alpha             | OpenAI-compatible HTTP endpoint |
-| [`file`][file]             | Local filesystem                             | Release Candidate | GGUF, GGML, SafeTensor          |
-| [`huggingface`][hf]        | Models hosted on HuggingFace                 | Release Candidate | GGUF, GGML, SafeTensor          |
+| [`file`][file]             | Local filesystem                             | Release Candidate | GGUF, SafeTensor                |
+| [`huggingface`][hf]        | Models hosted on HuggingFace                 | Release Candidate | GGUF, SafeTensor                |
 | [`spice.ai`][spice]        | Models hosted on the Spice.ai Cloud Platform | Release Candidate | OpenAI-compatible HTTP endpoint |
 | [`azure`][azure]           | Azure OpenAI                                 | Alpha             | OpenAI-compatible HTTP endpoint |
 | [`anthropic`][ant]         | Models hosted on Anthropic                   | Alpha             | OpenAI-compatible HTTP endpoint |
 | [`google`][google]         | Google Vertex AI language models             | Alpha             | Vertex AI HTTP endpoint         |
 | [`databricks`][databricks] | Models deployed to Databricks Mosaic AI      | Alpha             | OpenAI-compatible HTTP endpoint |
+| [`openai`][nim]            | NVIDIA NIM (OpenAI-compatible)               | Alpha             | OpenAI-compatible HTTP endpoint |
 | ~~`perplexity`~~           | ~~Perplexity~~ ([Deprecated][perplexity])    | Deprecated        | -                               |
 
 [openai]: ./openai/index.md
+[nim]: ./openai/index.md#nvidia-nim
 [bedrock]: ./bedrock.md
 [file]: ./filesystem/index.md
 [hf]: ./huggingface/index.md
-[spice]: ./spiceai.md
+[spice]: ./spiceai/index.md
 [azure]: ./azure.md
 [ant]: ./anthropic.md
 [google]: ./google.md
@@ -59,21 +61,21 @@ For more details, refer to the [Large Language Models documentation](../features
 
 ## Model Loading and Readiness
 
-Spice loads each model at startup. A model that has not loaded keeps the runtime not ready, so [`/v1/ready`](../../api/HTTP/ready) returns `503`. When the provider refuses a model at load time, for example because the API key is wrong, the account lacks permission or has run out of credits, or the request is rate limited, the load error names the provider's refusal.
+Spice loads each model at startup. A model that has not loaded keeps the runtime not ready, so [`/v1/ready`](../../api/HTTP/ready.api.mdx) returns `503`. When the provider refuses a model at load time, for example because the API key is wrong, the account lacks permission or has run out of credits, or the request is rate limited, the load error names the provider's refusal.
 
 A model whose first load fails is retried in the background with Fibonacci backoff, with no limit on the number of attempts. The base delay starts at 1 second and grows to 5 minutes, and each wait varies by up to 30% either way, so waits at the cap last between about 3.5 and 6.5 minutes. Each attempt logs its result. When the provider accepts the model, the model registers and `/v1/ready` returns `200` without a restart. Retries stop at shutdown, or when a Spicepod change updates or removes the model.
 
-A load that fails with a recognized configuration error is not retried, because only a Spicepod change can clear it. These errors include an unknown model source, a missing or invalid parameter, a task the model does not support, unsafe model weights, and missing local model files. Other loader errors are retried like a provider refusal, even when they come from the configuration; for example, an Azure model without an `endpoint` parameter fails and is retried at each backoff interval until the Spicepod is fixed.
+A load that fails with a recognized configuration error is not retried, because only a Spicepod change can clear it. These errors include an unknown model source, a missing or invalid parameter, a task the model does not support, unsafe model weights, and missing local model files. Other loader errors are retried like a provider refusal, even when they come from the configuration; for example, an Azure model without an `endpoint` parameter, or a Spice.ai Cloud Platform model without a `spiceai_api_key`, fails and is retried at each backoff interval until the Spicepod is fixed.
 
-After correcting the Spicepod, a runtime that watches it for changes loads the model again. `spice run` enables the watcher, while `spiced` enables it only with [`--pods-watcher-enabled`](../../cli/reference/spiced); without the watcher, restart the runtime to load the corrected model.
+After correcting the Spicepod, a runtime that watches it for changes loads the model again. `spice run` enables the watcher, while `spiced` enables it only with [`--pods-watcher-enabled`](../../cli/reference/spiced.md); without the watcher, restart the runtime to load the corrected model.
 
-A model's `from` can be a URL that carries a credential, such as `https://user:password@host/model` or `?token=...`. The `Loading model [<name>] from <from>...` log line, an unknown-source load error, and the [`/v1/models`](../../api/HTTP/get-models) `owned_by` and `error_message` fields report `from` with the user info removed and credential query values replaced with `***`, as [`GET /v1/datasets` does](../../reference/spicepod/datasets.md#from). In v2.4.3 and earlier, they report `from` as configured.
+A model's `from` can be a URL that carries a credential, such as `https://user:password@host/model` or `?token=...`. The `Loading model [<name>] from <from>...` log line, an unknown-source load error, and the [`/v1/models`](../../api/HTTP/get-models.api.mdx) `owned_by` and `error_message` fields report `from` with the user info removed and credential query values replaced with `***`, as [`GET /v1/datasets` does](../../reference/spicepod/datasets.md#from). In v2.4.3 and earlier, they report `from` as configured.
 
-In v2.4.0-rc.2 and earlier, a model that fails to load is not retried in the background. It loads again only when the runtime restarts, or when a change to the model's Spicepod definition reaches a runtime that watches the Spicepod; until then, the runtime stays not ready.
+In v2.4.5 and earlier, a model that fails to load is not retried in the background. It loads again only when the runtime restarts, or when a change to the model's Spicepod definition reaches a runtime that watches the Spicepod; until then, the runtime stays not ready.
 
 ## Hosted Model Endpoint Timeouts and Response Limits
 
-Spice holds hosted model endpoints to fixed timeouts and a response size limit, so an endpoint that stops answering cannot hang a request, and an oversized answer cannot exhaust the runtime's memory. The limits apply to [OpenAI](./openai/index.md) and OpenAI-compatible endpoints, [Azure OpenAI](./azure.md), [Anthropic](./anthropic.md) (including the [Messages API](../../features/large-language-models/messages.md)), [Databricks](./databricks.md), [xAI](./xai.md), and [Spice.ai](./spiceai.md) models, and to the model listings Spice requests from OpenAI, xAI, and Spice.ai. They are not configurable.
+Spice holds hosted model endpoints to fixed timeouts and a response size limit, so an endpoint that stops answering cannot hang a request, and an oversized answer cannot exhaust the runtime's memory. The limits apply to [OpenAI](./openai/index.md) and OpenAI-compatible endpoints, [Azure OpenAI](./azure.md), [Anthropic](./anthropic.md) (including the [Messages API](../../features/large-language-models/messages.md)), [Databricks](./databricks.md), [xAI](./xai.md), and [Spice.ai](./spiceai/index.md) models, and to the model listings Spice requests from OpenAI, xAI, and Spice.ai. They are not configurable.
 
 | Limit | Value | What it covers |
 | --- | --- | --- |
@@ -157,13 +159,21 @@ Model '<name>' is served by the head at http://192.168.1.100:8090; this machine 
 
 `head_url` must be an `http` or `https` URL with a host; another value fails the model's load with an error that names `head_url`. Like `nodes` and `node_rank`, it is refused without `distributed_backend: ring`.
 
-On every node, each [`/v1/models`](../../api/HTTP/get-models) entry for a model split across nodes includes `node_rank`: `0` on the head, which serves the model's requests, and the node's position in `nodes` on every other node. Clients can use it to find the node that serves the model before sending requests. A model that runs on one node, or that failed to load, has no `node_rank`, and the CSV format (`?format=csv`) omits the field.
+On every node, each [`/v1/models`](../../api/HTTP/get-models.api.mdx) entry for a model split across nodes includes `node_rank`: `0` on the head, which serves the model's requests, and the node's position in `nodes` on every other node. Clients can use it to find the node that serves the model before sending requests. A model that runs on one node, or that failed to load, has no `node_rank`, and the CSV format (`?format=csv`) omits the field.
 
 The node at `node_rank` _r_ serves its GPU on port `12345` plus _r_, at its own address in `nodes`, and llama.cpp's connections between nodes use the ports 1000 above those. Each node needs a GPU that llama.cpp can use. These connections are neither authenticated nor encrypted, so every node must run `spiced` with [`--allow-insecure-connections`](../../cli/reference/spiced.md). Run the nodes only on a trusted private network: any host that reaches a node's GPU server can use that GPU. Without the flag, the model fails to load with:
 
 ```text
 Model '<name>' is split across nodes over connections that are neither authenticated nor encrypted, so it loads only when spiced runs with `--allow-insecure-connections`. Start spiced with `--allow-insecure-connections` on every node in `nodes`, and only on a trusted private network: any host that reaches a node's GPU server can use that GPU.
 ```
+
+These parameters are for `spiced` instances that run outside a [distributed query cluster](../../features/distributed-query/index.md). In cluster mode, the scheduler decides which executors hold a local GGUF model and assigns their ranks, so a model that sets `distributed_backend`, `node_rank`, `nodes`, or `head_url` fails to load without a retry:
+
+```text
+Model '<name>' sets params.node_rank, but spiced is running in cluster mode, where the scheduler assigns ranks. Remove distributed_backend, node_rank, nodes, and head_url from '<name>'.
+```
+
+In v2.5.0-rc.1 and earlier, cluster mode does not refuse these parameters.
 
 ### Multi-Token Prediction Draft Heads
 
@@ -341,6 +351,8 @@ Not every template can honor every value. When a model loads, Spice renders its 
 A template with no reasoning control, such as Llama 3's, takes any value.
 
 A streamed chat completion from a local model carries the reasoning as the model generates it, in `choices[].delta.reasoning_content`, the streamed counterpart of the `message.reasoning_content` that a non-streamed response returns. A chunk without reasoning has no `reasoning_content` field. In v2.4.2 and earlier, a streamed reply carried no reasoning.
+
+A client can send an earlier turn's reasoning back to a local model in the `reasoning_content` field of an assistant message, for example in a tool-calling loop, so that the model sees why it made an earlier tool call. Spice gives that text to the model's chat template as `reasoning_content`, as [llama-server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) does, on both the llama.cpp and mistral.rs engines. Whether the reasoning reaches the prompt depends on the template: the templates of Qwen3, DeepSeek, GLM, and Kimi, among others, read `reasoning_content`, and a template that does not read it leaves it out. A [gpt-oss](#gpt-oss) template reads the reasoning from `thinking` instead, so for a template that writes Harmony, Spice also gives the text as `thinking`, and drops the `content` of an assistant message that has both reasoning and tool calls, because the template refuses such a message. In v2.4.5 and earlier, Spice drops an assistant message's `reasoning_content` before it renders the chat template.
 
 To set a default for every request, use the [model provider prefix](#model-provider-prefix): `file_reasoning_effort` or `hf_reasoning_effort`. A request's own `reasoning_effort` still takes precedence. A default the chat template cannot honor fails the model's load with the same message.
 

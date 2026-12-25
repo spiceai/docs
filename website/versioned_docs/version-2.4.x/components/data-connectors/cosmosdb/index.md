@@ -108,7 +108,7 @@ Cosmos DB has no native schema. At dataset registration the connector runs the c
 | Cosmos / JSON value         | Arrow type   | Notes                                                                                                                                            |
 | --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `"abc"`                     | `Utf8`       |                                                                                                                                                  |
-| Integer (`42`, `-7`)        | `Int64`      | Widens to `Float64` if any sampled document contains a decimal value for the same field.                                                         |
+| Integer (`42`, `-7`)        | `Int64`      | Widens to `Float64` only if a sampled document holds a decimal value for the same field. See [Limitations](#limitations) for decimals outside the sample. |
 | Floating (`3.14`, `1.0e9`)  | `Float64`    |                                                                                                                                                  |
 | `true` / `false`            | `Boolean`    |                                                                                                                                                  |
 | Object `{ ... }`            | `Struct`     | Nested objects are preserved as Arrow structs.                                                                                                   |
@@ -131,7 +131,9 @@ datasets:
       schema_infer_max_records: '500'
 ```
 
-Each unit increase costs additional Request Units (RUs) at startup. Pin a schema explicitly via `columns:` for the most precise control.
+Each unit increase costs additional Request Units (RUs) at startup.
+
+The connector always infers the schema from the sample. [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype) does not change it: a declared column that no sampled document contains is not added, and a declared type does not replace the inferred one.
 
 ## `unsupported_type_action`
 
@@ -222,6 +224,7 @@ datasets:
 - **Read-only**: Only `SELECT` scans are supported. Writes (`INSERT` / `UPDATE` / `DELETE`) are not implemented.
 - **Partial filter pushdown**: When `query` is left at its default, `SELECT * FROM c`, Spice pushes the projection and supported `WHERE` conditions into the Cosmos DB query. Supported conditions are a column compared with a literal (`=`, `<>`, `<`, `<=`, `>`, `>=`), `IS NULL`, `IS NOT NULL`, `BETWEEN` with literal bounds, an `IN` list of up to 256 non-null literals, `LIKE 'prefix%'` and DataFusion's built-in `starts_with` with a non-empty literal prefix on a string column, a boolean column or its `NOT`, and `AND` and `OR` combinations of these. `NOT IN`, `NOT BETWEEN`, and other functions are evaluated in Spice. A condition pushes down only on a column of type `Utf8`, `Int64`, `Float64`, or `Boolean`. A comparison on a boolean column supports only `=` and `<>` (and `BETWEEN` does not push down on one), a string range comparison (`<`, `<=`, `>`, `>=`) needs an ASCII bound, an integer literal must be smaller than 2^53 in absolute value, and a floating-point literal must be finite: a condition on `NaN`, `Infinity`, or `-Infinity` is evaluated in Spice. Spice evaluates any other condition itself. Each pushed condition reads a superset of the matching documents, and DataFusion filters the rows again, so the returned rows match a query that pushes nothing down. A document that a pushed condition excludes is not read, so a value in it that another column cannot hold no longer fails the query. With a custom `query`, Spice pushes no conditions or projection and reads the documents that query returns. With either kind of query, a `LIMIT` stops the read once enough documents have been read.
 - **Schema is frozen at registration**: New fields added in Cosmos after startup are not picked up until the runtime restarts.
+- **Decimals outside the schema sample are truncated**: A field whose sampled values are all whole numbers is typed `Int64`. When a document outside the sample holds a decimal value for that field, the fractional part is dropped with no error: `2.5` is returned as `2`, and aggregates such as `SUM` are wrong. Raise `schema_infer_max_records` until the sample includes a decimal value for the field. Tracked in [spiceai/spiceai#17768](https://github.com/spiceai/spiceai/issues/17768).
 - **No change feed**: `acceleration.refresh_mode: changes` is not supported.
 - **No native temporal / decimal / binary types**: Cosmos stores everything as JSON. Round-trip these as strings and `CAST` in SQL.
 - **Microsoft Entra ID / managed identity not supported**: Use account keys via connection string or `account_endpoint` + `account_key`.

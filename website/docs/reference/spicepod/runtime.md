@@ -305,7 +305,7 @@ Engine-global tuning for the [Spice Cayenne](../../components/data-accelerators/
 
 | Parameter Name                            | Description                                                                                                                                                                                                              |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cayenne_footer_cache_mb`                 | Size of the engine-wide in-memory Vortex footer cache in megabytes, shared across all Cayenne datasets. Optional; when unset, DataFusion's default file-metadata-cache limit of 50 MB applies (there is no fixed 128 MB default).                                     |
+| `cayenne_footer_cache_mb`                 | Size of the engine-wide in-memory Vortex footer cache in megabytes, shared across all Cayenne datasets. Optional. When unset, it is derived as 1/32 of total memory, clamped to 50 MiB–2 GiB, when the Spicepod has a Cayenne acceleration or a Cayenne catalog at startup; otherwise DataFusion's default file-metadata-cache limit of 50 MB applies. In v2.5.0-rc.1 and earlier, the default is always DataFusion's 50 MB.                                     |
 | `cayenne_segment_cache_mb`                | Total size in megabytes of the in-memory Vortex segment cache, which holds decompressed data segments. One cache serves every Cayenne table in the process, so adding a table divides this budget rather than reserving another cache. Takes a whole number of megabytes; `0` disables segment caching. When unset, derived as ~1/64 of the process's memory entitlement, clamped to 256 MB–2 GB. |
 | `cayenne_filter_propagation`              | Enables Cayenne's filter-propagation optimizer rules. Accepts `enabled` or `disabled`; defaults to `disabled`.                                                                                                          |
 | `cayenne_optimizer_rules`                 | Selects which Cayenne optimizer rules run. Accepts `auto` (default), `all`, `none` / `disabled`, or a comma-separated list of rule names.                                                                               |
@@ -859,7 +859,7 @@ runtime:
     temp_directory: /nvme/spice/tmp
 ```
 
-Set it to a directory on **local NVMe or SSD** with ample free space — not the root volume, a network file system, or a RAM-backed mount, whose files count against the process's memory. Each spilled batch is a synchronous write the query waits on, so the directory's per-I/O latency lands directly on query time. DataFusion caps total spill at 100 GB per runtime environment; the cap is not configurable — there is no `runtime.query` setting for it, and `SET datafusion.runtime.max_temp_directory_size` is rejected because the query APIs do not accept `SET` statements. For more details, see [Spill-to-Disk and the Temporary Directory](../performance-tuning#spill-to-disk-and-the-temporary-directory) and [Storage](../performance-tuning#storage) in the Performance Tuning guide, and the [Managing Memory Usage documentation](../memory).
+Set it to a directory on **local NVMe or SSD** with ample free space — not the root volume, a network file system, or a RAM-backed mount, whose files count against the process's memory. Each spilled batch is a synchronous write the query waits on, so the directory's per-I/O latency lands directly on query time. Queries and Cayenne compaction share one spill limit, 80% of the volume's free space when the runtime starts and at most 100 GiB (100 GiB per runtime environment in v2.5.0-rc.1 and earlier); the limit is not configurable — there is no `runtime.query` setting for it, and `SET datafusion.runtime.max_temp_directory_size` is rejected because the query APIs do not accept `SET` statements. For more details, see [Spill-to-Disk and the Temporary Directory](../performance-tuning#spill-to-disk-and-the-temporary-directory) and [Storage](../performance-tuning#storage) in the Performance Tuning guide, and the [Managing Memory Usage documentation](../memory).
 
 ## `runtime.query.prefer_hash_join`
 
@@ -1436,7 +1436,9 @@ To keep the scheduler's state at the root instead of moving its objects, set the
 
 ### Startup check of the state location
 
-Each instance with `runtime.state` checks the location when it starts. The check reads `_spice/format.json`, which records the version of the state format, and probes whether the store enforces conditional writes by creating, updating, and deleting a `.spice-conditional-write-probe-<id>` object under `_spice/`. When `format.json` does not exist yet, the instance creates it with `{"format-version": 1}`. The instance therefore needs read and write access to the location, even when no enabled feature keeps state there.
+Each instance with `runtime.state` checks the location when it starts. The check reads `_spice/format.json`, which records the version of the state format and the address of the location the state was written to. The address is the configured `location` with `gcs://` written as `gs://`, `abfss://` as `abfs://`, the host in lowercase, and no trailing slash, so `s3://My-Bucket/spice-state/` is recorded as `s3://my-bucket/spice-state`. When `format.json` does not exist yet, the instance creates it with `{"format-version": 1, "location": "<address>"}`. When it exists without an address, as written by an earlier version of Spice, the first instance that passes the check adds its own address.
+
+An instance whose address matches the recorded one, or that records it, also probes whether the store enforces conditional writes by creating, updating, and deleting a `.spice-conditional-write-probe-<id>` object under `_spice/`. The instance therefore needs read and write access to the location, even when no enabled feature keeps state there. An instance whose address differs from the recorded one runs as a [read replica](#serve-from-a-replicated-copy-of-the-location), skips the probe, and needs only read access.
 
 Until the check passes, the instance does not report ready, and the features that keep state under `runtime.state` wait to write it: HTTP rate control, SQL results cache warmup, and the cluster scheduler when `runtime.scheduler.state_location` is not set. A scheduler with its own `state_location` does not wait for the check. Reads do not wait. With [`ready_state: on_registration`](#runtimeready_state), readiness does not wait for the check. Acceleration snapshots are not held back by the check: they keep their own [probe before the first publish](../../features/data-acceleration/snapshots#conditional-writes-on-the-snapshot-location).
 
@@ -1447,6 +1449,49 @@ Spice stops at startup and exits with an error in these cases:
 - The store does not support conditional writes, or accepts a write whose condition does not hold. Instances that share such a store could overwrite each other's state. Amazon S3, Azure Blob Storage and ADLS Gen2, Google Cloud Storage, and a local `file://` directory enforce conditional writes. An S3-compatible store must honor `If-None-Match` and `If-Match` on `PUT`.
 - `_spice/format.json` records a newer format version than this version of Spice supports, because a newer version of Spice wrote to the location. Upgrade Spice.
 - `_spice/format.json` is not valid.
+
+### Serve from a replicated copy of the location
+
+In vNext, a deployment can serve the accelerated datasets that another deployment writes from a copy of that deployment's `runtime.state` location, such as a bucket filled by [Amazon S3 Replication](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html). Set `runtime.state.location` to the copy. Nothing else in the Spicepod changes:
+
+```yaml
+runtime:
+  state:
+    location: s3://my-bucket-us-west-2/spice-state # filled by replication from s3://my-bucket/spice-state
+  params:
+    cayenne_vnext: enabled
+```
+
+Before starting a replica, confirm that the copy holds the writer's `_spice/format.json` and that its `location` names the writing location. The replica decides its role once, at its startup check. When `format.json` is missing from the copy, or has no `location`, an instance that can write to the copy records its own address there and runs as a writer of the copy, and a marker replicated later does not change that. To set up a copy:
+
+1. Run the writing deployment on a version of Spice that records the address, so its `format.json` has a `location`.
+2. Copy the location's existing objects, `_spice/format.json` included. [S3 Replication](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html) copies only objects written after the rule is created; use [S3 Batch Replication](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html) for existing ones.
+3. Check that the copy's `_spice/format.json` contains the writer's address, then start the replica.
+
+Give the replica read-only credentials for the copy, so a missing or older marker cannot make it a writer.
+
+The copied `_spice/format.json` records the writing location's address, which differs from the configured one, so the [startup check](#startup-check-of-the-state-location) makes the instance a read replica of the writing location:
+
+- The instance writes nothing to the copy, and does not connect to the sources of the Cayenne datasets kept in it. Their schema and primary key come from the stored table.
+- A refresh of, or a write to, such a dataset fails with an error that names the writing location:
+
+  ```text
+  Failed to refresh dataset 'orders' (cayenne): this instance is a read replica of 's3://my-bucket/spice-state' and does not refresh datasets. Refresh it on the deployment that writes that location.
+  ```
+
+- A Cayenne dataset in the copy needs `runtime.params.cayenne_vnext: enabled`. Without it, the dataset fails to load with an error that says to set it.
+- Queries keep serving the previous version of a dataset until every file of the newest version has arrived in the copy. When a version waits more than 15 minutes, Spice logs one warning that names the version and the number of missing files. [`dataset_acceleration_replica_lag_ms`](../../features/observability/index.md#available-metrics) grows while a version waits.
+
+The source PR, [spiceai/spiceai#17664](https://github.com/spiceai/spiceai/pull/17664), lists these limitations:
+
+- When the writer commits more often than the copy's replication delay, the replica trails the writer by up to about twice that delay.
+- A replica started while the newest version is still arriving is not ready until that version has arrived.
+- A copy that lags past the writer's file retention can lose a file of the version the replica serves, and queries that read that file fail with a missing-file error.
+- A copy that stops receiving objects looks healthy on the replica. Monitor replication on the store.
+- A copy at the same address on another store is not detected, and a location moved or restored to a new address runs as a read replica.
+- After the writer drops and recreates a dataset, a running replica keeps the old rows, then fails that dataset's queries until it restarts.
+- An accelerated view is served only when its newest version is complete in the copy at replica startup. Otherwise, restart the replica.
+- Datasets whose acceleration is not kept in the state location, such as `mode: memory` or `refresh_mode: caching` datasets, load from their sources as on any instance.
 
 ### Metrics for the state location
 

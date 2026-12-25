@@ -18,6 +18,12 @@ Copy the dashboard JSON from [monitoring/grafana-dashboard.json](https://github.
 
 Click "Load".
 
+The dashboard's **🤖 AI Models** row charts, for each model, LLM requests and failures per second, LLM request duration at the selected percentile, and prompt and completion tokens per second, from the `llm_requests`, `llm_failures`, `llm_internal_request_duration_ms`, `llm_prompt_tokens_total`, and `llm_completion_tokens_total` [metrics](../../features/observability/index.md#available-metrics). It also charts, for each embedding model, embedding requests and failures per second and embedding request duration at the selected percentile, from the `embeddings_requests`, `embeddings_failures`, and `embeddings_internal_request_duration_ms` metrics. Each failures panel stays empty until a model's first failed request.
+
+The **🔌 Connector Rate Control** row charts how data connectors limit their requests, so a throttled source can be told from a slow query. It shows in-flight source operations for the HTTP and GraphQL connectors (by origin) and the Databricks SQL Warehouse, Cosmos DB, and Git connectors (by dataset), and, for the HTTP and GraphQL connectors by origin, source requests per second, the average rate-control wait, the adaptive admission ratio, adaptively throttled requests per second, and upstream cooldown waits per second. These come from the `dataset_<connector>_inflight_operations`, `dataset_<connector>_rate_control_*`, and `dataset_<connector>_rate_limit_retry_after_waits_total` metrics, which `spiced` exports without configuration. A panel stays empty until a dataset of its connector makes a request.
+
+The **🔄 Resource Loading** row includes a **Catalog Load State** timeline from `catalog_load_state` (`0` Initializing, `1` Ready, `2` Disabled, `3` Error) for each catalog.
+
 ## Kubernetes
 
 View the [Kubernetes](../../deployment/kubernetes/helm/index.md) deployment guide for configuring the Prometheus Operator to scrape metrics from Spice pods (`monitoring.podMonitor.enabled=true`).

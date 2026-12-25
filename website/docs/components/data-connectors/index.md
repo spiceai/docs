@@ -68,7 +68,7 @@ Supported Data Connectors include:
 | `spark`                            | Spark                                 | Beta              | [Spark Connect][spark]       |
 | `sharepoint`                       | Microsoft SharePoint                  | Beta              | Object-store listing         |
 | `kafka`                            | Kafka                                 | Beta              | Kafka + JSON                 |
-| `abfs`                             | Azure BlobFS                          | Alpha             | Parquet, CSV, ORC            |
+| `abfs`, `abfss`                    | Azure BlobFS                          | Alpha             | Parquet, CSV, ORC            |
 | `clickhouse`                       | ClickHouse                            | Alpha             |                              |
 | `debezium`                         | [Debezium CDC][debezium] (Kafka consumer) | Alpha         | Kafka + JSON                 |
 | `cdc`                              | [Debezium push ingest][cdc] (no Kafka) | Alpha            | JSON + Avro HTTP             |
@@ -96,7 +96,7 @@ Supported Data Connectors include:
 [elasticsearch]: ./elasticsearch/index.md
 [cosmosdb]: ./cosmosdb/index.md
 [huggingface]: ./huggingface.md
-[gitrepo]: ./git.md
+[gitrepo]: ./git/index.md
 [debezium]: ./debezium.md
 [cdc]: ../../features/cdc/debezium-ingest.md
 
@@ -355,8 +355,11 @@ Schema inference happens once, when the dataset is first registered. Some connec
 | [DynamoDB](data-connectors/dynamodb)  | `schema_infer_max_records`         | 10      | Number of items sampled to infer the schema         |
 | [MongoDB](data-connectors/mongodb)    | `mongodb_schema_infer_max_records` | 400     | Number of documents sampled to infer the schema     |
 | [CSV files](../reference/file_format) | `csv_schema_infer_max_records`     | 1000    | Number of rows sampled to infer the CSV schema      |
+| [JSON and NDJSON files](../reference/file_format#json-schema-inference) | `schema_infer_max_records` | 1000 | Number of records sampled to infer the JSON schema |
 
 For connectors that read self-describing formats (Parquet, Arrow, Avro), the schema is read directly from file metadata and does not require sampling.
+
+JSON and NDJSON inference reads only that sample. A column that is `null` in every sampled record is inferred as `Null`, and a later non-null value fails the load or refresh unless the column type is declared. Point [`schema_source_path`](data-connectors/file) at a representative NDJSON file with a concrete non-null value for every column, or raise `schema_infer_max_records`. See [JSON schema inference](../reference/file_format#json-schema-inference).
 
 ### Runtime Schema Changes
 

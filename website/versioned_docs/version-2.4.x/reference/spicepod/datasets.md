@@ -283,7 +283,7 @@ Spice infers the dataset schema from the data source at startup. The inferred sc
 
 Accelerated datasets can opt into automatic, in-place schema evolution with the [`on_schema_change`](#on_schema_change) policy, which adopts lossless, widening-compatible source changes without a restart — and can additionally drop and recreate the accelerated table on incompatible changes (`drop_and_recreate`) when `refresh_mode: full` is set.
 
-For connector-specific inference parameters, runtime schema change behavior, and recommendations, see [Schema Inference](../../components/data-connectors#schema-inference).
+For connector-specific inference parameters, runtime schema change behavior, and recommendations, see [Schema Inference](../../components/data-connectors#schema-inference). JSON and NDJSON datasets sample the first 1,000 records by default; see [JSON schema inference](../../reference/file_format#json-schema-inference).
 
 ## `on_schema_change`
 
@@ -607,6 +607,8 @@ Supported values:
 
 - `on_change` (default) – Only create a new snapshot when the data has changed since the last snapshot.
 - `always` – Create a new snapshot after every refresh, regardless of whether the data has changed.
+
+`always` is the setting that republishes on a schedule even when a `refresh_mode: changes` or `append` table has not changed. That keeps the current snapshot younger than an S3 lifecycle window. See [Snapshot retention](../../features/data-acceleration/snapshots#snapshot-retention).
 
 ## `acceleration.snapshots_reset_expiry_on_load`
 
@@ -1141,6 +1143,8 @@ datasets:
       - name: amount
         type: numeric(18,4)
 ```
+
+For JSON, NDJSON, and CSV files, schema inference reads only a sample of records, so a column that is empty in every sampled record is inferred as `Null`. On v2.4.x, a declared type does not replace that inferred `Null` type when the file is read. A later non-null value then fails the load or refresh. Use [`schema_source_path`](../../reference/file_format#json-schema-inference) or raise `schema_infer_max_records` so inference sees a concrete value.
 
 ## `columns[*].nullable`
 

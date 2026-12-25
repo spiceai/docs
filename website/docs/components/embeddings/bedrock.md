@@ -31,7 +31,7 @@ These parameters are used for [Amazon Titan Text](https://docs.aws.amazon.com/be
 | Parameter    | Description                                                                                                             |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | `normalize`  | Whether or not to normalize the output embedding. Defaults to `true`.                                                   |
-| `dimensions` | The number of dimensions the output embedding should have. The following values are accepted: 1024 (default), 512, 256. |
+| `dimensions` | **Required**. The number of dimensions the output embedding should have. Accepted values: 1024, 512, or 256. |
 
 #### Amazon Nova Models
 
@@ -152,6 +152,19 @@ Bedrock embedding models resolve credentials the same way as Bedrock models, so 
 :::note[IAM Permissions]
 Regardless of the credential source, the IAM role or user must have appropriate bedrock permissions (e.g., `bedrock:InvokeModel`) to access the model. If the Spicepod connects to multiple different AWS services, the permissions should cover all of them.
 :::
+
+## Limitations
+
+- **Loading an embedding model sends an embedding request.** To check the model, Spice embeds the text `health` once when the model loads. It is a real request, billed by AWS like any other.
+- **Only foundation model IDs load.** Spice recognizes a model by the start of its ID: `amazon.titan-embed`, `cohere.embed`, or `amazon.nova-2-multimodal-embeddings`. A cross-region inference profile ID, such as `us.cohere.embed-v4:0`, fails to load with `The specified model '…' does not exist`. Spice keeps retrying the load, and `/v1/ready` reports not ready until the model is removed from the Spicepod.
+- **Every Titan model is called as Titan Text Embeddings V2.** Spice sends requests for any `amazon.titan-embed` model, such as `amazon.titan-embed-text-v1`, to `amazon.titan-embed-text-v2:0` ([spiceai/spiceai#17746](https://github.com/spiceai/spiceai/issues/17746)).
+- **Titan models need `dimensions`.** A Titan model without `dimensions` fails to load with ``Expected `param.dimensions`, but it was not provided``, so there is no default size.
+- **The vector size of a Cohere model cannot be changed.** Spice sends no `output_dimension`, so each model returns its default size: [1536 for Cohere Embed v4](https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters-embed-v4.html) (`cohere.embed-v4:0`) and [1024 for Embed v3](https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters-embed-v3.html).
+- **Cohere inputs are limited to 2048 characters.** Spice rejects a longer input before sending it, whatever `truncate` is set to, and `/v1/embeddings` answers HTTP `500` with `Input N is longer than maximum supported length 2048`.
+- **Titan models embed one input per request.** A `/v1/embeddings` request with 200 inputs sends 200 requests to Bedrock, at most `max_concurrent_invocations` (default `40`) at a time. Cohere models send up to 96 inputs per request.
+- **Some `/v1/embeddings` fields are not sent.** `dimensions`, `encoding_format`, and `user` are left out without an error: the vector size comes from the model's `dimensions` parameter, and vectors are always returned as a list of floats.
+- **Token arrays are sent as text.** An input given as an array of token IDs is sent as the IDs joined by spaces, such as `101 102 103`.
+- **Throttled requests are retried, then fail with HTTP `500`.** When Bedrock answers with `ThrottlingException`, Spice retries the request with increasing delays. A request that is still throttled after three to four minutes fails with HTTP `500` and `Embedding rate limit exceeded. ThrottlingException: …`, so a client cannot back off on a `429` status.
 
 ## Required IAM Permissions
 

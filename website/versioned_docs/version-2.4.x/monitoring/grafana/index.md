@@ -18,6 +18,8 @@ Copy the dashboard JSON from [monitoring/grafana-dashboard.json](https://github.
 
 Click "Load".
 
+The dashboard's **🤖 AI Models** row charts, for each model, LLM requests and failures per second, LLM request duration at the selected percentile, and prompt and completion tokens per second, from the `llm_requests`, `llm_failures`, `llm_internal_request_duration_ms`, `llm_prompt_tokens_total`, and `llm_completion_tokens_total` [metrics](../../features/observability/index.md#available-metrics). It also charts, for each embedding model, embedding requests and failures per second and embedding request duration at the selected percentile, from the `embeddings_requests`, `embeddings_failures`, and `embeddings_internal_request_duration_ms` metrics. Each failures panel stays empty until a model's first failed request.
+
 ## Kubernetes
 
 View the [Kubernetes](../../deployment/kubernetes/helm/index.md) deployment guide for configuring the Prometheus Operator to scrape metrics from Spice pods (`monitoring.podMonitor.enabled=true`).

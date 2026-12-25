@@ -804,6 +804,8 @@ datasets:
       retention_check_interval: 1h
 ```
 
+On a [Cayenne](../../components/data-accelerators/cayenne/index.md) table that has no primary key, keeps its data in object storage, and is partitioned by the time column, queries hide expired rows as soon as they fall outside `retention_period`, but the scheduled pass leaves the partition the cutoff falls in stored until all of its rows have expired. Expired rows can therefore stay stored for up to one more partition interval, and increasing `retention_period` before the pass removes them can make them visible again. This applies only when `retention_period` is the pass's only rule: `retention_sql` and `DELETE` statements remove rows as before. In v2.5.0-rc.1 and earlier, each scheduled pass deleted every expired row.
+
 ### Custom SQL-based Retention
 
 Evict data from an acceleration based on custom filter predicates using the [`acceleration.retention_sql`](../../reference/spicepod/datasets#accelerationretention_sql) parameter. This is useful for scenarios like soft-deleting rows in append datasets or removing data based on complex business logic.

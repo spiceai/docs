@@ -80,7 +80,7 @@ The model name. This will be used as the model ID within Spice and Spice's endpo
 | `openai_response_format`  | An object specifying the format that the model must output, see [structured outputs].                                                                                                                                                                                                        | -                           |
 | `openai_reasoning_effort` | For reasoning models, like `o1`, this parameter specifies the reasoning effort used for the model.                                                                                                                                                                                           | -                           |
 | `openai_usage_tier`       | The [OpenAI usage tier](https://platform.openai.com/settings/organization/limits) for the account. This parameter sets the maximum number of concurrent requests based on OpenAI's published limits per tier. Valid values are `free`, `tier1`, `tier2`, `tier3`, `tier4`, or `tier5`.       | `tier1`                     |
-| `responses_api`           | `enabled` or `disabled`. Whether to enable invoking this model from the `/v1/responses` HTTP endpoint using [OpenAI's Responses API](https://platform.openai.com/docs/api-reference/responses). When using OpenAI-compatible providers, ensure the provider supports OpenAI's Responses API. | `disabled`                  |
+| `responses_api`           | `enabled` or `disabled`. Controls the Chat Completions backend: `enabled` sends `/v1/chat/completions` requests to the provider's [Responses API](https://platform.openai.com/docs/api-reference/responses), and `disabled` sends them to its Chat Completions API. `/v1/responses` requests always go to the provider's Responses API. With an OpenAI-compatible provider, check that it has one. | `disabled`                  |
 | `openai_responses_tools`  | Comma-separated list of OpenAI-hosted tools exposed via the Responses API for this model.  These hosted tools are **not** available from the `/v1/chat/completions` HTTP endpoint. Supported tools: `code_interpreter`, `web_search`, `web_search_preview`.                                    | -                           |
 
 `web_search` selects OpenAI's current web search tool. `web_search_preview` selects the legacy tool of the same name, retained for older models that do not support the current one — prefer `web_search` unless the model rejects it.
@@ -124,6 +124,8 @@ A model that sets a federation parameter and `openai_api_key` in the Spicepod fa
 
 Spice supports several OpenAI compatible providers. Specify the appropriate endpoint in the params section.
 
+When `openai_api_key` is not set, Spice uses the secret `OPENAI_API_KEY` or `SPICE_OPENAI_API_KEY` if one exists, by default from an environment variable or `.env` file, and sends it to `endpoint`. To keep an OpenAI key from reaching another provider, set `openai_api_key` to that provider's key, or to `''` when the provider needs none.
+
 ### Reasoning From Compatible Providers
 
 OpenAI-compatible servers name a reasoning model's reasoning in one of two fields: `reasoning_content` ([llama.cpp's `llama-server`](https://github.com/ggml-org/llama.cpp/tree/master/tools/server), SGLang, DeepSeek) or `reasoning` (vLLM, Ollama, OpenRouter). Spice returns it to the client as `reasoning_content` in both cases, in streamed and non-streamed responses:
@@ -166,6 +168,12 @@ models:
 ```
 
 For examples of setting up NVIDIA NIM with Spice, see the [Nvidia NIM on AWS EC2](https://github.com/spiceai/cookbook/tree/trunk/nvidia-nim/ec2#readme) and [Nvidia NIM on Kubernetes](https://github.com/spiceai/cookbook/tree/trunk/nvidia-nim/kubernetes#readme) cookbook recipes.
+
+Before production use, check these settings and limitations:
+
+- **API key**: a NIM that does not check API keys needs no `openai_api_key`. Set it to `''` when Spice can read an `OPENAI_API_KEY` meant for OpenAI.
+- **Request limits**: `openai_usage_tier` limits requests to a NIM too, whatever its GPUs can serve. The default, `tier1`, sends at most 35 chat requests at a time and 3,000 a minute, and further requests wait in Spice. `tier5` is the highest: 125 at a time and 10,000 a minute. The limit on requests at a time does not cover streamed replies: a streamed request stops counting once its reply starts, so limit concurrent streams in the client or at the NIM. See [Usage Tier Rate Limiting](./deployment.md#usage-tier-rate-limiting).
+- **Responses API**: `/v1/responses` requests fail when the NIM serves only Chat Completions, and a model with `responses_api: enabled` does not load. Use `/v1/chat/completions`, and leave `responses_api` at its default, `disabled`.
 
 ### Parasail
 

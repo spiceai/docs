@@ -114,6 +114,8 @@ Panels from the Kubernetes integration (CPU, memory, and PVC utilization, and po
 
 <img width="800" src="/img/datadog/spice_datadog_dashboard.png"/>
 
+The dashboard's **🤖 AI Models** section charts, for each model, LLM requests and failures, LLM request duration at the selected percentile, and prompt and completion tokens per interval. [Datadog's OpenMetrics check](https://docs.datadoghq.com/integrations/openmetrics/) drops a counter's `_total` suffix, so `llm_prompt_tokens_total` arrives as `spiceai.llm_prompt_tokens.count`. It also charts, for each embedding model, embedding requests and failures and embedding request duration at the selected percentile, from `spiceai.embeddings_requests.count`, `spiceai.embeddings_failures.count`, and `spiceai.embeddings_internal_request_duration_ms_summary.quantile`. Each failures panel stays empty until a model's first failed request.
+
 ## OpenTelemetry OTLP Export
 
 As an alternative to scraping the Prometheus endpoint with the Datadog Agent, Spice can push metrics directly to Datadog's [OTLP Metrics Intake Endpoint](https://docs.datadoghq.com/opentelemetry/setup/intake_endpoint/) over HTTP. This is the recommended approach for agentless deployments (e.g. serverless, ephemeral containers) and for environments where the Datadog API key is managed through Spice's [secret stores](../components/secret-stores).

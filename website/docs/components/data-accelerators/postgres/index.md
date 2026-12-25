@@ -23,4 +23,4 @@ Spice does not switch a PostgreSQL acceleration to Cayenne on its own, and Cayen
 
 A PostgreSQL acceleration can hold data its source does not have: writes made with `write_mode: acceleration`, `write_back` writes not yet delivered, or append history the source no longer keeps. A v2.5 runtime cannot read a PostgreSQL acceleration, so move that data while still on v2.4. [Migrating to Spice Cayenne](../cayenne/migration.md) covers each step.
 
-The [PostgreSQL data connector](../../data-connectors/postgres/index.md) (`from: postgres:`), the [PostgreSQL catalog connector](../../catalogs/postgres.md), and [PostgreSQL logical replication](../../../features/cdc/postgres-replication.md) are not affected.
+The [PostgreSQL data connector](../../data-connectors/postgres/index.md) (`from: postgres:`), the [PostgreSQL catalog connector](../../catalogs/postgres/index.md), and [PostgreSQL logical replication](../../../features/cdc/postgres-replication.md) are not affected.

@@ -61,14 +61,16 @@ Large embedding jobs are transparently split across multiple API calls.
 
 ### Retry Behavior
 
-Embeddings retry with fibonacci backoff, up to **10 retries**. Retriable conditions:
+When Spice embeds a dataset column, a search query, or a call to `embed()`, a failed request is retried up to **10 times** with Fibonacci backoff. The waits add up to about four minutes, plus the time each request takes. These failures are retried:
 
-- An OpenAI API error carrying code `429` (rate limit, throttling), `500`, or `503` — or no code at all
-- A transport-level response with status `429`, `500`, `502`, `503`, or `504`
-- Transient `reqwest` errors (connect failures, timeouts, request/body errors)
-- Malformed response bodies that fail JSON deserialization
+- A rate limit: HTTP `429` with the code `rate_limit_exceeded` or `429`, or with no code. An exhausted quota (`insufficient_quota`) is not retried
+- A server error: HTTP `5xx`
+- Any other refusal without an error code Spice can read, such as a `401`, `403`, or `404` from a gateway or proxy, or a `400` in another provider's format
+- A connection failure, a timeout, or a response body that is not the expected JSON
 
-Throttling (429 with rate-limit body) is detected explicitly and surfaces as a structured rate-limit error after retries are exhausted.
+A request that the endpoint refuses as invalid is not retried, because the same texts would be refused again: HTTP `400` with the type `invalid_request_error`, `413`, or `422`. On OpenAI, an input longer than the model's context window fails this way, and the query or refresh reports the endpoint's message at once.
+
+A `/v1/embeddings` request that the endpoint refuses is not retried. Retry it in the client.
 
 ## Capacity & Sizing
 
@@ -87,9 +89,9 @@ Spice v2.5 and later use `model` and `encoding_format` as request metric labels.
 | `embeddings_internal_request_duration_ms`      | Histogram | same as above                                 | Request latency (client-side).     |
 | `embeddings_load_errors`                       | Counter   | -                                             | Runtime load-time errors.          |
 | `embeddings_active_count`                      | Gauge     | -                                             | Currently-loaded embedding models. |
-| `embeddings_load_state`                        | Gauge     | -                                             | Load state (0/1).                  |
+| `embeddings_load_state`                        | Gauge     | `model`                                       | Load state: `0` initializing, `1` ready, `2` disabled, `3` error, `4` refreshing, `5` shutting down. |
 
-See [Component Metrics](../../../features/observability/component_metrics) for enabling and exporting metrics.
+These metrics cover `/v1/embeddings` requests and the texts of dataset columns and searches. See [Component Metrics](../../../features/observability/component_metrics) for enabling and exporting metrics.
 
 ## Task History
 
@@ -100,8 +102,12 @@ Embedding request operations emit `text_embed` spans in [task history](../../../
 - `outputs_produced` (number of vectors returned)
 - Errors (when applicable)
 
+The task of a request that a query makes, such as a vector search, is a child of the query's task: its `parent_span_id` is the query's `span_id`.
+
 ## Known Limitations
 
+- **`embed()` is not in metrics or task history**: A request that the SQL `embed()` function makes reaches the provider, but adds nothing to `embeddings_requests` or `embeddings_failures` and has no `text_embed` task. Use the provider's usage page to count these requests. The query itself is recorded as a `sql_query` task.
+- **Refused `/v1/embeddings` requests return HTTP `500`**: The response body has the provider's message, but its status is `500` whatever status the provider sent, such as `400` or `429`. Read the body to tell an invalid input from a rate limit.
 - **No automatic truncation**: Inputs longer than the model's context window fail with a 400 error; truncate or chunk at the caller.
 - **No token-level rate limiting**: The rate controller counts requests; token-level TPM limits imposed by OpenAI may still be hit and surface as 429.
 - **Provider compatibility varies**: OpenAI-compatible providers may not implement every parameter (dimensions, user, encoding_format).

@@ -22,4 +22,4 @@ Spice does not switch a DuckDB acceleration to Cayenne on its own, and Cayenne d
 
 A DuckDB acceleration can hold data its source does not have: writes made with `write_mode: acceleration`, `write_back` writes not yet delivered, or append history the source no longer keeps. A v2.5 runtime cannot read a DuckDB acceleration file, so move that data while still on v2.4. [Migrating to Spice Cayenne](../cayenne/migration.md) covers each step.
 
-The [DuckDB data connector](../../data-connectors/duckdb/index.md) (`from: duckdb:`) and the [DuckLake connector](../../data-connectors/ducklake.md) are not affected. They read through an installed DuckDB library over ADBC, which `spiced` loads at runtime rather than compiling in.
+The [DuckDB data connector](../../data-connectors/duckdb/index.md) (`from: duckdb:`) and the [DuckLake connector](../../data-connectors/ducklake/index.md) are not affected. They read through an installed DuckDB library over ADBC, which `spiced` loads at runtime rather than compiling in.
