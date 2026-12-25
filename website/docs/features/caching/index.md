@@ -40,6 +40,8 @@ runtime:
 | `search_results` | Yes      | Enabled by default. Configures the Runtime cache for results from searches. See the [Common Caching Parameters](#common-caching-parameters) for cache parameter details.     |
 | `embeddings`     | Yes      | Enabled by default. Configures the Runtime cache for embeddings requests. See the [Common Caching Parameters](#common-caching-parameters) for cache parameter details.       |
 
+Every embedding model reads and writes only its own entries in the embeddings cache, so two models that use the same provider model with different `params` never return each other's vectors. The models still share the cache's `max_size`, eviction, and metrics. In v2.5.0-rc.1 and earlier, most providers key an entry by the provider's model ID and the input alone, so such models can return each other's cached vectors until the entry expires.
+
 ## Common Caching Parameters
 
 Every cache type (`sql_results`, `search_results`, `embeddings`) supports the following parameters:
@@ -157,7 +159,7 @@ Entries written with `encoding: zstd` are exempt — they keep the serialized by
 
 When a background [stale-while-revalidate](#stale-while-revalidate) revalidation is declined for this reason it is reported as `results_cache_swr_revalidations{outcome="unboundable"}`, and the previous entry is left in place to be served stale until it expires.
 
-While a cacheable SQL result streams to the client, the runtime keeps a copy of its batches to store when the stream ends. That copy is charged to the query memory pool, [`runtime.query.memory_limit`](../../reference/spicepod/runtime#runtimequerymemory_limit). When the pool cannot hold it, the copy is dropped and the result is not cached; the query still returns every row. Under memory pressure, large results therefore go uncached more often, and they compete with joins and sorts for the same pool. A copy dropped this way is not reported as `unboundable`; the runtime logs it at `DEBUG` level.
+While a cacheable SQL result streams to the client, the runtime keeps a copy of its batches to store when the stream ends. That copy is charged to the query memory pool, [`runtime.query.memory_limit`](../../reference/spicepod/runtime.md#runtimequerymemory_limit). When the pool cannot hold it, the copy is dropped and the result is not cached; the query still returns every row. Under memory pressure, large results therefore go uncached more often, and they compete with joins and sorts for the same pool. A copy dropped this way is not reported as `unboundable`; the runtime logs it at `DEBUG` level.
 
 ## Warming the Cache After a Restart
 
@@ -361,7 +363,7 @@ When `stale_while_revalidate_ttl` is set to a non-zero value:
 
 If a revalidation fails or its result is discarded, the previous result keeps being served until `item_ttl + stale_while_revalidate_ttl`, then becomes a miss. `results_cache_swr_revalidations` reports the failure.
 
-At most a quarter of the query admission limit, and at least one, background revalidations run at once: a quarter of [`runtime.query.max_concurrent_queries`](../../reference/spicepod/runtime#runtimequerymax_concurrent_queries), or, when it is unset or `0`, a quarter of the default the runtime sizes from its CPU entitlement. A stale hit that arrives while that many revalidations are running is still served from the cache, with `STALE`, but starts no revalidation; the entry stays stale, a later stale hit revalidates it, and `results_cache_stale_swr_count` counts the skip. A revalidation that has not finished 5 minutes after the stale hit that started it is cancelled, which frees its slot, and is reported as `results_cache_swr_revalidations{outcome="timed_out"}`. The cancellation also ends a revalidation query that is still waiting for query admission or planning, so it does not run after its deadline. The cancellation applies only to that revalidation; other queries continue.
+At most a quarter of the query admission limit, and at least one, background revalidations run at once: a quarter of [`runtime.query.max_concurrent_queries`](../../reference/spicepod/runtime.md#runtimequerymax_concurrent_queries), or, when it is unset or `0`, a quarter of the default the runtime sizes from its CPU entitlement. A stale hit that arrives while that many revalidations are running is still served from the cache, with `STALE`, but starts no revalidation; the entry stays stale, a later stale hit revalidates it, and `results_cache_stale_swr_count` counts the skip. A revalidation that has not finished 5 minutes after the stale hit that started it is cancelled, which frees its slot, and is reported as `results_cache_swr_revalidations{outcome="timed_out"}`. The cancellation also ends a revalidation query that is still waiting for query admission or planning, so it does not run after its deadline. The cancellation applies only to that revalidation; other queries continue.
 
 #### Example Configuration
 

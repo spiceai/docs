@@ -11,7 +11,9 @@ The following parameters are specific to HuggingFace models:
 | Parameter  | Description                                                                                                                                                                   | Default |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `hf_token` | The Huggingface access token.                                                                                                                                                 | -       |
-| `pooling`  | The [pooling method](https://huggingface.co/docs/text-embeddings-inference/en/cli_arguments) for embedding models. Supported values are `cls`, `mean`, `splade`, `last_token` | -       |
+| `pooling` | How token embeddings are combined into one vector: `cls` or `mean`. See [Pooling](./deployment.md#pooling). | `mean` |
+| `max_seq_length` | The longest input, in tokens. | The model's own limit: `max_seq_length` in the repository's Sentence Transformers config when it has one, otherwise `max_position_embeddings` in `config.json`, less the position offset of a RoBERTa, XLM-RoBERTa or CamemBERT model (`pad_token_id` + 1) |
+| `truncate` | What to do with an input longer than the maximum: `NONE` rejects the request, `END` discards the end of the input, and `START` discards the start. | `NONE` |
 
 Here is an example configuration in `spicepod.yaml`:
 
@@ -23,7 +25,7 @@ embeddings:
 
 Supported models include:
 
-- All models tagged as [text-embeddings-inference](https://huggingface.co/models?other=text-embeddings-inference) on Huggingface
+- Models tagged as [text-embeddings-inference](https://huggingface.co/models?other=text-embeddings-inference) on Hugging Face whose architecture Spice can run, such as BERT models. Not every tagged model loads: Qwen2 embedding models do not.
 - Any Huggingface repository with the correct files to be loaded as a [local embedding model](local).
 
 ## Model Weights

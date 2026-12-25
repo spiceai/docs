@@ -26,7 +26,7 @@ API keys must be sourced from a [secret store](../../secret-stores/) in producti
 
 ### OpenAI-Compatible Providers
 
-Set `endpoint` to target any OpenAI-compatible provider (Azure OpenAI, xAI, Groq, Together, on-prem vLLM, etc.). See the [OpenAI model reference](./) for provider-specific configuration examples. The `/v1/responses` endpoint works with all OpenAI-compatible providers through automatic format adaptation. When setting `responses_api: enabled` (which proxies Chat Completions through the Responses API backend), confirm the target provider implements OpenAI's Responses API natively.
+Set `endpoint` to target any OpenAI-compatible provider (Azure OpenAI, xAI, Groq, Together, on-prem vLLM, etc.). See the [OpenAI model reference](./) for provider-specific configuration examples. The `/v1/responses` endpoint and `responses_api: enabled` both need a provider that implements OpenAI's Responses API, as [Responses API](#responses-api) describes.
 
 ## Resilience Controls
 
@@ -64,7 +64,7 @@ The built-in rate controller queues and paces outbound requests to stay within t
 
 ### Responses API
 
-All configured models are registered for the `/v1/responses` endpoint. For OpenAI-compatible providers, Spice automatically adapts between Chat Completions and Responses API formats, so `/v1/responses` works even when the backend only supports `/v1/chat/completions`.
+Every `openai:` model is registered for the `/v1/responses` endpoint, whatever `responses_api` is set to. Spice sends a `/v1/responses` request to the provider's own `/v1/responses` endpoint and does not translate it to Chat Completions, so it fails when the provider only supports `/v1/chat/completions`. Use `/v1/chat/completions` for a model of such a provider.
 
 When a model uses Spice tools, each tool call Spice ran appears in the `/v1/responses` output as an `mcp_call` item ahead of the answer. See [Tool Calls in Responses API Output](../../../features/large-language-models/tools.md#tool-calls-in-responses-api-output).
 
@@ -116,14 +116,19 @@ Chat and Responses operations emit these [task history](../../../reference/task_
 - **No automatic token counting for rate limiting**: The rate controller counts requests, not tokens. Token-level rate limits imposed by OpenAI (TPM) are not pre-checked; excess requests surface as 429 errors.
 - **No chat/responses application retry**: Retries for chat/responses are not implemented at the Spice layer. Pace chat and responses requests with `openai_usage_tier` to stay under rate limits.
 - **OpenAI-compatible providers vary**: Not every OpenAI-compatible provider implements every parameter (e.g., `responses_api`, `openai_reasoning_effort`). Test against your specific provider.
-- **Load-time health check behind a custom `endpoint`**: When a model loads, Spice sends a short chat request capped at 300 tokens. With the default endpoint, the cap is sent as `max_completion_tokens`. With a custom `endpoint`, such as an LLM gateway or proxy, it is sent as `max_completion_tokens` for model names that start with `gpt-5`, `o3`, or `o4`, and as `max_tokens` for other names. In vNext, when the server refuses `max_tokens` with `unsupported_parameter`, Spice asks once more with `max_completion_tokens`. In v2.5.0-rc.1 and earlier, the cap is always sent as `max_tokens` behind a custom `endpoint`, so a GPT-5 or o-series reasoning model there fails to load with `400 unsupported_parameter` ([spiceai/spiceai#15736](https://github.com/spiceai/spiceai/issues/15736)).
+- **Reply limits behind a custom `endpoint`**: OpenAI replaced `max_tokens` with `max_completion_tokens`, but many OpenAI-compatible servers read only `max_tokens`. Spice sends a request's `max_completion_tokens`, including the limit of a `/v1/messages` or Gemini API request, in the parameter the endpoint reads:
+  - With the default endpoint, and for model names that start with `gpt-5`, `o3`, or `o4` on any endpoint, as `max_completion_tokens`.
+  - With a custom `endpoint`, such as an LLM gateway or proxy, and any other model name, as `max_tokens`. When the server refuses `max_tokens` with `unsupported_parameter`, Spice sends the request again with `max_completion_tokens`, and uses that parameter for the model from then on.
+
+  A request that sets `max_tokens` itself is passed on unchanged. The short chat request that checks a model when it loads, capped at 300 tokens, follows the same rules. In v2.5.0-rc.1 and earlier, a request's `max_completion_tokens` always keeps that name, so a server that reads only `max_tokens` ignores the limit ([spiceai/spiceai#17539](https://github.com/spiceai/spiceai/issues/17539)). In those versions, the load-time check always sends its cap as `max_tokens` behind a custom `endpoint`, so a GPT-5 or o-series reasoning model there fails to load with `400 unsupported_parameter` ([spiceai/spiceai#15736](https://github.com/spiceai/spiceai/issues/15736)).
 
 ## Troubleshooting
 
 | Symptom                                      | Likely cause                                           | Resolution                                                                                           |
 | -------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| The model does not load, and `/v1/ready` returns `503` | The endpoint is unreachable, refuses the key or the account, or does not serve the model in `from`. | Read the cause in the log, or in `error_message` from [`/v1/models?status=true`](../../../api/HTTP/get-models). Spice [retries the load](../index.md#model-loading-and-readiness), so a cause fixed at the endpoint, such as an exhausted quota, needs no restart. |
 | `401 Unauthorized`                           | Wrong / revoked API key.                               | Rotate the key, update the secret store.                                                             |
 | `429 rate_limit_exceeded`                    | Tier budget too low or burst exceeds concurrency.      | Raise `openai_usage_tier`, reduce `max_concurrency`, or upgrade the OpenAI tier.                     |
 | `429 tokens_per_min` errors despite pacing   | Spice rate-limits requests, not tokens.                | Reduce per-request token budget; throttle via `max_concurrency`.                                     |
-| Responses API returns `404`                  | Provider does not implement Responses natively and `responses_api: enabled` is set. | Set `responses_api: disabled` (default) to use the automatic Chat Completions adapter for `/v1/responses`. |
+| `/v1/responses` fails, but `/v1/chat/completions` works | The provider does not implement the Responses API. | Send requests for this model to `/v1/chat/completions`. `responses_api: disabled` does not change where `/v1/responses` requests go. |
 | Slow first-token latency                     | `stream=false` waits for full completion.              | Use `stream=true` for interactive chat.                                                              |

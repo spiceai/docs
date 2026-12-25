@@ -156,7 +156,7 @@ Plan the data volume for:
 | Protected snapshots and deletion vectors   | Bounded by the compaction triggers below and by retention; `cayenne_storage_bytes` by `tier` shows the split                            |
 | Metastore                                  | ~10 MB per 1,000 files plus its WAL (`cayenne_metastore_db_bytes`, `cayenne_metastore_wal_bytes`)                                       |
 | In-memory CDC tier checkpoints             | Written to the data directory under memory pressure                                                                                     |
-| Spill                                      | On `runtime.query.temp_directory`: 2–4× the largest spillable input, under DataFusion's 100 GB total cap                                |
+| Spill                                      | On `runtime.query.temp_directory`: 2–4× the largest spillable input, under the spill limit queries and compaction share (80% of free space at startup, at most 100 GiB)                                |
 
 The runtime warns at startup when the data or metastore volume has under 10% or under 2 GiB free (`Cayenne data volume is low on free space` / `Cayenne metastore volume is low on free space`), because a full data volume fails CDC ingestion. Alert on the volume's free bytes in production.
 
@@ -252,7 +252,7 @@ Spice Cayenne uses two in-memory caches to accelerate query performance:
 
 The footer cache stores Vortex file metadata, including schemas, statistics, and encoding information. It is engine-global and shared across every Cayenne-accelerated dataset, so it is set under `runtime.params`, not per dataset. Larger cache sizes benefit workloads with many files.
 
-- Default: unset — when omitted, DataFusion's default file-metadata-cache limit of 50 MB applies
+- Default: 1/32 of total memory, clamped to 50 MiB–2 GiB, when the Spicepod has a Cayenne acceleration or a Cayenne catalog at startup. In v2.5.0-rc.1 and earlier, DataFusion's default file-metadata-cache limit of 50 MB applies when the parameter is unset
 - Increase for datasets with many small files
 - A footer is cached when Cayenne writes the file, and when a node first reads a file whose footer is not cached, such as after a restart, from a snapshot, or from files another node wrote. Later queries reuse it instead of reading it from storage again. With `cayenne_segment_cache_mb: 0`, a footer read from storage is not cached when the first read of the file's tail also returns row data, which is the case for most files.
 - Each file counts against the limit at its fully expanded size: the serialized footer plus about 4 KB per file, 2.5 KB per top-level column, and 768 bytes per segment. A 20-column file with 100 segments counts about 130 KB plus its serialized footer, so size the cache from column and segment counts, not file count alone

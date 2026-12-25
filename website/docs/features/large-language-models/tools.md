@@ -84,6 +84,8 @@ When a model requests to call a runtime tool, Spice runs the tool internally and
 
 Lowering the limit can help prevent runaway tool chains in cases where a model repeatedly invokes tools without converging on a final answer.
 
+The value must be a whole number. Any other value stops the model from loading, with an error that names `tool_recursion_limit`. In v2.5.0-rc.1 and earlier, the runtime also logs a warning that it ignores `tool_recursion_limit` for the model's provider. The warning is wrong: the limit applies.
+
 ```yaml
 models:
   - name: my-model

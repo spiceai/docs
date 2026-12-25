@@ -214,7 +214,7 @@ datasets:
       enabled: true
       engine: cayenne
       mode: file
-      refresh_interval: 1h
+      refresh_check_interval: 1h
 ```
 
 :::warning[Limitations]

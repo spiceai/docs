@@ -143,5 +143,6 @@ Computing `created_at` and `updated_at` walks the reference's commit history onc
 - `max_files` stops the tree walk once that many files have matched, so later files are not returned. No error is raised when the limit is reached.
 - Filters on `path`, `name`, `sha`, and `version` are applied after the tree walk; they do not reduce the files the connector reads. Use `include` to limit the walk.
 - The first clone downloads the full repository history into `cache_path`. Datasets that use the same repository URL and `cache_path` share one clone.
+- Two datasets on different repositories must not share a cache directory. If they do, both return the files of the repository that was cloned first, with no error. The default directory's name replaces `/` and `:` in the repository URL with `_`, so `example.com/a/b_c` and `example.com/a_b/c` share one. Set a separate `cache_path` for each repository, and change it when `from` changes to another repository.
 
 :::

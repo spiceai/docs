@@ -49,8 +49,11 @@ Example:
 
 ```yaml
 catalogs:
-  - from: spice.ai
+  - from: spice.ai/demo-org/tpch
     name: spiceai
+    params:
+      spiceai_api_key: ${secrets:SPICEAI_API_KEY}
+      spiceai_region: us-east-1
     include:
       - 'tpch.*' # Include only the "tpch" tables.
 ```

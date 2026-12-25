@@ -1,0 +1,70 @@
+---
+id: get-workers
+title: "List Workers"
+description: "Returns a list of all registered workers in the runtime. Workers are configurable processing units that can perform tasks like load balancing between models or implementing fallback strategies."
+sidebar_label: "List Workers"
+hide_title: true
+hide_table_of_contents: true
+api: eJzdV0tv3EYM/ivEnGpAXjsBArS6GU1auHATIEmRg214uRK1mng0o8xQu3EW+u8FR4/VWhskcXrqyd4Rh/xIfnzMTjGug0qv1Qfn78kHdZuonELmdc3aWZWqt8SNtwEQjA4MrgA0BjytdWDylMO2uwnaApcEvrGsK1pArxHQE2TOFnrdeFwZgtq7jELQdg2N1RyAS2TI0EJNvnC+AsZwH8DoewLjMIcVGrSZXFgRb4ksVC4nE8B50FVtqCLL8rlAY1aY3UNgj0xrTWGhEuVq8ij+XOYqVWviux60SlSNHiti+ZFe75TFilSqBAaySpSWGHxqyD+ox5F5XxJ0chKV6DuF2tlA8Ast1osElh+Ds0tBuczCZnkiWDx9arSnXKUFmkCJCllJFap0p/ihFtuBvbZrlSiyTSW5ES0qUVnYSHpYsxGxPzqIbXsrSjvDQdQ8Pz+XP4dgr/rkTbL117s3r2F0NHOWybLcxLo2OosBO4u2090cpVt9pIxnQXk7hGDrsa7Ji4EYm+XZ5tlZb30JZPPaacuHEbmeaEVG8bb2kjzWnWvxdI8BvUfJi2aqwrexdYwEbTuntbPgI7spH9h7iHII62OUkSSJ0uHOmOoIyqnVAdT1Pq+2MWZeaBcw+R1TJWUhoDo8kDsKqh3N7t1dOWcI7dzfkrgkCb8OgxIpsxVBEygHDIAWrq7+7spJdHf0n1NxznyRHHjf6Zb7gZGbGARn6U0RS2p+t5M6vD3WzFvC/GGZwPLSatZo9Bdt1/L7lffOL0+knkfd38aZuap2liyDFtbvVQLaHKxjeCAGL0YnJTe1rW7b5IctRYXADjDLqGbpgJYykQ4TM9HXJ+nPdZBmmo9e+Mbaw7bxshc50P+V0riwQBJecFnWeL8viNFoAlvNpRDGxUto+hsVhYBrelQiMVnz0uiOf6Aofh5X2z4hvL2VflQJUz0VnkIpxJGZJRSmg0wOn5+Uzrm9UDYcZ1rutnZi6F1//lKOn2JqmMWUw6rhyB0ZspRLIUwMvXZ8Fc/VrYwY+owyaWOL72plGETvOsMTKDGX7W3b7oW63ntpCydtYg7RHM4nEeqp+l3dSCTmUxjNFh8CLEX58kTN8chUHCaWmByd3I3WlVweBtJkQ/Cusfmpdys9b7wvtUBdNUzSCD41FDiMq0vhXCzaFfphjdEWECYKocBQamcXN3Y/ZlL2DUmQhxWl33XmtcxMVS0W0UOhfeBE4hIt9/+t8AvoAmpPG+2aMOAoUJsjNrtE0mc+kxXk2DIQBgpMaHJjBWgywZaIdNKpvrETf5Ob/zBkKhE633U7IyXiwY0dgpXc/HR4juqPXUa9OLZ5XVomL20pkN+Qf9zPtqU+3In3q+n3rmSHxKWuxaqLuo7FPc48ygWl4KyIS9evwnEF5lKlarL6qER1aLuluPFGpapkrtOzM+MyNKULnP56/tv5jH1X8hly2pBxtezlvd8L+H1oPF3HXp6eisblQkl7CZQ1XvNDtIe1vrsn+T+2HlnYItn62u2fGEcbQah1RjnsRYzOSKo7HQvnosaspNPnCwGvc3k6FJr84Zc2UeJ+p/j54sXi/LSxgWWgyrfaBa7QTrTGBfvDGL5HO+CYyv/Fe6qv+tgSaoPaSkgiSXY9ma7V5plK1Hb/qhTGyPlut8JA/3jTtnLcPa3imjisK8PD6KshfNrD6yjoyLL9a2+DphGhSMkNeh3zLTRMVEmYC0uud/2ti7jZTW7NilS0jLX256v3qm3/BWNGbQ0=
+sidebar_class_name: "get api-method"
+info_path: docs/api/HTTP/runtime
+custom_edit_url: null
+proxy: http://localhost:8090
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List Workers"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/v1/workers"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns a list of all registered workers in the runtime. Workers are configurable processing units that can perform tasks like load balancing between models or implementing fallback strategies.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-workers.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-workers.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-workers.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

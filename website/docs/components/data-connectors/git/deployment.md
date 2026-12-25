@@ -35,13 +35,17 @@ datasets:
 
 ## The Clone Cache
 
-By default, the clone is kept under the system temporary directory, at `spice_git_cache/<sanitized_repository_url>`. In the Spice container images, that is `/tmp`, which is in the container's writable layer. The clone is lost when the container is replaced, and the next start clones the whole repository again.
+By default, the clone is kept under the system temporary directory, in `spice_git_cache/`. The name of its directory is the repository URL without credentials, with `/` and `:` replaced by `_`, followed by a digest of the URL, so each repository URL has its own clone. In the Spice container images, that is `/tmp`, which is in the container's writable layer. The clone is lost when the container is replaced, and the next start clones the whole repository again.
 
-For a large repository, or one where a fresh clone is slow or limited by the Git host, set `cache_path` to a directory on a persistent volume. The directory must be writable by the user Spice runs as (UID `65534` in the Spice images). Give each repository its own `cache_path`. Two datasets that read different repositories must not share one.
+For a large repository, or one where a fresh clone is slow or limited by the Git host, set `cache_path` to a directory on a persistent volume. The directory must be writable by the user Spice runs as (UID `65534` in the Spice images). Give each repository its own `cache_path`.
+
+Datasets that read the same repository URL can share a `cache_path`. The connector compares URLs without HTTP credentials and trailing slashes, and treats `repo` and `repo.git` as different repositories. When the directory holds a clone of another repository, the dataset fails to load, and the clone is left as it is. See [Troubleshooting](#troubleshooting).
 
 The cache holds the repository's full history, not a shallow copy. Size the volume for the repository as `git clone` would download it, plus the checked-out working tree.
 
-If `spiced` stops partway through the first clone, the next start fetches into the partial clone and completes it. If the first clone fails before it writes anything, for example because the host does not resolve or authentication fails, it leaves an empty directory at the cache path. Later attempts then fail with `could not find repository at '<cache_path>'`, even after the cause is fixed ([spiceai/spiceai#17769](https://github.com/spiceai/spiceai/issues/17769)). Delete the empty directory to recover. See [Troubleshooting](#troubleshooting).
+If `spiced` stops partway through the first clone, the next start fetches into the partial clone and completes it. If the first clone fails before it writes anything, for example because the host does not resolve or authentication fails, the next attempt clones again. The `cache_path` directory can exist before the first start if it is empty.
+
+When Spice is upgraded from 2.4 or earlier, a dataset without a `cache_path` clones its repository again, because those releases name the default directory without the digest. The earlier directory is not removed. A clone in a `cache_path` is kept when it is of the dataset's repository.
 
 ## Container Images and Git LFS
 
@@ -106,7 +110,8 @@ Dataset refreshes and queries are recorded in [task history](../../../reference/
 
 | Symptom                                                                                     | Likely cause                                                                                                                         | Resolution                                                                                                                         |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `could not find repository at '<cache_path>'`                                               | An earlier first clone failed and left an empty directory at the cache path ([spiceai/spiceai#17769](https://github.com/spiceai/spiceai/issues/17769)), or `cache_path` points at a directory that is not a clone. This error then replaces the original one. | Find the original cause in the first `WARN` line after a start with no cache directory, and fix it. Then delete the empty directory, and restart Spice or reload the dataset. |
+| `The cache_path directory '<cache_path>' holds a clone of <url>, not of <url>` | `cache_path` was used for another repository: two datasets share it, or the dataset's `from` changed. | Set `cache_path` to a directory of its own for this repository, or delete the directory to clone again. |
+| `could not find repository at '<cache_path>'` | `cache_path` points at a directory that holds files but is not a clone. | Set `cache_path` to an empty or new directory. |
 | `Authentication failed for Git repository … HTTP authentication required but no credentials were provided` on a public URL | The repository does not exist, or it is private. GitHub answers both with an authentication challenge.                              | Check the URL. For a private repository, set `git_token`.                                                                          |
 | `Git connector has been disabled after a permanent error`                                   | An earlier attempt hit an authentication, certificate, or `403` error, and `disable_on_permanent_error` is `true`.                      | Find the first `ERROR` line for the URL, fix the credential or access, and restart Spice.                                          |
 | `git-lfs CLI is not available on PATH`                                                      | `enable_lfs: true` in an image without `git` and `git-lfs`.                                                                          | Build an image that adds both, or set `enable_lfs: false`.                                                                         |

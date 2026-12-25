@@ -1,0 +1,79 @@
+---
+id: get-table
+title: "Load a table."
+description: "A table Spice reads unchanged from an Iceberg table (a federated `iceberg:`"
+sidebar_label: "Load a table."
+hide_title: true
+hide_table_of_contents: true
+api: eJztWN1v2zYQ/1cO3ENSQP5olgKbMAzI1rQrUBRr4j7FQc2QZ4ktRaokZScw9L8PR0q2HKfJQ/e05ckyj/fB+/jdkRsWeOFZfsXeCbxBV7DrjEn0wqk6KGtYzs4g8BuNcFkrgeCQSw+NESU3BUpYOlsBN9Cxd3uPOSxRouMBJSxUouWLubEOFoVuMF+A5IF7DBnwjkmZoSDr4K1uEAQPXNsio4UB+fXr93MT+V6A8uAwNM6gBO4hlDzs25ODCh5E4xyaABUGTsqBG7n9MzfaCk5HzkBbLvujRcZkAlgDuEJ3Bw6/NehDBt4ObRJaoQlzk3wUSgRveO1LG5LzjjwYvA3wrUlCuPRjOANhdVMZ4JKUBhsZo9lzY5vglRz4XpSYJCddwANYIzCDdam2MfqKWHe7ouj43XkLSi5hXaIBFWDNyXOF8gEdSmhMUJrWo0OTF8ZwZu7AhhJdb9QxFwJ1Cm4GaxXKrZ6kX9iqbgJ68I0oKSJY3aCUyhSeor1SuE7hnBtvGycwhUx5MHYbuS6sy8ajTEoWp9PpIgPDK2WKeDyH3FuTJ4fODZ2INl5+fA+hdLYpys4iZXxALscsY7Ymy5U17yTLWYHhczwWy1jNHa8woKN62DDDK2R5/PE1F7RDUT3UPJTsfpHMSoTtTrDLXRBJJ+WLcihZHlyDGfOixIqzfMPCXU1KfHDKFKxts63e3qqndf6Aumva7GtrPHqin0yn9HOoZ7+8h1Cw1RzrhWVMWBPQBJLD61qrVFWTL56EbQ6NsTdfUIQHT9drvTi/nMHiveVyRpou0Dc6LPKd7iO/X9XrEh2mTJ4bH6yjRP5gYSGsWapiQdm3oHVe4Eg4lGiC4tovcuB9ad073pGfm6XS6FOOES7YtYEB877rr1hvEUFq7Sjvgkpu3lKe9MK+33u+DDwiLH4rQ6h9Ppl0ADvmNQHE2Lpi4msUk58i26hn+30xZm221T7qEW9nxlWfGhkzjdbsum0zFlTQZOLQ/zFlWNsS/fR7SZOMFtxQWd+khCE4uN8ufiRphg5H56w79HZafoK3Qu95QabEXWSRxENZcXUnSpmABTqWsaV1FQ9p6ecTlrFKGVU1Fcun0eVJ+mEJdvoOCBlDQ9xX7IO9bET5oQeX81uByclZR4oxGS7/weVF6lDD1Ut0KyXwk+ErrvR9nncmoDNc0y50570n+9h38YrrMzJ0mBhD4kOEPl+6DRnDW17VGveCs3URe8OVTp2QWlCXRUeeMGdcNzdaibF1Ep0/eiiZ8q6B7TUpbzvM4sav0fnYMRT6XY/fblfWgOOp35XcfGfA2ZsxEmDQnGBSjkvlUAR9N4aPsdU/2ZgysCt08Nds9jccLyarlxP/TS9eEEydOWfX8EarogwkYAyXiDn0pR/dwlWseWmFn/BaTUjOpMAw6sury62HEyPl9Ol02vb1fPpAPcdjS4upSeOt8uG5bp/rdlC3s0cK9SBxOq99xxN9Sp52Kflq+vMjLebI70qxG9WFbbSEXd8RJcrndP1fpWvKnApDabtJP874oWQ5I4Tdjut+stl+t5OYUX6yib8ty5iPpqY7QeM0yxlhbz6Z0PikS+tD/sv01+nB6PaeyCBxhdrWFU2USdIY/oxDaOOwu9eMRiSRhrNrUicap8Jd1Mdr9fkr0vc10ZRZ2hjD7uCObmwVPjg7xzKUsNuilUAa2vLtFeMsjoujkzEZr+IYu1To9iltxuj4SfDJ+NV4OmqMT42lzVhtfai4GUilMbG/04/vm7bZleDzw8Lzw8J/6WGhA9aAt2FSa64MlUcEjE0HO1ds9ZJuVlvgYRnLh+8LCXtoNdXXdcYIX4hzs7nhHj853ba0HA0jWMjYijsVdxNgSOXpW7J8ybXHR6rv+KJrSy/g8ceLB8/VLXJzx8gC3dA/lrEIVoM3E3rQ+CGb/g1zOrC6bjNWIpeEcFebjnYmqDkNuA7mAgLebRd5ez5jbfsPch5o/g==
+sidebar_class_name: "get api-method"
+info_path: docs/api/HTTP/runtime
+custom_edit_url: null
+proxy: http://localhost:8090
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Load a table."}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/v1/namespaces/{namespace}/tables/{table}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+A table Spice reads unchanged from an Iceberg table (a federated `iceberg:`
+or `glue:` dataset, a table in an Iceberg or Glue catalog, or an Iceberg DDL
+table) is returned as that Iceberg table: its current metadata and metadata
+location, loaded from its catalog on every request, so an Iceberg client
+reads the snapshot Spice's next query reads. A column added to the table
+outside Spice reaches the client at once, while Spice keeps the columns the
+table had when it was registered until it is reloaded. Any other table
+(accelerated, with columns Spice computes such as embeddings, a view, or a
+source that is not Iceberg) is refused with `400`, naming the reason: query
+it with SQL through Spice instead.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-table.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-table.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-table.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

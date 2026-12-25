@@ -218,6 +218,38 @@ The connector supports password-based and [key-pair](https://docs.snowflake.com/
   </TabItem>
 </Tabs>
 
+## Types
+
+Spice reads column types from the database's `INFORMATION_SCHEMA` and maps them to Apache Arrow types as the table below shows.
+
+| Snowflake Type                                                                      | Arrow Type                       |
+| ----------------------------------------------------------------------------------- | -------------------------------- |
+| `NUMBER`, `DECIMAL`, `NUMERIC`                                                      | `Decimal128(precision, scale)`   |
+| `INT`, `INTEGER`, `BIGINT`, `SMALLINT`, `TINYINT`, `BYTEINT`                        | `Decimal128(38, 0)`              |
+| `FLOAT`, `FLOAT4`, `FLOAT8`, `DOUBLE`, `DOUBLE PRECISION`, `REAL`                   | `Float64`                        |
+| `DECFLOAT`                                                                          | `Utf8`                           |
+| `VARCHAR`, `CHAR`, `CHARACTER`, `STRING`, `TEXT`                                    | `Utf8`                           |
+| `BINARY`, `VARBINARY`                                                               | `Binary`                         |
+| `BOOLEAN`                                                                           | `Boolean`                        |
+| `DATE`                                                                              | `Date32`                         |
+| `TIME`                                                                              | `Time64(Nanosecond)`             |
+| `DATETIME`, `TIMESTAMP`, `TIMESTAMP_NTZ`, `TIMESTAMP_LTZ`                           | `Timestamp(Nanosecond)`          |
+| `TIMESTAMP_TZ`                                                                      | `Timestamp(Nanosecond, UTC)`     |
+| `VARIANT`, `OBJECT`, `ARRAY`, `MAP`                                                 | `Utf8`                           |
+| `GEOGRAPHY`, `GEOMETRY`                                                             | `Utf8`                           |
+| `UUID`, `FILE`                                                                      | `Utf8`                           |
+
+A column whose type is not in the table is declared as `Utf8`, and Spice logs a warning that names the type.
+
+If Spice cannot read the columns from `INFORMATION_SCHEMA`, it falls back to `SHOW COLUMNS`. On that path, a `DECFLOAT`, `UUID`, or `FILE` column, or a column whose type Spice does not recognize, fails the dataset load, and a `VECTOR` column maps to `FixedSizeList` with `Float32` or `Int32` elements.
+
+:::note
+
+- Snowflake stores integer types as [`NUMBER(38, 0)`](https://docs.snowflake.com/en/sql-reference/data-types-numeric), so they map to `Decimal128(38, 0)` rather than an Arrow integer. Use `CAST(column AS BIGINT)` where an integer is needed.
+- `Timestamp(Nanosecond)` covers approximately the years 1677 to 2262. A Snowflake timestamp outside that range, such as `9999-12-31`, is read as `NULL`: a nullable column returns the `NULL` without an error, and a `NOT NULL` column can fail the query. To keep such values, expose the column as text in a Snowflake view, for example with `TO_VARCHAR`, and point the dataset at the view.
+
+:::
+
 ## Write Support
 
 This connector supports writing data to Snowflake tables using SQL [`INSERT INTO`](../../reference/sql/dml#insert), `UPDATE`, and `DELETE FROM` statements.

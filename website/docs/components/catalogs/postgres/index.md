@@ -13,7 +13,7 @@ tags:
 
 Connect to a [PostgreSQL](https://www.postgresql.org/) database as a catalog provider for federated SQL query. The PostgreSQL Catalog Connector automatically discovers schemas and tables within a PostgreSQL database and makes them available for querying in Spice. This connector also works with PostgreSQL-compatible databases such as [Amazon Redshift](https://aws.amazon.com/redshift/).
 
-For connecting to individual PostgreSQL tables, see the [PostgreSQL Data Connector documentation](../data-connectors/postgres).
+For connecting to individual PostgreSQL tables, see the [PostgreSQL Data Connector documentation](../../data-connectors/postgres/index.md). For production use, see the [Deployment Guide](./deployment.md).
 
 ## Configuration
 
@@ -24,7 +24,7 @@ catalogs:
     include:
       - 'public.*' # include all tables from the public schema
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 ## `from`
@@ -54,7 +54,7 @@ catalogs:
     exclude:
       - 'public.*_audit' # ...except the audit tables.
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 Excluded tables are filtered out before their schema is read, so narrow patterns also reduce the metadata load each refresh places on the source — see [Catalog Refresh](#catalog-refresh). A common use is to keep tables that cannot be CDC-accelerated out of an accelerated catalog's scope, which also suppresses their skip warnings — see [Table eligibility](#table-eligibility).
@@ -67,7 +67,7 @@ Connection can be configured using a connection string or individual parameters.
 
 | Parameter Name         | Description                                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pg_connection_string` | A [PostgreSQL connection string](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING). E.g. `postgresql://user:password@host:port/dbname`. |
+| `pg_connection_string` | A PostgreSQL connection string in [`key=value` form](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE). E.g. `host=localhost port=5432 dbname=my_database user=my_user password=my_password sslmode=require`. The `postgresql://` URI form is not supported. When neither the string nor `pg_sslmode` sets the SSL mode, it is `verify-full`. A password that contains a space or `=` does not work in the string: use the individual parameters, with the password in `pg_pass`. |
 
 ### Individual parameters
 
@@ -91,7 +91,7 @@ Optional. Parameters applied to every table discovered through the catalog.
 
 The supported `unsupported_type_action` values are:
 
-- `string` — Default. Attempt to convert the unsupported type to a string (e.g. PostgreSQL `JSONB`). This matches the default of the [PostgreSQL Data Connector](../data-connectors/postgres).
+- `string` — Default. Attempt to convert the unsupported type to a string (e.g. PostgreSQL `JSONB`). This matches the default of the [PostgreSQL Data Connector](../../data-connectors/postgres/index.md).
 - `error` — Fail catalog registration when an unsupported type is encountered.
 - `warn` — Log a warning and drop the column containing the unsupported type.
 - `ignore` — Drop the column containing the unsupported type without logging.
@@ -102,6 +102,8 @@ An invalid value returns a configuration error rather than being silently ignore
 catalogs:
   - from: pg
     name: my_pg
+    params:
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
     dataset_params:
       unsupported_type_action: warn # string (default) | error | warn | ignore
 ```
@@ -115,7 +117,7 @@ catalogs:
   - from: pg
     name: my_pg
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 ### Individual parameters
@@ -149,7 +151,7 @@ catalogs:
   - from: pg
     name: my_redshift
     params:
-      pg_connection_string: postgresql://${secrets:REDSHIFT_USER}:${secrets:REDSHIFT_PASS}@my-cluster.abc123.us-east-1.redshift.amazonaws.com:5439/my_database?sslmode=require
+      pg_connection_string: host=my-cluster.abc123.us-east-1.redshift.amazonaws.com port=5439 dbname=my_database user=${secrets:REDSHIFT_USER} password=${secrets:REDSHIFT_PASS} sslmode=require
 ```
 
 ## Discovered Relations
@@ -187,15 +189,16 @@ A **renamed** table (`ALTER TABLE … RENAME`) is seen as a removal plus an addi
 Because every cycle re-discovers the catalog, the metadata load on the source database scales with catalog size rather than with query volume. Each refresh issues:
 
 - One query to enumerate non-system schemas.
-- One query to identify the server, so PostgreSQL-compatible variants such as Amazon Redshift are handled correctly.
 - Per schema that `include` can reach: one query for its relations (`pg_catalog.pg_class`), one for foreign-key constraints, one for table and column comments, and one that reads the columns of every selected table in that schema at once.
+
+The first load also sends one query to identify the server, so PostgreSQL-compatible variants such as Amazon Redshift are handled correctly.
 
 Use `include`/`exclude` to narrow the catalog on large databases. Tighter patterns reduce the per-cycle query count in two ways:
 
 - A schema that no `include` pattern can match is skipped without being interrogated at all — it is still registered, empty, because that is what interrogating it would have produced.
 - Within a schema that is interrogated, only the selected tables have their columns read.
 
-As a measure of the effect, a database of 100 schemas × 10 tables where `include` selects a single schema is discovered in **6 queries per cycle**.
+As a measure of the effect, a database of 100 schemas × 10 tables where `include` selects a single schema is loaded with **6 queries**, and refreshed with **5 queries per cycle**.
 
 The column lookup is a per-schema batch on PostgreSQL. On Amazon Redshift it falls back to one lookup per table, because Redshift's `SHOW COLUMNS` cannot describe several relations in a single statement.
 
@@ -249,7 +252,7 @@ catalogs:
       engine: cayenne # optional; cayenne is the only supported engine
       refresh_mode: changes # required
     params:
-      pg_connection_string: postgresql://${secrets:PG_USER}:${secrets:PG_PASS}@localhost:5432/my_database
+      pg_connection_string: host=localhost port=5432 dbname=my_database user=${secrets:PG_USER} password=${secrets:PG_PASS} sslmode=prefer
 ```
 
 ### `acceleration.engine`
@@ -302,7 +305,7 @@ follow from that:
 - **The publication is created `WITH (publish_via_partition_root = true)`**, so a
   partitioned source table replicates as the single parent relation rather than as
   its individual partitions. This option requires PostgreSQL 13 or later — see
-  [Prerequisites](../../features/cdc/postgres-replication#postgresql-13).
+  [Prerequisites](../../../features/cdc/postgres-replication.md#postgresql-13).
 
 Spice repairs `publish_via_partition_root` on a publication that predates it or
 was created by hand, provided the Spice role owns the publication; when it does
@@ -328,7 +331,7 @@ If **no** table is eligible, the catalog fails to load with an `ERROR` status ra
 
 ### Acceleration metrics
 
-Each catalog refresh records the current table dispositions as gauges — see [Available Metrics](../../features/observability/index.md#available-metrics):
+Each catalog refresh records the current table dispositions as gauges — see [Available Metrics](../../../features/observability/index.md#available-metrics):
 
 | Metric                                    | Dimensions           | Meaning                                                                                     |
 | ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
@@ -348,7 +351,7 @@ They are gauges rather than counters because each refresh re-plans the whole nam
 
 - **`include`/`exclude` filter tables, not schemas.** Both are matched against `schema.table`. All non-system schemas are still enumerated as (possibly empty) schemas even when no tables match.
 - **Partial discovery failures.** If discovery of a schema's tables fails, that schema is skipped with a warning rather than aborting the whole catalog load. On refresh, a transient per-schema failure falls back to the last-known-good state for that schema, so intermittent errors do not cause catalog flapping; a schema is only dropped for a cycle if it has never refreshed successfully. Total connectivity loss (a failed `list_schemas`) still fails hard.
-- **Amazon Redshift — datashare and external tables are not discovered.** Discovery reads Redshift's _local_ catalog only (`information_schema.schemata` and `pg_catalog.pg_class`). Schemas and tables consumed from a datashare, and external schemas and tables (Redshift Spectrum), are absent from the local `pg_catalog` — Redshift exposes them only through its `svv_all_schemas` / `svv_all_tables` views, which the Catalog Connector does not query. Those relations do not appear in the catalog; register them as individual datasets with the [Redshift Data Connector](../data-connectors/redshift) instead ([#12109](https://github.com/spiceai/spiceai/issues/12109)).
+- **Amazon Redshift — datashare and external tables are not discovered.** Discovery reads Redshift's _local_ catalog only (`information_schema.schemata` and `pg_catalog.pg_class`). Schemas and tables consumed from a datashare, and external schemas and tables (Redshift Spectrum), are absent from the local `pg_catalog` — Redshift exposes them only through its `svv_all_schemas` / `svv_all_tables` views, which the Catalog Connector does not query. Those relations do not appear in the catalog; register them as individual datasets with the [Redshift Data Connector](../../data-connectors/redshift.md) instead ([#12109](https://github.com/spiceai/spiceai/issues/12109)).
 - **Amazon Redshift — metadata coverage.** Redshift is supported over the PostgreSQL wire protocol, but its `pg_catalog` coverage is partial and it does not enforce foreign keys, so table/column comment and foreign-key metadata are often unavailable. Tables present in the local catalog are still registered.
 - **Read-only; per-table acceleration not configurable.** Catalog tables are read-only, and per-table `acceleration` blocks cannot be set on individually discovered tables. Catalog-wide CDC acceleration _is_ available for PostgreSQL — see [Catalog-Level CDC Acceleration](#catalog-level-cdc-acceleration).
 
@@ -362,4 +365,4 @@ The [PostgreSQL Catalog CDC Acceleration](https://github.com/spiceai/cookbook/tr
 
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).

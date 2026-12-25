@@ -24,8 +24,9 @@ catalogs:
       - '*.my_table_name' # include only the "my_table_name" tables
     params:
       glue_region: us-east-1 # Region of the AWS Glue Data Catalog.
-      glue_key: ${secrets:aws_access_key_id} # Optional. Access key ID for the AWS Glue Data Catalog.
-      glue_secret: ${secrets:aws_secret_access_key} # Optional. Secret access key for the AWS Glue Data Catalog.
+      glue_auth: key # Use the access key below. Remove these three lines to load credentials from the environment or an IAM role.
+      glue_key: ${secrets:aws_access_key_id} # Access key ID for the AWS Glue Data Catalog.
+      glue_secret: ${secrets:aws_secret_access_key} # Secret access key for the AWS Glue Data Catalog.
 ```
 
 ### `from`
@@ -41,9 +42,13 @@ catalogs:
   # Default Glue catalog for the configured AWS account and region.
   - from: glue
     name: glue_default
+    params:
+      glue_region: us-east-1
   # Specific S3 Tables-backed Glue catalog.
   - from: glue:123456789012:s3tablescatalog/my_table_bucket
     name: glue_s3_tables
+    params:
+      glue_region: us-east-1
 ```
 
 ### `name`
@@ -65,8 +70,9 @@ The following parameters are supported for configuring the connection to the Glu
 | Parameter Name       | Definition                                                                                                                                                                  |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `glue_region`        | The AWS region for the Glue Data Catalog. E.g. `us-west-2`.                                                                                                                 |
-| `glue_key`           | Access key (e.g. AWS_ACCESS_KEY_ID for AWS). If not provided, credentials will be loaded from environment variables or IAM roles.                                           |
-| `glue_secret`        | Secret key (e.g. AWS_SECRET_ACCESS_KEY for AWS). If not provided, credentials will be loaded from environment variables or IAM roles.                                       |
+| `glue_auth`          | Set to `key` to use `glue_key`, `glue_secret`, and `glue_session_token`. The catalog does not load when they are set without it. When not set, credentials are loaded from environment variables or IAM roles. |
+| `glue_key`           | Access key (e.g. AWS_ACCESS_KEY_ID for AWS). Required when `glue_auth` is `key`, and not accepted otherwise.                                           |
+| `glue_secret`        | Secret key (e.g. AWS_SECRET_ACCESS_KEY for AWS). Required when `glue_auth` is `key`, and not accepted otherwise.                                       |
 | `glue_session_token` | Session token (e.g. AWS_SESSION_TOKEN for AWS) for temporary credentials                                                                                                    |
 | `glue_iam_role_source` | Optional. IAM role credential source. `auto` (default) uses the default AWS credential chain, `metadata` uses only instance/container metadata (IMDS, ECS, EKS/IRSA), `env` uses only environment variables. |
 
@@ -135,7 +141,7 @@ If AWS credentials are not explicitly provided in the configuration, the connect
 
 The connector will try each source in order until valid credentials are found. If no valid credentials are found, an authentication error will be returned.
 
-For an Iceberg table, the Glue and S3 clients resolve credentials from the credential source on each request. A source that renews temporary credentials, such as IAM roles for service accounts (IRSA), EKS Pod Identity, an assumed role, or an SSO session, supplies new credentials when the old ones expire, so refreshes keep working without a restart. Temporary credentials supplied directly, with `glue_session_token` or the `AWS_SESSION_TOKEN` environment variable, are not renewed: once they expire, refreshes fail until the credentials are replaced and Spice restarts. In v2.4.3 and earlier, credentials for an Iceberg table were resolved once when the dataset loaded, so every refresh after they expired failed with `ExpiredTokenException` until Spice restarted. That includes v2.4.1 and v2.4.2. The change that resolves credentials on each request is [spiceai/spiceai#15667](https://github.com/spiceai/spiceai/pull/15667), and it is not in any v2.4 release. On those releases, read the table with the [Iceberg catalog connector](./iceberg.md) instead of this catalog. That path does not capture keys at load: its Glue requests and its S3 reads each get credentials from the AWS credential chain and load new ones when the old ones expire.
+For an Iceberg table, the Glue and S3 clients resolve credentials from the credential source on each request. A source that renews temporary credentials, such as IAM roles for service accounts (IRSA), EKS Pod Identity, an assumed role, or an SSO session, supplies new credentials when the old ones expire, so refreshes keep working without a restart. Temporary credentials supplied directly, with `glue_session_token` or the `AWS_SESSION_TOKEN` environment variable, are not renewed: once they expire, refreshes fail until the credentials are replaced and Spice restarts. In v2.4.3 and earlier, credentials for an Iceberg table were resolved once when the dataset loaded, so every refresh after they expired failed with `ExpiredTokenException` until Spice restarted. That includes v2.4.1 and v2.4.2. The change that resolves credentials on each request is [spiceai/spiceai#15667](https://github.com/spiceai/spiceai/pull/15667), and it is not in any v2.4 release. On those releases, read the table with the [Iceberg catalog connector](./iceberg/index.md) instead of this catalog. That path does not capture keys at load: its Glue requests and its S3 reads each get credentials from the AWS credential chain and load new ones when the old ones expire.
 
 :::note[IAM Permissions]
 Regardless of the credential source, the IAM role or user must have appropriate S3/Glue permissions (e.g., `s3:ListBucket`, `glue:GetTable`) to access the tables. If the Spicepod connects to multiple different AWS services, the permissions should cover all of them.

@@ -14,8 +14,10 @@ Example:
 
 ```yaml
 catalogs:
-  - from: spice.ai
+  - from: spice.ai/demo-org/tpch
     name: spiceai
+    params:
+      spiceai_api_key: ${secrets:SPICEAI_API_KEY}
     include:
       - 'tpch.*' # Include only the "tpch" tables.
 ```
@@ -51,8 +53,10 @@ An alternative to adding the catalog definition inline in the `spicepod.yaml` fi
 **catalogs/sample/catalog.yaml**
 
 ```yaml
-from: spice.ai
+from: spice.ai/demo-org/tpch
 name: spiceai
+params:
+  spiceai_api_key: ${secrets:SPICEAI_API_KEY}
 include:
   - 'tpch.*' # Include only the "tpch" tables.
 ```
