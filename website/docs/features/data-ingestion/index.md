@@ -537,7 +537,7 @@ The `otlp_profile_samples_written` metric counts the sample observations written
 
 #### Profiles schema
 
-OTLP records a sample as one total, as one value per timestamp, or as timestamps without values. Each observation is one row, so `sum(value)` over a sample's rows is its total whatever shape the sender used. A timestamp without a value is an observation of value `1`.
+OTLP records a sample as one total, as one value per timestamp, or as timestamps without values. Each observation is one row, so `sum(value)` over a sample's rows is its total whatever shape the sender used. A timestamp without a value is an observation of value `1`. One dataset holds every sample type its senders export, such as CPU time and allocated bytes, so filter by `sample_type` and `sample_unit` before adding values.
 
 | Column | Type | Description |
 | ------ | ---- | ----------- |
