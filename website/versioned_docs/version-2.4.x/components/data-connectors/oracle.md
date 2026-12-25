@@ -26,6 +26,7 @@ datasets:
 1. Only basic filter predicates are currently pushed down to the Oracle database. Full query federation is not currently supported. Joins, subqueries, and complex query constructs are not pushed down to the Oracle database; these operations are performed in-memory after data retrieval. **Enable [Data Acceleration](../../features/data-acceleration) for full federation support**.
 2. The Oracle connector does not support filter push-down optimization for datetime columns. Filtering on these columns is performed in-memory after data retrieval.
 3. The following Oracle data types are not currently supported; columns with these types will be ignored: `INTERVAL YEAR TO MONTH` (Code 182), `INTERVAL DAY TO SECOND` (Code 183), `UROWID` (Code 208), `BFILE` (Code 114), `JSON` (Code 119).
+4. **Some `NUMBER` columns return wrong digits without an error**: those declared without a precision and scale, with a scale above 10, or with a negative scale. For example, `1` in a plain `NUMBER` column reads as `1.00000002004087734272`, so an equality filter or a join that Spice evaluates on the column misses the row. Read such a column through a view that casts it to a scale from 0 to 10, such as `CAST("ID" AS NUMBER(18, 0))`.
 
 :::
 
