@@ -84,14 +84,14 @@ Embedding requests use a dedicated metric namespace separate from chat/LLM metri
 
 | Metric                                         | Type      | Labels                                        | Description                        |
 | ---------------------------------------------- | --------- | --------------------------------------------- | ---------------------------------- |
-| `embeddings_requests`                          | Counter   | `model`, `encoding_format`, optional `user`, optional `dimensions` | Total embedding requests issued.   |
+| `embeddings_requests`                          | Counter   | `model`, `encoding_format`                    | Total embedding requests issued.   |
 | `embeddings_failures`                          | Counter   | same as above                                 | Total embedding request failures.  |
 | `embeddings_internal_request_duration_ms`      | Histogram | same as above                                 | Request latency (client-side).     |
 | `embeddings_load_errors`                       | Counter   | -                                             | Runtime load-time errors.          |
 | `embeddings_active_count`                      | Gauge     | -                                             | Currently-loaded embedding models. |
-| `embeddings_load_state`                        | Gauge     | -                                             | Load state (0/1).                  |
+| `embeddings_load_state`                        | Gauge     | `model`                                       | Load state: `0` initializing, `1` ready, `2` disabled, `3` error, `4` refreshing, `5` shutting down. |
 
-See [Component Metrics](../../../features/observability/component_metrics) for enabling and exporting metrics.
+These metrics cover `/v1/embeddings` requests and the texts of dataset columns and searches. See [Component Metrics](../../../features/observability/component_metrics) for enabling and exporting metrics.
 
 ## Task History
 
@@ -102,8 +102,12 @@ Embedding request operations emit `text_embed` spans in [task history](../../../
 - `outputs_produced` (number of vectors returned)
 - Errors (when applicable)
 
+The task of a request that a query makes, such as a vector search, is a child of the query's task: its `parent_span_id` is the query's `span_id`.
+
 ## Known Limitations
 
+- **`embed()` is not in metrics or task history**: A request that the SQL `embed()` function makes reaches the provider, but adds nothing to `embeddings_requests` or `embeddings_failures` and has no `text_embed` task. Use the provider's usage page to count these requests. The query itself is recorded as a `sql_query` task.
+- **Refused `/v1/embeddings` requests return HTTP `500`**: The response body has the provider's message, but its status is `500` whatever status the provider sent, such as `400` or `429`. Read the body to tell an invalid input from a rate limit.
 - **No automatic truncation**: Inputs longer than the model's context window fail with a 400 error; truncate or chunk at the caller.
 - **No token-level rate limiting**: The rate controller counts requests; token-level TPM limits imposed by OpenAI may still be hit and surface as 429.
 - **Provider compatibility varies**: OpenAI-compatible providers may not implement every parameter (dimensions, user, encoding_format).
