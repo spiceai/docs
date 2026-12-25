@@ -10,7 +10,9 @@ tags:
 
 [DuckLake](https://ducklake.select/) is an open lakehouse format that stores metadata in a SQLite-compatible database (or PostgreSQL) and data in Parquet files. This connector enables querying individual DuckLake tables as datasets in Spice.
 
-For automatic discovery of all schemas and tables in a DuckLake catalog, use the [DuckLake Catalog Connector](../catalogs/ducklake) instead.
+To run this connector in production, see the [Deployment Guide](./deployment.md).
+
+For automatic discovery of all schemas and tables in a DuckLake catalog, use the [DuckLake Catalog Connector](../../catalogs/ducklake.md) instead.
 
 ```yaml
 datasets:
@@ -57,7 +59,7 @@ datasets:
 SELECT COUNT(*) FROM tpch_customer;
 ```
 
-The dataset name cannot be a [reserved keyword](../../reference/spicepod/keywords).
+The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords.md).
 
 ### `params`
 
@@ -75,7 +77,7 @@ The dataset name cannot be a [reserved keyword](../../reference/spicepod/keyword
 | `ducklake_automatic_migration`     | Optional. Set to `true` to automatically migrate an older DuckLake catalog schema to the version required by the DuckLake extension on attach. Default: `false`. Migration rewrites catalog metadata and **cannot be undone**. |
 
 :::info[Timestamps are read in UTC]
-Spice pins the DuckDB session backing this connector to `SET TimeZone = 'UTC'`, so a `TIMESTAMPTZ` column always reaches Spice as `Timestamp(us, "UTC")` rather than carrying the host's timezone into the dataset schema. See the [DuckDB connector](./duckdb/index.md) for why.
+Spice pins the DuckDB session backing this connector to `SET TimeZone = 'UTC'`, so a `TIMESTAMPTZ` column always reaches Spice as `Timestamp(us, "UTC")` rather than carrying the host's timezone into the dataset schema. See the [DuckDB connector](../duckdb/index.md) for why.
 :::
 
 ### Connection string formats
@@ -88,15 +90,44 @@ Spice pins the DuckDB session backing this connector to `SET TimeZone = 'UTC'`, 
 
 Write a password as a secret, in single quotes, such as `password='${secrets:PG_PASS}'`. In a key-value string, a space ends an unquoted value and a `\` escapes the next character, so in the stored secret put a `\` before each `\` and `'`. In a URI, percent-encode the password instead. Spice gives DuckDB the password of a PostgreSQL or MySQL metadata database, in key-value form or, for PostgreSQL, as a URI, also one with no `postgres:` prefix, in a DuckDB secret rather than in the connection string it attaches, so the errors DuckDB raises when it cannot connect, which a query's caller and task history read, leave it out; they can name the metadata database's host, port, user, and database. Spice reads the prefix in any case, as DuckDB does, and refuses a PostgreSQL or MySQL connection string it cannot read, such as a URI with a `%` not followed by two hex digits or with a `%00`, saying why.
 
+## Data Types
+
+The table maps DuckLake column types to the [Arrow data types](https://arrow.apache.org/docs/format/Columnar.html#data-types) that Spice reads them as.
+
+| DuckLake type                                     | Arrow type                                                |
+| ------------------------------------------------- | --------------------------------------------------------- |
+| `BOOLEAN`                                         | `Boolean`                                                 |
+| `TINYINT`, `SMALLINT`, `INTEGER`, `BIGINT`        | `Int8`, `Int16`, `Int32`, `Int64`                         |
+| `UTINYINT`, `USMALLINT`, `UINTEGER`, `UBIGINT`    | `UInt8`, `UInt16`, `UInt32`, `UInt64`                     |
+| `HUGEINT`, `UHUGEINT`                             | `Decimal128(38, 0)` (see the note below)                  |
+| `FLOAT`, `DOUBLE`                                 | `Float32`, `Float64`                                      |
+| `DECIMAL(p, s)`                                   | `Decimal128(p, s)`                                        |
+| `VARCHAR`, `JSON`, `UUID`                         | `Utf8`                                                    |
+| `BLOB`                                            | `Binary`                                                  |
+| `GEOMETRY`                                        | `Binary`, as well-known binary (WKB)                      |
+| `DATE`                                            | `Date32`                                                  |
+| `TIME`                                            | `Time64(Microsecond)`                                     |
+| `TIMETZ`                                          | `Time64(Microsecond)`, without the offset (see the note below) |
+| `TIMESTAMP_S`, `TIMESTAMP_MS`, `TIMESTAMP`, `TIMESTAMP_NS` | `Timestamp`, in seconds, milliseconds, microseconds, and nanoseconds |
+| `TIMESTAMPTZ`                                     | `Timestamp(Microsecond, "UTC")`                           |
+| `INTERVAL`                                        | `Interval(MonthDayNano)`                                  |
+| `LIST`, `STRUCT`, `MAP`                           | `List`, `Struct`, `Map`                                   |
+| `VARIANT`                                         | `Struct` of `metadata` and `value`, both `Binary`         |
+
+:::warning[Values that are not read exactly]
+
+- **`HUGEINT` and `UHUGEINT`**: a value with more than 38 digits is returned as a different number, without an error. Store such values as `VARCHAR`.
+- **`TIMETZ`**: the offset is dropped, so `12:00:00+02` and `12:00:00+00` both read as `12:00:00`. Use `TIMESTAMPTZ`, or store the offset in a column of its own.
+
+:::
+
 ## Authentication
 
 ### AWS S3
 
-When no explicit S3 credentials are configured, DuckDB falls back to its built-in credential chain provider:
+With no `ducklake_aws_*` parameter set, DuckDB reads S3 credentials only from the environment variables `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN`, and the region from `AWS_REGION`.
 
-1. Environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`)
-2. Shared credentials file (`~/.aws/credentials`)
-3. IAM instance profiles (on EC2/ECS)
+To use a shared credentials file (`~/.aws/credentials`) or an IAM role, set `ducklake_aws_region`, and no access key. DuckDB then looks for credentials in the environment variables, the shared credentials file, and the IAM role of the host, in turn.
 
 To provide explicit S3 credentials, use the `ducklake_aws_*` parameters:
 
@@ -127,7 +158,7 @@ datasets:
 
 ## Write Support
 
-This connector supports writing data to DuckLake tables using SQL [`INSERT INTO`](../../reference/sql/dml#insert) statements when `access` is set to `read_write`:
+This connector supports writing data to DuckLake tables using SQL [`INSERT INTO`](../../../reference/sql/dml.md#insert) statements when `access` is set to `read_write`:
 
 ```yaml
 datasets:
@@ -142,7 +173,11 @@ datasets:
 INSERT INTO customer (c_custkey, c_name) VALUES (1, 'Acme Corp');
 ```
 
-`UPDATE` and `DELETE FROM` are not supported. For DDL operations (`CREATE TABLE`, `DROP TABLE`), use the [DuckLake Catalog Connector](../catalogs/ducklake) with `access: read_write_create`.
+:::danger[Give a local metadata file one writer]
+When `ducklake_connection_string` is a local file, set `access: read_write` on only one dataset of the lake, or write through one [catalog](../../catalogs/ducklake.md) instead. Two connectors that write to the same local metadata file corrupt it. See the [Deployment Guide](./deployment.md#choose-a-metadata-database).
+:::
+
+`UPDATE` and `DELETE FROM` are not supported. For DDL operations (`CREATE TABLE`, `DROP TABLE`), use the [DuckLake Catalog Connector](../../catalogs/ducklake.md) with `access: read_write_create`.
 
 ## Examples
 
@@ -222,8 +257,8 @@ datasets:
 - Spice supports the catalog schema required by the `ducklake` extension of the installed DuckDB library (1.5.2 or later; see [Requirements](#requirements)). A catalog written by a newer DuckDB release may not be readable by an older installed library. For older catalogs, `ducklake_automatic_migration: true` performs an irreversible [metadata migration](https://ducklake.select/docs/stable/duckdb/guides/troubleshooting#connecting-to-an-older-ducklake) on attach.
 - The DuckLake DuckDB extension is downloaded at runtime on first use, requiring network connectivity.
 - The `ducklake_connection_string` parameter is required — unlike the catalog connector, it cannot be omitted.
-- Each dataset creates its own DuckDB connection pool. For querying many tables from the same catalog, consider using the [DuckLake Catalog Connector](../catalogs/ducklake) instead, which shares a single connection pool.
-- Writes are limited to `INSERT INTO`. `UPDATE`, `DELETE FROM`, and DDL (`CREATE TABLE`, `DROP TABLE`) are not supported on the data connector — use the [DuckLake Catalog Connector](../catalogs/ducklake) for schema operations.
-- This connector uses the DuckDB SQL dialect, so the `regexp_match` and `regexp_instr` functions are evaluated in Spice rather than pushed down, and `regexp_count` pushes down only for the call shapes both engines count alike. See [Regular Expression Functions and Federation](./duckdb#regular-expression-functions-and-federation). `AVG` over a decimal column, and a `/` with a decimal operand, are also evaluated in Spice. See [Decimal Averages](./duckdb#decimal-averages) and [Decimal Division](./duckdb#decimal-division).
+- Each dataset creates its own DuckDB connection pool. For querying many tables from the same catalog, consider using the [DuckLake Catalog Connector](../../catalogs/ducklake.md) instead, which shares a single connection pool.
+- Writes are limited to `INSERT INTO`. `UPDATE`, `DELETE FROM`, and DDL (`CREATE TABLE`, `DROP TABLE`) are not supported on the data connector — use the [DuckLake Catalog Connector](../../catalogs/ducklake.md) for schema operations.
+- This connector uses the DuckDB SQL dialect, so the `regexp_match` and `regexp_instr` functions are evaluated in Spice rather than pushed down, and `regexp_count` pushes down only for the call shapes both engines count alike. See [Regular Expression Functions and Federation](../duckdb/index.md#regular-expression-functions-and-federation). `AVG` over a decimal column, and a `/` with a decimal operand, are also evaluated in Spice. See [Decimal Averages](../duckdb/index.md#decimal-averages) and [Decimal Division](../duckdb/index.md#decimal-division).
 
 :::
