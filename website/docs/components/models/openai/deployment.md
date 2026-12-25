@@ -62,6 +62,14 @@ The built-in rate controller queues and paces outbound requests to stay within t
 
 **Embeddings** (see the [OpenAI Embedding Deployment Guide](../../embeddings/openai/deployment)) implement an application-level retry with fibonacci backoff and a 10-retry cap.
 
+**A streamed answer the endpoint closes part-way ends with an error.** Spice follows each streamed answer to its end: `[DONE]` or a `finish_reason` for every requested choice on Chat Completions, and `response.completed`, `response.incomplete`, or `response.failed` on the Responses API. When the endpoint, such as one restarting behind a gateway, closes the stream before then, the client gets an error event and no end-of-answer marker, and Spice does not retry the request. The log gives the cause:
+
+```text
+Failed to read a streamed answer from the model endpoint '<url>', so the answer was cut short. Cause: the endpoint closed the stream before the answer was complete. Send the request again, and if this repeats, check the endpoint's logs
+```
+
+An OpenAI-compatible server that omits `[DONE]` still works when it sends a `finish_reason` for each choice. In v2.5.0-rc.1 and earlier, a stream cut short was passed to the client as a complete answer, followed by `data: [DONE]` on `/v1/chat/completions`.
+
 ### Responses API
 
 Every `openai:` model is registered for the `/v1/responses` endpoint, whatever `responses_api` is set to. Spice sends a `/v1/responses` request to the provider's own `/v1/responses` endpoint and does not translate it to Chat Completions, so it fails when the provider only supports `/v1/chat/completions`. Use `/v1/chat/completions` for a model of such a provider.
