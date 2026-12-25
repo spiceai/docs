@@ -84,7 +84,7 @@ The connector clones and fetches over Git's own protocols, not an HTTP API, so i
 
 With `disable_on_permanent_error: true`, rotating a token or fixing a key takes effect only after a restart. Set it to `false` if the credential may be fixed while Spice runs. Each failed attempt then contacts the remote again, and the error is returned without retries.
 
-A `git_token` or `git_password` that an HTTP(S) server rejects does not disable the connector in this release. Spice treats the failure as transient: each attempt sends the credential up to 14 times, and the attempt is retried `git_max_retries` times. A host that locks accounts after repeated failures can lock the account. Set `git_max_retries: 0` to send fewer, and replace a rejected credential promptly.
+A `git_token` or `git_password` that an HTTP(S) server rejects does not disable the connector in this release. Spice treats the failure as transient: each attempt sends the credential up to 14 times, the attempt is retried `git_max_retries` times, and a dataset that failed to load is loaded again. A host that locks accounts after repeated failures can lock the account. Set `git_max_retries: 0` to send fewer, and replace a rejected credential promptly.
 
 ## Capacity and Sizing
 
