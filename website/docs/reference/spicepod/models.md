@@ -89,7 +89,7 @@ Optional. A list of files associated with this model. Each file has:
 File types include:
 
 - `weights`: Model weights
-  - For LLMs: `.gguf`, `.ggml`, or `.safetensors` files
+  - For LLMs: `.gguf` or `.safetensors` files
   - A GGUF model can list several `.gguf` files: the shards of a split model, and an optional multi-token prediction draft head whose name starts with `mtp-`. See [Local GGUF Models](../../components/models/index.md#local-gguf-models).
   - Pickle-based checkpoints (`.bin`, `.pt`, `.pth`, `.ckpt`) execute arbitrary code when loaded and are **rejected by default**. Set [`trust_pickle: true`](../../components/models/filesystem/index.md#params-optional) to load them from a fully trusted source.
   - These files contain the trained parameters of the model

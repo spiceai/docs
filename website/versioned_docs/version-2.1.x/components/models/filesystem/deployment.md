@@ -35,7 +35,6 @@ Model loading happens once at startup. A missing or unreadable file fails the sp
 | Format         | Extension                      | Notes                                                                  |
 | -------------- | ------------------------------ | ---------------------------------------------------------------------- |
 | GGUF           | `.gguf`                        | Quantized / unquantized; loaded via the mistral local loader.          |
-| GGML (legacy)  | `.ggml`                        | Legacy llama.cpp format.                                               |
 | Safetensors    | `.safetensors`                 | Native tensor format; preferred over `.bin` for safety.                 |
 | PyTorch        | `.bin` / `.pt` / `.pth` / `.ckpt` | Legacy pickle-based checkpoints. **Rejected by default** — these formats execute arbitrary code when loaded. Set [`trust_pickle: true`](index.md#params-optional) to load them from a fully trusted source. |
 | ONNX           | `.onnx`                        | Supported via the tract runtime for classical ML models.               |
@@ -77,6 +76,7 @@ Local inference operations emit `ai_completion` spans (and `health` spans for pr
 
 ## Known Limitations
 
+- **No GGML**: Legacy `.ggml` files do not load. Use a GGUF or safetensors version of the model.
 - **Single-process loading**: A model is loaded into the Spice process — it cannot be shared across process instances without a dedicated inference server.
 - **Format support depends on compile features**: CUDA, Metal, and ONNX support are conditional on the Spice build flavor (default, CUDA, ONNX-enabled).
 - **No hot reload**: Swapping the underlying model file requires a spicepod reload.

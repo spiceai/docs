@@ -13,7 +13,7 @@ models:
     name: llama3
 ```
 
-Supported formats include GGUF, GGML, and SafeTensor for large language models (LLMs). A GGUF model is served by llama.cpp; see [Local GGUF Models](../index.md#local-gguf-models).
+Supported formats include GGUF and SafeTensor for large language models (LLMs). A GGUF model is served by llama.cpp; see [Local GGUF Models](../index.md#local-gguf-models).
 
 ## Configuration
 
@@ -58,18 +58,6 @@ For a GGUF model, `files` can also list the other shards of a split model, and a
 ```
 
 ## Examples
-
-### Loading a GGML Model
-
-```yaml
-models:
-  - from: file://absolute/path/to/my/model.ggml
-    name: local_ggml_model
-    files:
-      - path: models/llms/ggml/tokenizer.json
-      - path: models/llms/ggml/tokenizer_config.json
-      - path: models/llms/ggml/config.json
-```
 
 ### Example: Loading a SafeTensor Model
 
