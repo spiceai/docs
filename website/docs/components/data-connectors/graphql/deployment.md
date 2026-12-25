@@ -68,7 +68,7 @@ Separately from retries, the connector's per-origin rate limiter waits before ea
 
 ### Pagination
 
-The connector supports cursor-based pagination. Each page is a separate HTTP request; pagination errors mid-sequence cause the entire refresh to fail. Use `json_pointer` to select the row collection and configure the pagination variables to match the upstream schema's cursor fields.
+The connector supports cursor-based pagination. Each page is a separate HTTP request; pagination errors mid-sequence cause the entire refresh to fail. A page that reports more rows but returns no usable cursor also fails the query or refresh, as described in [Pagination](./index.md#pagination). Use `json_pointer` to select the row collection and configure the pagination variables to match the upstream schema's cursor fields.
 
 ### Server Rate Limits
 
