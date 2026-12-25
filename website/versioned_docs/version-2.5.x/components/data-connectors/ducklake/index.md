@@ -59,7 +59,7 @@ datasets:
 SELECT COUNT(*) FROM tpch_customer;
 ```
 
-The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords).
+The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords.md).
 
 ### `params`
 
@@ -158,7 +158,7 @@ datasets:
 
 ## Write Support
 
-This connector supports writing data to DuckLake tables using SQL [`INSERT INTO`](../../../reference/sql/dml#insert) statements when `access` is set to `read_write`:
+This connector supports writing data to DuckLake tables using SQL [`INSERT INTO`](../../../reference/sql/dml.md#insert) statements when `access` is set to `read_write`:
 
 ```yaml
 datasets:
