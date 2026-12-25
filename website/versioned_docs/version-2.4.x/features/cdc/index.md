@@ -25,9 +25,9 @@ The startup time for CDC-accelerated datasets may be longer than for non-CDC-acc
 
 :::warning Changes whose embedding fails are lost
 
-When the embedding model of a dataset with [column embeddings](../search/index.md) cannot embed a changed row from PostgreSQL or MySQL replication, Spice skips that batch of changes and applies the ones after it. The dataset then differs from its source. The log says `Changes stream error for <dataset>: Arrow error: Failed to create embedding`, with the model's error. A restart brings the change back only on a MySQL source with `gtid_mode = ON`.
+When the embedding model of a dataset with [column embeddings](../search/index.md) cannot embed a changed row from PostgreSQL or MySQL replication, Spice skips that batch of changes and applies the ones after it. The dataset then differs from its source. The log says `Changes stream error for <dataset>: Arrow error: Failed to create embedding`, with the model's error. Do not rely on a restart to bring the change back.
 
-Otherwise, load the dataset again from its source:
+To recover, fix the model, then load the dataset again from its source:
 
 - **PostgreSQL**: [rebuild the acceleration](./postgres-replication.md#rebuilding-an-accelerator-from-scratch). Setting `pg_replication_initial_snapshot: always` is not enough, because it keeps rows whose delete was skipped.
 - **MySQL**: set [`mysql_replication_initial_snapshot: always`](./mysql-replication.md#when-the-position-is-purged) for one start, which rebuilds the acceleration.
