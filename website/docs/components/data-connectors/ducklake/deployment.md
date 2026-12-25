@@ -54,11 +54,11 @@ DuckDB downloads the `icu`, `ducklake`, and `httpfs` extensions from `extensions
 
 The connector has no settings to limit requests to object storage or to change how failed requests are retried. DuckDB makes those requests with its own defaults.
 
-A dataset whose lake cannot be opened at startup is retried until it loads. The rest of the Spicepod loads normally.
+A dataset or catalog whose lake cannot be opened at startup is retried until it loads. The rest of the Spicepod loads normally.
 
 ## Metrics
 
-The DuckLake connectors have no metrics of their own. Monitor them through the [runtime metrics](../../../features/observability/index.md): `dataset_load_state` and `dataset_load_errors` for loading, and `query_duration_ms`, `query_returned_rows`, and `query_executions` for queries.
+The DuckLake connectors have no metrics of their own. Monitor them through the [runtime metrics](../../../features/observability/index.md): `dataset_load_state` and `dataset_load_errors` for whether each dataset loaded, `catalog_load_state` and `catalog_load_errors` for each catalog, and `query_duration_ms`, `query_returned_rows`, and `query_executions` for queries.
 
 ## Task History
 
