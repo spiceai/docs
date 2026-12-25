@@ -22,9 +22,11 @@ Spice supports various model providers for large language models (LLMs).
 | [`anthropic`][ant]         | Models hosted on Anthropic                   | Alpha             | OpenAI-compatible HTTP endpoint |
 | [`google`][google]         | Google Vertex AI language models             | Alpha             | Vertex AI HTTP endpoint         |
 | [`databricks`][databricks] | Models deployed to Databricks Mosaic AI      | Alpha             | OpenAI-compatible HTTP endpoint |
+| [`openai`][nim]            | NVIDIA NIM (OpenAI-compatible)               | Alpha             | OpenAI-compatible HTTP endpoint |
 | ~~`perplexity`~~           | ~~Perplexity~~ ([Deprecated][perplexity])    | Deprecated        | -                               |
 
 [openai]: ./openai/index.md
+[nim]: ./openai/index.md#nvidia-nim
 [bedrock]: ./bedrock.md
 [file]: ./filesystem/index.md
 [hf]: ./huggingface/index.md
