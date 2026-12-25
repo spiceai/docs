@@ -172,7 +172,7 @@ For examples of setting up NVIDIA NIM with Spice, see the [Nvidia NIM on AWS EC2
 Before production use, check these settings and limitations:
 
 - **API key**: a NIM that does not check API keys needs no `openai_api_key`. Set it to `''` when Spice can read an `OPENAI_API_KEY` meant for OpenAI.
-- **Request limits**: `openai_usage_tier` limits requests to a NIM too, whatever its GPUs can serve. The default, `tier1`, sends at most 35 chat requests at a time and 3,000 a minute, and further requests wait in Spice. `tier5` is the highest: 125 at a time and 10,000 a minute. See [Usage Tier Rate Limiting](./deployment.md#usage-tier-rate-limiting).
+- **Request limits**: `openai_usage_tier` limits requests to a NIM too, whatever its GPUs can serve. The default, `tier1`, sends at most 35 chat requests at a time and 3,000 a minute, and further requests wait in Spice. `tier5` is the highest: 125 at a time and 10,000 a minute. The limit on requests at a time does not cover streamed replies: a streamed request stops counting once its reply starts, so limit concurrent streams in the client or at the NIM. See [Usage Tier Rate Limiting](./deployment.md#usage-tier-rate-limiting).
 - **Responses API**: `/v1/responses` requests fail when the NIM serves only Chat Completions, and a model with `responses_api: enabled` does not load. Use `/v1/chat/completions`, and leave `responses_api` at its default, `disabled`.
 
 ### Parasail
