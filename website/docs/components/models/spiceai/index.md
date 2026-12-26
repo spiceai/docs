@@ -57,7 +57,8 @@ An API key is optional for a self-hosted Spice runtime, which may not have authe
 - **The Responses API is served by translation.** Spice answers `/v1/responses` by translating each request into a chat completion for the endpoint, even when the endpoint serves `/v1/responses` itself. Requests that use `previous_response_id`, `conversation`, `background: true`, or `input_file` content are refused with a `400` that names the field. Hosted tools, such as `web_search`, are left out of the request: the response is returned without them, and the runtime logs a warning. To use the stored state or hosted tools of the Responses API, use a model whose provider serves it natively (`from: openai`, `from: azure`, or `from: xai`).
 
 - **Some endpoint errors reach the client with a different status.** When the endpoint refuses a chat completion, the client receives the endpoint's message. A `401`, `402`, `403`, `404`, or `429` keeps its status. A `408`, `409`, or `425` becomes a `500`, which clients retry, and any other `4xx` becomes a `400`. When the error names a kind that Spice recognizes, that kind sets the status instead: an exhausted OpenAI quota, sent as a `429`, becomes a `402`. The endpoint's `Retry-After` header is not passed on.
-- **An endpoint that gives no answer is a `500`.** When the endpoint cannot be reached, times out, or sends a response that Spice cannot read, a chat completion returns a `500` whose `error` names the model and the cause. The endpoint's address is only in the runtime's log.
+
+- **An endpoint that gives no answer is a `500`.** When the endpoint cannot be reached, times out, or sends a response that Spice cannot read, a chat completion returns a `500` whose `error` names the model and the cause. Once a streamed answer has started, its status is already `200`: a later failure arrives as an error event in the stream, which then ends without `data: [DONE]`.
 
 :::note
 
