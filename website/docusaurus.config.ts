@@ -8,6 +8,7 @@ import type { Options as PageOptions } from '@docusaurus/plugin-content-pages'
 
 import tailwindPlugin from './plugins/tailwind-config.cjs'
 import agentDiscoveryPlugin from './plugins/agent-discovery.cjs'
+import buildMemoryPlugin from './plugins/build-memory.cjs'
 import * as fs from 'fs'
 import * as path from 'path'
 
@@ -744,7 +745,8 @@ const config: Config = {
         // different content. Update it when a new skills release ships.
         skillsCommit: 'b9bab4ec4d6d4d046d550c9866a784c0e952c0e0'
       }
-    ]
+    ],
+    buildMemoryPlugin
   ]
 }
 
