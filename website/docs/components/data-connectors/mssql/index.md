@@ -29,7 +29,7 @@ datasets:
 
 ### `from`
 
-The `from` field takes the form `mssql:schema.table`, or `mssql:database.schema.table` where `database` is the database the dataset connects to. Without a schema, `dbo` is used.
+The `from` field takes the form `mssql:schema.table`, or `mssql:database.schema.table` where `database` is the database the dataset connects to. Always name the schema, such as `mssql:dbo.orders`. Without one, Spice looks up the columns in `dbo`, but SQL Server reads the rows from the [default schema](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-user-transact-sql) of the login when that schema has a table with the same name.
 
 :::info
 Unquoted identifiers are normalized to lowercase. To reference a table, schema, or database with mixed-case characters, wrap each case-sensitive part in double quotes: `mssql:my_database."MySchema"."MyTable"`. See [Identifier Case Sensitivity](../index.md#identifier-case-sensitivity-and-quoting).
