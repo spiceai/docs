@@ -37,7 +37,6 @@
     "prism-react-renderer": "^2.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-player": "^3.4.0",
     "remark": "^15.0.1",
     "remark-extract-frontmatter": "^3.2.0",
     "tailwind-merge": "^3.7.3",
