@@ -37,7 +37,7 @@ Each dataset's account needs these [Kafka permissions](https://kafka.apache.org/
 | -------- | --------- | -------- |
 | The topic | `Read` | Listing the topic's partitions and reading its messages. |
 | Groups whose name starts with `spice-schema-sample-` | `Read` | Reading the first messages to infer the schema, when the dataset has no stored data. |
-| Groups whose name starts with `spice.ai-` | `Read` | Reading the topic, when `kafka_consumer_group_id` is not set. Spice names the group `spice.ai-<dataset>-<uuid>`. |
+| Groups whose name starts with `spice.ai-<dataset>-` | `Read` | Reading the topic, when `kafka_consumer_group_id` is not set. Spice names the group `spice.ai-<dataset>-<uuid>`. |
 | The group in `kafka_consumer_group_id` | `Read` | Reading the topic, when it is set. |
 
 The first group is needed even when `kafka_consumer_group_id` is set. Without it, the dataset does not load and reports `GroupAuthorizationFailed`.
@@ -48,10 +48,10 @@ kafka-acls.sh --bootstrap-server broker1.example.com:9093 --command-config admin
 
 kafka-acls.sh --bootstrap-server broker1.example.com:9093 --command-config admin.properties \
   --add --allow-principal User:spice_reader --operation Read \
-  --group spice --resource-pattern-type prefixed
+  --group spice.ai-orders- --group spice-schema-sample- --resource-pattern-type prefixed
 ```
 
-The second command covers both kinds of group name.
+In the second command, `orders` is the dataset name. If you set `kafka_consumer_group_id`, grant that one group instead, with a third command and `--resource-pattern-type literal`.
 
 ### Spicepod
 
