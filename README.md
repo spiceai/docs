@@ -98,6 +98,8 @@ The build does not compile the versions in [`website/archived-versions.json`](we
 
 The snapshot is a separate Docusaurus app that has only the archived versions. Inside an archived version, navigation, tabs, and the mobile menu work as they do on the rest of the site. A link from an archived page to a page outside the archived versions is a full page load, and so is a link to an archived version in the site's version dropdown. The version dropdown on an archived page lists the archived versions and a `Latest` link.
 
+The development server (`npm start`) does not serve the archived pages at their URLs. To view them locally, run `npm run build` and then `npm run serve`.
+
 The sources of the archived versions stay in `website/versioned_docs` and `website/versioned_sidebars`, and the versions stay in `website/versions.json`, so that the snapshot can be rebuilt. A change to those sources reaches the site only when the snapshot is rebuilt. Archived pages are not in `sitemap.xml`, and the build does not check their links.
 
 To archive more versions, or to rebuild the snapshot:
