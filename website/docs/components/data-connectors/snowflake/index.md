@@ -246,6 +246,7 @@ If Spice cannot read the columns from `INFORMATION_SCHEMA`, it falls back to `SH
 :::note
 
 - Snowflake stores integer types as [`NUMBER(38, 0)`](https://docs.snowflake.com/en/sql-reference/data-types-numeric), so they map to `Decimal128(38, 0)` rather than an Arrow integer. Use `CAST(column AS BIGINT)` where an integer is needed.
+- Snowflake can send a low-precision `TIME` column, and a `TIMESTAMP_TZ` column with 3 or fewer fractional digits, such as `TIMESTAMP_TZ(3)`, in a compact form. Spice reads both forms, and a compact `TIMESTAMP_TZ` value whose epoch is `NULL` reads as `NULL`. In v2.5.0-rc.1 and earlier, the compact form failed the query with `TIME column is not an Int64Array` or `struct has fewer than 3 columns`.
 - `Timestamp(Nanosecond)` covers approximately the years 1677 to 2262. A Snowflake timestamp outside that range, such as `9999-12-31`, is read as `NULL`: a nullable column returns the `NULL` without an error, and a `NOT NULL` column can fail the query. To keep such values, expose the column as text in a Snowflake view, for example with `TO_VARCHAR`, and point the dataset at the view.
 
 :::

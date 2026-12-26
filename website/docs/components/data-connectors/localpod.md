@@ -15,6 +15,8 @@ The `localpod` connector supports synchronized refreshes, which ensures that the
 
 Synchronization is best-effort. When it cannot be established — mismatched refresh modes, a parent that is not accelerated, or a parent dataset that is not registered — the child silently falls back to refreshing on its own schedule, and the reason is logged only at `DEBUG`. At default log levels the `INFO` line below is the sole confirmation that synchronization took effect; its absence means the two datasets refresh independently.
 
+A synchronized full refresh writes and commits the parent first, then replaces each child with the parent's committed rows, one child at a time. A child therefore shows the new rows shortly after the parent does. When replacing a child fails, the other children are still replaced and the refresh reports the error. A child whose replacement failed before it was committed keeps its previous rows, and the next full refresh replaces it again. In v2.5.0-rc.1 and earlier, the parent and its children were written at the same time from one stream of the source's rows.
+
 When synchronization is enabled, the following logs will be emitted:
 
 ```bash

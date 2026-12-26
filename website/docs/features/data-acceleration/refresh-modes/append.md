@@ -30,7 +30,7 @@ datasets:
       refresh_check_interval: 10m
 ```
 
-The [Kafka](../../../components/data-connectors/kafka.md) and [Spice.ai](../../../components/data-connectors/spiceai) connectors are the exception: they provide a stream of appended rows, and without a `time_column` Spice subscribes to that stream instead of comparing a time column. For any other source, a dataset with `refresh_mode: append` and no `time_column` fails to load on every engine except Cayenne, with this error:
+The [Kafka](../../../components/data-connectors/kafka/index.md) and [Spice.ai](../../../components/data-connectors/spiceai) connectors are the exception: they provide a stream of appended rows, and without a `time_column` Spice subscribes to that stream instead of comparing a time column. For any other source, a dataset with `refresh_mode: append` and no `time_column` fails to load on every engine except Cayenne, with this error:
 
 ```text
 Acceleration mode `append` requires `time_column` parameter for source databricks:my_dataset. Configure `time_column` parameter and try again. For details, visit: https://spiceai.org/docs/reference/spicepod/datasets#time_column
