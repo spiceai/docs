@@ -11,7 +11,8 @@ The Microsoft SQL Server Data Connector enables federated/accelerated SQL querie
 :::warning[Limitations]
 
 1. The connector supports SQL Server authentication (SQL Login and Password) only.
-1. Spatial types (`geography`) are not supported, and columns with these types will be ignored.
+1. Columns of a type not listed in [Types](#types), such as `GEOGRAPHY`, `GEOMETRY`, `HIERARCHYID`, and `SQL_VARIANT`, are left out of the dataset. Spice logs a warning that names each column.
+1. A dataset reads tables only from the database it connects to: `mssql_database`, or `Database` in the connection string. When `from` names another database, Spice still looks up the columns in the connected one, so the dataset fails to load, or its queries fail when both databases have a table with that schema and name. Set `mssql_database` to the database that holds the table.
 1. `DATETIME2` and `DATETIMEOFFSET` columns are mapped to Arrow `Timestamp(Nanosecond)`. Timestamps outside the nanosecond range (approximately years 1677–2262) will return an error. This is an inherent limitation of Arrow's nanosecond timestamp representation.
 
 :::
@@ -28,7 +29,7 @@ datasets:
 
 ### `from`
 
-The `from` field takes the form `mssql:database.schema.table` where `database.schema.table` is the fully-qualified table name in the SQL server.
+The `from` field takes the form `mssql:schema.table`, or `mssql:database.schema.table` where `database` is the database the dataset connects to. Without a schema, `dbo` is used.
 
 :::info
 Unquoted identifiers are normalized to lowercase. To reference a table, schema, or database with mixed-case characters, wrap each case-sensitive part in double quotes: `mssql:my_database."MySchema"."MyTable"`. See [Identifier Case Sensitivity](../index.md#identifier-case-sensitivity-and-quoting).
@@ -97,6 +98,40 @@ datasets:
       mssql_encrypt: true
       mssql_trust_server_certificate: true
 ```
+
+## Types
+
+The table below shows the SQL Server data types supported, along with the type mapping to Apache Arrow types in Spice. See Microsoft's [data types reference](https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-types-transact-sql) for the range of each type.
+
+| SQL Server Type                                            | Arrow Type                                  |
+| ---------------------------------------------------------- | ------------------------------------------- |
+| `BIT`                                                      | `Boolean`                                   |
+| `TINYINT`                                                  | `UInt8`                                     |
+| `SMALLINT`                                                 | `Int16`                                     |
+| `INT`                                                      | `Int32`                                     |
+| `BIGINT`                                                   | `Int64`                                     |
+| `REAL`                                                     | `Float32`                                   |
+| `FLOAT`                                                    | `Float64`                                   |
+| `DECIMAL(p, s)`, `NUMERIC(p, s)`                           | `Decimal128(p, s)`                          |
+| `MONEY`, `SMALLMONEY`                                      | `Float64`                                   |
+| `CHAR`, `VARCHAR`, `TEXT`, `NCHAR`, `NVARCHAR`, `NTEXT`    | `Utf8`                                      |
+| `UNIQUEIDENTIFIER`                                         | `Utf8`, in lowercase                        |
+| `XML`                                                      | `Utf8`                                      |
+| `BINARY`, `VARBINARY`, `IMAGE`, `ROWVERSION` (`TIMESTAMP`) | `Binary`                                    |
+| `DATE`                                                     | `Date32`                                    |
+| `TIME`                                                     | `Time64(Nanosecond)`                        |
+| `DATETIME`, `SMALLDATETIME`                                | `Timestamp(Millisecond)`                    |
+| `DATETIME2`                                                | `Timestamp(Nanosecond)`                     |
+| `DATETIMEOFFSET`                                           | `Timestamp(Nanosecond, UTC)`                |
+
+:::note
+
+- `MONEY` has 19 digits, and `Float64` holds about 15 to 17, so a large `MONEY` value is read approximately: `922337203685477.5807` is read as `922337203685477.6`. For exact values, query a SQL Server view that casts the column to `DECIMAL(19, 4)`.
+- SQL Server stores `DATETIME` in units of 1/300 of a second and [rounds it to `.000`, `.003`, or `.007` seconds](https://learn.microsoft.com/en-us/sql/t-sql/data-types/datetime-transact-sql). Spice cuts the value to the millisecond instead, so `12:34:56.007` is read as `12:34:56.006`.
+- Trailing white space is removed from `CHAR` and `NCHAR` values. A `CHAR` column with a [UTF-8 collation](https://learn.microsoft.com/en-us/sql/relational-databases/collations/collation-and-unicode-support#utf8) keeps its space padding, so `WHERE col = 'value'` returns no rows for a value shorter than the column. Compare `rtrim(col)` instead.
+- A query on a federated dataset fails when it compares a `TEXT`, `NTEXT`, or `XML` column with a string by `=` or `IN`, or a `UNIQUEIDENTIFIER` column with a string that is not a GUID. SQL Server rejects these comparisons.
+
+:::
 
 ## Availability groups and read-only routing
 
