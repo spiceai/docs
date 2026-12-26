@@ -27,7 +27,7 @@ Spice supports various model providers for large language models (LLMs).
 
 [openai]: ./openai/index.md
 [nim]: ./openai/index.md#nvidia-nim
-[bedrock]: ./bedrock.md
+[bedrock]: ./bedrock/index.md
 [file]: ./filesystem/index.md
 [hf]: ./huggingface/index.md
 [spice]: ./spiceai/index.md
