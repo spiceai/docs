@@ -81,7 +81,7 @@ Bedrock models accept the OpenAI-compatible chat completion parameters and map f
 
 Top-k sampling is not supported. Parameters named after the Converse API fields, such as `maxTokens` or `topK`, are not read and have no effect.
 
-See [Parameter Overrides](../../../features/large-language-models/parameter_overrides) for details on setting default values.
+See [Parameter Overrides](../../../features/large-language-models/parameter_overrides.md) for details on setting default values.
 
 #### Reasoning Effort
 
@@ -363,6 +363,6 @@ A cross-region inference profile ID, such as `us.amazon.nova-lite-v1:0`, needs t
 ## Related Resources
 
 - [Amazon Bedrock Embeddings](../../embeddings/bedrock/index.md) - Use Bedrock for text embeddings
-- [Parameter Overrides](../../../features/large-language-models/parameter_overrides) - Set default model parameters
+- [Parameter Overrides](../../../features/large-language-models/parameter_overrides.md) - Set default model parameters
 - [Amazon Bedrock User Guide](https://docs.aws.amazon.com/bedrock/latest/userguide/) - AWS documentation
 - [Bedrock Model IDs](https://docs.aws.amazon.com/bedrock/latest/userguide/model-ids.html) - Available models and inference profiles
