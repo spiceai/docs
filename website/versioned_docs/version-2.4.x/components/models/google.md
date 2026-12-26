@@ -60,6 +60,7 @@ Some answers are affected as well:
 - An answer that reaches the model's output limit before any text, or that Gemini blocks for a reason such as `SPII`, fails with a deserialization error.
 - A refusal by Vertex AI, such as `429`, is returned as `500`. The message holds the original status.
 - With `stream: true`, two calls of tools in one answer arrive as one call with joined arguments.
+- A streamed answer that Vertex AI stops sending early can end as if it were complete. Check that the last chunk has a `finish_reason`.
 - `prompt_tokens` counts cached tokens twice, and the token and request metrics of a streamed answer count it once for each chunk.
 
 Models from the other [providers](./index.md) are not affected.
