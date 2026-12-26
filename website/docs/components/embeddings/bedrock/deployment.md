@@ -14,7 +14,7 @@ Production operating guide for embedding models served by Amazon Bedrock through
 
 ## Authentication and Permissions
 
-Run Spice with an IAM role from its platform, so that no AWS access key is stored with it. [Workload Identity](../../models/bedrock/index.md#workload-identity) covers Amazon EKS, OIDC token files, and GitHub Actions. On such a platform, the Spicepod needs no credential parameters:
+Run Spice with an IAM role from its platform, so that no AWS access key is stored with it. [Workload Identity](../../models/bedrock/index.md#workload-identity) covers each platform. On Amazon EKS, or with an OIDC token file, the Spicepod needs no access key:
 
 ```yaml
 embeddings:
@@ -26,7 +26,7 @@ embeddings:
       dimensions: '1024'
 ```
 
-An access key pair takes precedence over the role, and Spice also loads one from the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables. Leave both unset. When a model loads, the log names the source of its credentials.
+An access key pair takes precedence over the role, and Spice also loads one from the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables. Leave both unset on these platforms. In GitHub Actions, omit `aws_iam_role_source` and keep the variables, because `configure-aws-credentials` passes the role's temporary credentials in them. When a model loads, the log names the source of its credentials.
 
 Grant the role `bedrock:InvokeModel` on the models it uses. See [Required IAM Permissions](./index.md#required-iam-permissions).
 
@@ -45,9 +45,9 @@ Amazon Bedrock limits [requests and tokens a minute](https://docs.aws.amazon.com
 | Parameter | Default | Limits |
 | --- | --- | --- |
 | `max_concurrent_invocations` | `40` | Requests to Bedrock at once |
-| `requests_per_min_limit` | `1500` | Requests to Bedrock a minute |
+| `requests_per_min_limit` | `1500` | Requests to Bedrock a minute, each counted twice |
 
-Requests over a limit wait. Set both below the AWS quota, divided by the number of runtimes that share the account:
+Each request counts twice against `requests_per_min_limit`, so the default of `1500` sends about 750 requests a minute. Requests over a limit wait. Set both below the AWS quota, divided by the number of runtimes that share the account:
 
 ```yaml
 embeddings:
@@ -77,10 +77,10 @@ When a model loads, Spice embeds the text `health` once, which AWS bills. `/v1/r
 
 The number of requests, not of texts, decides how long a dataset takes to embed:
 
-| Model | Texts in a request | 100,000 texts at 1,500 requests a minute |
+| Model | Texts in a request | 100,000 texts with the default limits |
 | --- | --- | --- |
-| Amazon Titan and Amazon Nova | 1 | About 67 minutes |
-| Cohere Embed | Up to 96 | About 1 minute |
+| Amazon Titan and Amazon Nova | 1 | About 2 hours 15 minutes |
+| Cohere Embed | Up to 96 | About 1 minute 30 seconds |
 
 - **Long texts**: Spice refuses a text of more than 2,048 bytes for a Cohere model, whatever `truncate` is set to. That is 2,048 characters of English, and fewer in languages whose characters take several bytes. Set [`chunking`](../../../reference/spicepod/datasets.md#columns-embeddings-chunking) on the column to split longer texts.
 - **CPU and memory**: the runtime holds no model weights. Size it for the vectors it stores: a vector of 1,024 dimensions takes 4 KB before compression.
@@ -106,4 +106,4 @@ Throttled attempts are not counted, so a rise in latency without failures can me
 | The message ends in `dispatch failure` | Spice could not connect to Bedrock. | Check `aws_region`, DNS, and outbound HTTPS to the Bedrock Runtime endpoint. |
 | `The specified model '…' does not exist` for a model that AWS lists | The ID is an inference profile ID, such as `us.cohere.embed-v4:0`. | Use the foundation model ID. See [Limitations](./index.md#limitations). |
 | Requests take minutes, then fail with `Embedding rate limit exceeded` | The account is over its Bedrock quota. | Lower `requests_per_min_limit`, or request a higher quota. |
-| A dataset takes hours to embed | One request for each text, at 1,500 a minute. | Raise `requests_per_min_limit` to the AWS quota, or use a Cohere model. |
+| A dataset takes hours to embed | One request for each text, at about 750 a minute. | Raise `requests_per_min_limit`, within the AWS quota, or use a Cohere model. |

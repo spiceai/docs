@@ -14,7 +14,7 @@ Production operating guide for chat models served by Amazon Bedrock through the 
 
 ## Authentication and Permissions
 
-Run Spice with an IAM role from its platform, so that no AWS access key is stored with it. [Workload Identity](./index.md#workload-identity) covers Amazon EKS, OIDC token files, and GitHub Actions. On such a platform, the Spicepod needs only the Region:
+Run Spice with an IAM role from its platform, so that no AWS access key is stored with it. [Workload Identity](./index.md#workload-identity) covers each platform. On Amazon EKS, or with an OIDC token file, the Spicepod needs no access key:
 
 ```yaml
 models:
@@ -25,7 +25,7 @@ models:
       aws_iam_role_source: metadata
 ```
 
-An access key pair takes precedence over the role, and Spice also loads one from the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables. Leave both unset. When a model loads, the log names the source of its credentials.
+An access key pair takes precedence over the role, and Spice also loads one from the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables. Leave both unset on these platforms. In GitHub Actions, omit `aws_iam_role_source` and keep the variables, because `configure-aws-credentials` passes the role's temporary credentials in them. When a model loads, the log names the source of its credentials.
 
 Grant the role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the models it uses. Without the second, only streamed requests fail. An inference profile and a guardrail each need further permissions. See [Required IAM Permissions](./index.md#required-iam-permissions).
 
