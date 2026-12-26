@@ -86,7 +86,7 @@ The OpenTelemetry traces dataset 'spans' cannot load until its configuration cha
 
 ### `acceleration`
 
-The connector has no source to read: the [Cayenne](../data-accelerators/cayenne/index.md) acceleration holds every stored record, so it is required, and `mode: file` keeps the records across restarts (`mode: memory` keeps them only until the runtime stops). A dataset without Cayenne acceleration fails to load:
+The connector has no source to read: the [Cayenne](../data-accelerators/cayenne/index.md) acceleration holds every stored record, so it is required, and `mode: file` keeps the records across restarts (`mode: memory` keeps them only until the runtime stops). When the `acceleration` block sets no `mode`, an `otlp` dataset uses `mode: file`, unlike other connectors, whose default is `memory`. A `mode` the block sets, `memory` included, is kept. A dataset without Cayenne acceleration fails to load:
 
 ```text
 OpenTelemetry traces are stored by Cayenne. Set `acceleration.enabled: true` and `acceleration.engine: cayenne`. See: https://spiceai.org/docs/components/data-connectors/otlp

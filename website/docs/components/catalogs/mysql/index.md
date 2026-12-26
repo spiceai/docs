@@ -13,7 +13,7 @@ tags:
 
 Connect to a [MySQL](https://www.mysql.com/) database as a catalog provider for federated SQL query. The MySQL Catalog Connector automatically discovers schemas and tables within a MySQL server and makes them available for querying in Spice.
 
-For connecting to individual MySQL tables, see the [MySQL Data Connector documentation](../data-connectors/mysql).
+For connecting to individual MySQL tables, see the [MySQL Data Connector documentation](../../data-connectors/mysql/index.md). For production use, see the [Deployment Guide](./deployment.md).
 
 ## Configuration
 
@@ -71,7 +71,7 @@ The following parameter applies with either the connection string or the individ
 
 | Parameter Name                  | Description |
 | ------------------------------- | ----------- |
-| `mysql_connection_max_lifetime` | How long a pooled connection is used before it is closed and replaced, such as `10m`. Accepts a duration from `1s` to `365d`, or `0s` to keep connections open indefinitely. When `mysql_connection_string` sets `abs_conn_ttl`, that value is used unless this parameter is set; setting both to different values fails the catalog. Default: `5m`. See [Connection Pool Sizing](../data-connectors/mysql/deployment#connection-pool-sizing). |
+| `mysql_connection_max_lifetime` | How long a pooled connection is used before it is closed and replaced, such as `10m`. Accepts a duration from `1s` to `365d`, or `0s` to keep connections open indefinitely. When `mysql_connection_string` sets `abs_conn_ttl`, that value is used unless this parameter is set; setting both to different values fails the catalog. Default: `5m`. See [Connection Pool Sizing](../../data-connectors/mysql/deployment.md#connection-pool-sizing). |
 
 ## Authentication
 
@@ -105,11 +105,11 @@ catalogs:
 - The catalog discovers tables in every database the connection user can see, except the MySQL system databases `information_schema`, `mysql`, `performance_schema`, and `sys`. `mysql_db`, or the database in `mysql_connection_string`, sets the connection's default database and does not limit which databases are discovered. To register tables from specific databases only, set `include`, for example `my_database.*`.
 - Only base tables and views are registered: the objects whose `TABLE_TYPE` in [`INFORMATION_SCHEMA.TABLES`](https://dev.mysql.com/doc/refman/8.4/en/information-schema-tables-table.html) is `BASE TABLE` or `VIEW`.
 - A table whose schema Spice cannot read is skipped, and a warning that names the table is logged. The catalog's other tables still register.
-- Column types are mapped as the MySQL Data Connector maps them, and its limitations apply to catalog tables too. See [Types](../data-connectors/mysql/index.md#types) and [Limitations](../data-connectors/mysql/index.md#limitations).
+- Column types are mapped as the MySQL Data Connector maps them, and its limitations apply to catalog tables too. See [Types](../../data-connectors/mysql/index.md#types) and [Limitations](../../data-connectors/mysql/index.md#limitations).
 
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
 
 ## Cookbook
 

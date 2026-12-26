@@ -27,14 +27,14 @@ Spice supports various model providers for large language models (LLMs).
 
 [openai]: ./openai/index.md
 [nim]: ./openai/index.md#nvidia-nim
-[bedrock]: ./bedrock.md
+[bedrock]: ./bedrock/index.md
 [file]: ./filesystem/index.md
 [hf]: ./huggingface/index.md
 [spice]: ./spiceai/index.md
 [azure]: ./azure.md
 [ant]: ./anthropic.md
 [google]: ./google/index.md
-[xai]: ./xai.md
+[xai]: ./xai/index.md
 [databricks]: ./databricks.md
 [typesafe]: ./typesafe.md
 [perplexity]: ./perplexity.md
@@ -75,7 +75,7 @@ In v2.4.5 and earlier, a model that fails to load is not retried in the backgrou
 
 ## Hosted Model Endpoint Timeouts and Response Limits
 
-Spice holds hosted model endpoints to fixed timeouts and a response size limit, so an endpoint that stops answering cannot hang a request, and an oversized answer cannot exhaust the runtime's memory. The limits apply to [OpenAI](./openai/index.md) and OpenAI-compatible endpoints, [Azure OpenAI](./azure.md), [Anthropic](./anthropic.md) (including the [Messages API](../../features/large-language-models/messages.md)), [Databricks](./databricks.md), [xAI](./xai.md), and [Spice.ai](./spiceai/index.md) models, and to the model listings Spice requests from OpenAI, xAI, and Spice.ai. They are not configurable.
+Spice holds hosted model endpoints to fixed timeouts and a response size limit, so an endpoint that stops answering cannot hang a request, and an oversized answer cannot exhaust the runtime's memory. The limits apply to [OpenAI](./openai/index.md) and OpenAI-compatible endpoints, [Azure OpenAI](./azure.md), [Anthropic](./anthropic.md) (including the [Messages API](../../features/large-language-models/messages.md)), [Databricks](./databricks.md), [xAI](./xai/index.md), and [Spice.ai](./spiceai/index.md) models, and to the model listings Spice requests from OpenAI, xAI, and Spice.ai. They are not configurable.
 
 | Limit | Value | What it covers |
 | --- | --- | --- |

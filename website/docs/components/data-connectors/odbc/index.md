@@ -112,7 +112,7 @@ SELECT COUNT(*) FROM cool_dataset;
 +----------+
 ```
 
-The dataset name cannot be a [reserved keyword](../../reference/spicepod/keywords).
+The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords.md).
 
 ### `params`
 
@@ -132,6 +132,66 @@ datasets:
     params:
       odbc_connection_string: Driver={Foo Driver};Host=db.foo.net;Param=Value
 ```
+
+## Data Types
+
+The ODBC driver reports a type for each column, and Spice maps that type to an Arrow type:
+
+| ODBC type reported by the driver                            | Arrow type                                                                        |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `SQL_TINYINT`                                               | `Int8`, or `UInt8` when the column is unsigned                                    |
+| `SQL_SMALLINT`                                              | `Int16`                                                                           |
+| `SQL_INTEGER`                                               | `Int32`                                                                           |
+| `SQL_BIGINT`                                                | `Int64`                                                                           |
+| `SQL_REAL`, and `SQL_FLOAT` with a precision of 24 or less  | `Float32`                                                                         |
+| `SQL_DOUBLE`, and `SQL_FLOAT` with a precision over 24      | `Float64`                                                                         |
+| `SQL_DECIMAL`, `SQL_NUMERIC`                                | `Decimal128(precision, scale)`, or `Utf8` when the precision is over 38           |
+| `SQL_BIT`                                                   | `Boolean`                                                                         |
+| `SQL_TYPE_DATE`                                             | `Date32`                                                                          |
+| `SQL_TYPE_TIME`                                             | `Time32` or `Time64`, by the number of fractional digits                          |
+| `SQL_TYPE_TIMESTAMP`                                        | `Timestamp` without a time zone, in seconds, milliseconds, microseconds, or nanoseconds by the number of fractional digits |
+| `SQL_BINARY`                                                | `FixedSizeBinary(length)`                                                         |
+| `SQL_VARBINARY`, `SQL_LONGVARBINARY`                        | `Binary`                                                                          |
+| Character types, and every other type                       | `Utf8`                                                                            |
+
+A driver can report a type that differs from the one in the table definition. To see the type of a column in Spice, run `SELECT arrow_typeof(my_column) FROM my_dataset LIMIT 1`.
+
+### Columns That Return Wrong Values
+
+:::warning
+
+These columns return a wrong value **without an error**. Before relying on a dataset, check its columns against this list and use the workaround. The list comes from tests with PostgreSQL 18, MariaDB 11.8, and SQLite 3.46. MySQL through the same driver, and other databases and drivers, were not tested and can differ.
+
+:::
+
+| Database and driver                          | Column                                                           | What Spice returns                                                                                                  | Workaround                                                                                                             |
+| -------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL (`psqlODBC` 17.0)                 | `double precision`, `money`                                      | A `Float32`, which keeps about 7 digits: `123456789.123` reads as `123456790`. A value over about `3.4e38` reads as `NULL`. | Use the [PostgreSQL Data Connector](../postgres/index.md), or a view that casts the column to a `numeric` with a precision and scale, such as `v::numeric(30, 10)`. |
+| PostgreSQL (`psqlODBC` 17.0)                 | `numeric` without a precision and scale                          | A `Decimal128(28, 6)`. Digits after the sixth are cut off: `0.1234567891` reads as `0.123456`.                      | Add `NumericAs=12` to the connection string to read the column as text.                                                |
+| MariaDB (MariaDB Connector/ODBC 3.2)         | `SMALLINT UNSIGNED`, `INT UNSIGNED`, `BIGINT UNSIGNED`           | A negative number for a value over the signed maximum: `4294967295` in an `INT UNSIGNED` reads as `-1`.             | A view that casts the column to a wider type, such as `CAST(v AS DECIMAL(20, 0))`.                                      |
+| MariaDB (MariaDB Connector/ODBC 3.2)         | `BIT(1)`                                                         | `NULL` for every value.                                                                                             | A view with `CAST(v AS UNSIGNED)`.                                                                                     |
+| MariaDB (MariaDB Connector/ODBC 3.2)         | `TIME` of 24 hours or more                                       | `NULL`.                                                                                                             | A view with `CAST(v AS CHAR)`.                                                                                         |
+| SQLite (SQLite ODBC 0.99991)                 | An integer outside the range of its declared type, such as `3000000000` in an `INT` or `INTEGER` column | A different number: `3000000000` reads as `-1294967296`.                    | Declare the column `BIGINT`.                                                                                           |
+| SQLite (SQLite ODBC 0.99991)                 | `DATETIME`, `TIMESTAMP`                                          | The value without its fractional seconds.                                                                           | Declare the column `TEXT`.                                                                                             |
+| SQLite (SQLite ODBC 0.99991)                 | Text in a column declared as an integer                          | `NULL`.                                                                                                             | Declare the column `TEXT`.                                                                                             |
+
+The database evaluates a filter that Spice sends to it on the stored value, so such a filter finds the right rows and still displays the wrong value. An [accelerated](../../../features/data-acceleration/index.md) dataset stores the wrong value.
+
+### Columns That Need a Size Limit
+
+A query on a column whose driver reports no maximum size, or one too large for `odbc_max_bytes_per_batch`, fails with an error. Set the size of the longest value to expect:
+
+| Database       | Column                    | Parameter                                                       |
+| -------------- | ------------------------- | --------------------------------------------------------------- |
+| PostgreSQL     | `bytea`                   | `odbc_max_binary_size`                                          |
+| MariaDB        | `LONGTEXT`, `JSON`        | `odbc_max_text_size`                                            |
+| MariaDB        | `LONGBLOB`                | `odbc_max_binary_size`                                          |
+
+### Other Type Limitations
+
+- A MariaDB `BIT` column with more than one bit and a SQLite `BLOB` column fail the query. For SQLite, read the column through a view with `hex(v)`, which returns an empty string for `NULL`.
+- A PostgreSQL `timestamptz` value is read in the time zone of the database session and carries no time zone in Spice. To read UTC, add `ConnSettings=SET timezone TO 'UTC'` to the connection string.
+- A PostgreSQL `boolean` is read as the text `1` or `0`.
 
 ## Selecting SQL Dialect
 
@@ -337,9 +397,11 @@ datasets:
 
 For a complete walkthrough that installs an ODBC driver and connects to a MySQL server, see the [ODBC Data Connector](https://github.com/spiceai/cookbook/blob/trunk/odbc/README.md) cookbook recipe.
 
+For production guidance on drivers, connections, memory, and outages, see the [ODBC Data Connector Deployment Guide](./deployment.md).
+
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
 
 ## Cookbook
 

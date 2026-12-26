@@ -161,6 +161,39 @@ datasets:
       sftp_pass: ${secrets:SFTP_PASS}
 ```
 
+### Adding Embeddings to an Accelerated Dataset
+
+An acceleration keeps the columns it was created with. After adding `embeddings` to a column of a dataset that is already accelerated, restart Spice. Reloading the Spicepod without a restart is not enough.
+
+- **In memory** (the default [`acceleration.mode`](../reference/spicepod/datasets#accelerationmode)): the restart is all that is needed. Spice loads the dataset from its source again, with the embeddings.
+- **On disk** (`mode: file`): also change the mode to `file_update`, and leave [`on_schema_change`](../reference/spicepod/datasets#on_schema_change) unset. At the restart, Spice drops the stored rows and loads the dataset again, with the embeddings.
+
+This applies to datasets that reload every row from the source, with `refresh_mode: full`.
+
+For example, to add embeddings to a dataset that was accelerated with `mode: file`:
+
+```yaml
+datasets:
+  - from: file:sales_data.parquet
+    name: sales
+    acceleration:
+      enabled: true
+      mode: file_update
+    columns:
+      - name: address_line1
+        embeddings:
+          - from: my_embedding_model
+            row_id: order_number
+
+embeddings:
+  - from: huggingface:huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+    name: my_embedding_model
+```
+
+Until this is done, a search of the dataset fails with an error such as `No field named address_line1_embedding` or `Search cannot be run on sales because it has no embeddings or full text search indexes`.
+
+With `on_schema_change: append_new_columns`, the restart can add the embedding column to the stored rows without computing their embeddings. A search then succeeds and returns no results. [Refresh](../features/data-acceleration/data-refresh) the dataset to embed the stored rows.
+
 ### Rows That Are Embedded
 
 Spice applies a query's or a refresh's filters and `LIMIT` before it computes embeddings where it can, so the rows they discard cost no embedding requests. A filter that references only the dataset's own columns, and no embedding column, is applied before any embedding is computed: Spice passes the filter to the source where the source can use it, and applies the rest itself. When every filter on the scan is of this kind, a `LIMIT` is applied before embeddings are computed too, to each partition of the scan.
