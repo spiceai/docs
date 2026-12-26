@@ -8,6 +8,7 @@ import type { Options as PageOptions } from '@docusaurus/plugin-content-pages'
 
 import tailwindPlugin from './plugins/tailwind-config.cjs'
 import agentDiscoveryPlugin from './plugins/agent-discovery.cjs'
+import buildMemoryPlugin from './plugins/build-memory.cjs'
 import * as fs from 'fs'
 import * as path from 'path'
 
@@ -138,7 +139,18 @@ const config: Config = {
     v4: {
       removeLegacyPostBuildHeadAttribute: true // required
     },
-    faster: true
+    // `faster: true` without the Rspack persistent cache. See "Build memory" in the README.
+    faster: {
+      swcJsLoader: true,
+      swcJsMinimizer: true,
+      swcHtmlMinimizer: true,
+      lightningCssMinimizer: true,
+      mdxCrossCompilerCache: true,
+      rspackBundler: true,
+      rspackPersistentCache: false,
+      ssgWorkerThreads: true,
+      gitEagerVcs: true
+    }
   },
 
   // Read by src/clientModules/webmcp.ts to search the latest docs version.
@@ -744,7 +756,8 @@ const config: Config = {
         // different content. Update it when a new skills release ships.
         skillsCommit: 'b9bab4ec4d6d4d046d550c9866a784c0e952c0e0'
       }
-    ]
+    ],
+    buildMemoryPlugin
   ]
 }
 
