@@ -66,7 +66,7 @@ To embed all of a long text, [chunk the column](../index.md#chunking) instead.
 
 ### Token IDs
 
-The `input` of a `/v1/embeddings` request can be token IDs instead of text. They must be IDs from this model's own tokenizer, not from another tokenizer such as OpenAI's `cl100k_base`. A request with an ID outside the model's vocabulary, or with IDs that do not read back as the same tokens, such as a word fragment on its own, is rejected. So is a request whose token IDs stand for more than 250 bytes of text per token of the limit. Send the text instead.
+The `input` of a `/v1/embeddings` request can be token IDs instead of text. They must be IDs from this model's own tokenizer, not from another tokenizer such as OpenAI's `cl100k_base`. They are embedded as given, so include the special tokens that the model adds to text, such as `[CLS]` and `[SEP]` for a BERT model; without them, the vector differs from the text's. A request with an ID outside the model's vocabulary, or with IDs that do not read back as the same tokens, such as a word fragment on its own, is rejected. So is a request whose token IDs stand for more than 250 bytes of text per token of the limit. Send the text instead.
 
 A local model does not read a Sentence Transformers config such as `sentence_bert_config.json`, so its limit can be higher than the limit of the same model loaded from Hugging Face. For `all-MiniLM-L6-v2` the limit is 512 tokens from local files and 256 from Hugging Face. Set `max_seq_length` to the value in that file to get the same embeddings for long inputs.
 
@@ -136,10 +136,13 @@ Embedding requests emit `text_embed` spans in [task history](../../../reference/
 | ---------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | `Cannot read '<path>': No such file or directory` | Path typo or missing mount. | Verify the file exists in the Spice process filesystem. |
 | `Cannot read '<path>': Permission denied` | Spice user lacks read on the file. | Adjust ACLs or mount with appropriate UID/GID. |
-| `Missing tokenizer.json` at load                     | Model directory missing the fast tokenizer.            | Add `tokenizer.json`; convert via `AutoTokenizer.save_pretrained`.                                                 |
 | `` `inputs` must have less than <N> tokens `` | The input is longer than the model's maximum sequence length. | Set `truncate: END` or `truncate: START`, or [chunk the column](../index.md#chunking). |
 | `Cross-device link (os error 18)` at load | In v2.5 and earlier, the model files and the temporary directory are on different filesystems. | Upgrade, or set `TMPDIR` to a directory on the model's volume. See [Model Location](#model-location). |
-| `Could not start a suitable backend` at load | The weights file is not named `model.safetensors` or `pytorch_model.bin`, or is another format. | Rename the file, or convert the model to safetensors. |
+| ``need a `config.json`, and the model has none`` (or `tokenizer.json`) | The file is not listed in the model's `files`. | Add its path to `files`. For a model with no `tokenizer.json`, convert its tokenizer with `AutoTokenizer.save_pretrained`. |
+| ``Cannot load the model weights '<path>'`` | `from` does not name a `model.safetensors` or `pytorch_model.bin` file. | Rename the file, or convert the model to safetensors. |
+| ``The model's `config.json` is not valid`` (or `tokenizer.json`) | The file is damaged, or is another file. | Replace it with the one published with the weights. |
+| `Cannot run the model's weights` | The weights are damaged, or Spice does not support the model's architecture. | Replace the weights, or use a supported model. |
+| `No 'config_path' parameter provided`, or `Could not start a suitable backend` | In v2.5 and earlier, one of the four causes above. | Check that `files` lists `config.json` and `tokenizer.json`, and that the weights file has one of the two names. |
 | `params.pooling` not provided and no `1_Pooling/config.json` found warning | `pooling` not set.                       | Set pooling explicitly.                                                                                             |
 | Inference falls back to CPU unexpectedly             | CUDA / Metal unavailable.                              | Use a CUDA-enabled Spice build on GPU hosts; on macOS, use the Apple Silicon build.                                |
 | OOM during batched embedding                         | Batch × sequence length exceeds device memory.         | Reduce caller batch size; use a smaller model; upgrade device memory.                                              |
