@@ -1,0 +1,3 @@
+# The snapshot of the archived docs versions. See "Archived versions" in the README.
+website/static/docs/** linguist-generated
+website/static/assets/** linguist-generated

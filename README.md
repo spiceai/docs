@@ -82,14 +82,30 @@ GitHub stores no Cloudflare credential. The [`build`](.github/workflows/build.ym
 
 The Cloudflare Pages build container has less memory than the GitHub Actions runner. When the Docusaurus build needs more than the container has, Cloudflare stops it with exit code 137 or at the [build time limit](https://developers.cloudflare.com/pages/platform/limits/#builds), and the site is not deployed. The `Build` check on GitHub can still pass.
 
-Peak memory grows with each docs version in [`website/versions.json`](website/versions.json), because every build compiles every version. The [Rspack persistent cache](https://docusaurus.io/docs/api/docusaurus-config#future) is turned off in [`docusaurus.config.ts`](website/docusaurus.config.ts) because it raises the peak.
+Peak memory grows with each docs version that the build compiles: every version in [`website/versions.json`](website/versions.json) that is not an [archived version](#archived-versions). The [Rspack persistent cache](https://docusaurus.io/docs/api/docusaurus-config#future) is turned off in [`docusaurus.config.ts`](website/docusaurus.config.ts) because it raises the peak.
 
 Every build prints its peak memory:
 
 ```console
-[INFO] Peak build memory: 11395 MiB (budget 12288 MiB)
+[INFO] Peak build memory: 8153 MiB (budget 12288 MiB)
 ```
 
-The [`build`](.github/workflows/build.yml) workflow sets `BUILD_MEMORY_BUDGET_MIB`, and [`plugins/build-memory.cjs`](website/plugins/build-memory.cjs) fails the build when the peak is over that budget. A change that would break the Cloudflare build then fails the `Build` check before it merges. When the check fails on the budget, build fewer versions instead of raising the budget.
+The [`build`](.github/workflows/build.yml) workflow sets `BUILD_MEMORY_BUDGET_MIB`, and [`plugins/build-memory.cjs`](website/plugins/build-memory.cjs) fails the build when the peak is over that budget. A change that would break the Cloudflare build then fails the `Build` check before it merges. When the check fails on the budget, archive the oldest built versions instead of raising the budget.
+
+### Archived versions
+
+The build does not compile the versions in [`website/archived-versions.json`](website/archived-versions.json). Their pages are a pre-built snapshot in `website/static/docs`, and `website/static/assets` holds the scripts, styles, and images that those pages load. Docusaurus copies both directories into the build output as they are, so every archived page keeps its URL.
+
+The snapshot is a separate Docusaurus app that has only the archived versions. Inside an archived version, navigation, tabs, and the mobile menu work as they do on the rest of the site. A link from an archived page to a page outside the archived versions is a full page load, and so is a link to an archived version in the site's version dropdown. The version dropdown on an archived page lists the archived versions and a `Latest` link.
+
+The sources of the archived versions stay in `website/versioned_docs` and `website/versioned_sidebars`, and the versions stay in `website/versions.json`, so that the snapshot can be rebuilt. A change to those sources reaches the site only when the snapshot is rebuilt. Archived pages are not in `sitemap.xml`, and the build does not check their links.
+
+To archive more versions, or to rebuild the snapshot:
+
+1. Add the versions to `website/archived-versions.json`.
+2. Run `./archive-docs.sh` in `website`. It builds the archived versions with [`docusaurus.config.archive.ts`](website/docusaurus.config.archive.ts) and replaces `static/docs` and `static/assets`.
+3. Commit the result.
+
+The build fails when a version in `archived-versions.json` has no snapshot.
 
 The [`Trigger Algolia Search Reindex`](.github/workflows/trigger_search_reindex.yml) workflow starts an Algolia crawler reindex when the `Cloudflare Pages` check run for a `trunk` commit completes successfully, so the crawler reads the site that was just published. It reads the Algolia credentials from the `production` environment, which only `trunk` can use. It can also be run manually.
