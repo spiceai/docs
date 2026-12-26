@@ -77,11 +77,11 @@ A failure at Bedrock after the model has loaded does not change readiness. Reque
 | --- | --- | --- |
 | `llm_requests` | Counter | Requests to the model. |
 | `llm_failures` | Counter | Requests that failed. |
-| `llm_internal_request_duration_ms` | Histogram | Request latency, with the time a request waits for a limit or a retry. |
+| `llm_internal_request_duration_ms` | Histogram | Request latency, with the time a request waits for a limit or a retry. For a streamed request, only the time from the start of the answer to its end. |
 | `llm_prompt_tokens_total` | Counter | Prompt tokens. |
 | `llm_completion_tokens_total` | Counter | Completion tokens. |
 
-Each metric carries a `model` label with the model's name, except for requests from the `ai` SQL function, whose `model` label is empty. Throttled attempts are not counted, so a rise in latency without failures can mean that Bedrock is throttling. Amazon CloudWatch reports them as [`InvocationThrottles`](https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring.html).
+Each metric carries a `model` label with the model's name, except for requests from the `ai` SQL function, whose `model` label is empty. Throttled attempts are not counted, so a rise in the latency of requests that are not streamed, without failures, can mean that Bedrock is throttling. Measure the time to the first token of a stream in the client. Amazon CloudWatch reports them as [`InvocationThrottles`](https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring.html).
 
 [Task history](../../../reference/task_history.md) records chat requests, with the error of a failed one.
 
