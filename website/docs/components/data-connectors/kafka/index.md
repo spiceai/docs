@@ -8,7 +8,7 @@ tags:
   - component-metrics
 ---
 
-The Kafka Data Connector enables direct acceleration of data from [Apache Kafka](https://kafka.apache.org/) topics using `refresh_mode: append` [acceleration](../data-accelerators/). This provides direct integration with existing Kafka-based event streaming infrastructure for real-time data acceleration and analytics.
+The Kafka Data Connector enables direct acceleration of data from [Apache Kafka](https://kafka.apache.org/) topics using `refresh_mode: append` [acceleration](../../data-accelerators/index.md). This provides direct integration with existing Kafka-based event streaming infrastructure for real-time data acceleration and analytics.
 
 ```yaml
 datasets:
@@ -42,9 +42,11 @@ Upon startup, Spice subscribes to the specified topic using either a uniquely ge
 
 Schema is automatically inferred from the first available topic message in JSON format. The connector creates the appropriate table schema for acceleration based on the detected data structure.
 
-While Spice waits for the messages it infers the schema from, a transient broker error, such as a refused connection or all brokers being down, does not fail the dataset: the Kafka client tries the next broker address or reconnects, and Spice keeps waiting. If a transient error has occurred and no message arrives within 20 seconds of the start of the wait for a message, the dataset fails to load with that error. A common case is a `kafka_bootstrap_servers` of `localhost:<port>` on a host where `localhost` resolves to the IPv6 address `::1` first while the broker listens only on IPv4. The [Debezium connector](./debezium) waits the same way for its first change event. In v2.4.0 and earlier, the first transient error failed the dataset load.
+While Spice waits for the messages it infers the schema from, a transient broker error, such as a refused connection or all brokers being down, does not fail the dataset: the Kafka client tries the next broker address or reconnects, and Spice keeps waiting. If a transient error has occurred and no message arrives within 20 seconds of the start of the wait for a message, the dataset fails to load with that error. A common case is a `kafka_bootstrap_servers` of `localhost:<port>` on a host where `localhost` resolves to the IPv6 address `::1` first while the broker listens only on IPv4. The [Debezium connector](../debezium.md) waits the same way for its first change event. In v2.4.0 and earlier, the first transient error failed the dataset load.
 
-When its changes stream starts, Spice reads the newest offset of each partition of the topic. A dataset whose acceleration starts empty, such as a `mode: memory` acceleration after a restart, reports ready only after Spice has applied every message up to those offsets, so its first query returns the rows of every message that was on the topic when Spice started. Messages produced after the stream starts do not delay readiness. Until the broker returns those offsets, Spice retries with backoff and the dataset stays not ready. A message that fails to convert counts as applied: Spice reports it as an error rather than waiting for it. A persistent acceleration (`mode: file`) that holds data from an earlier run is reported ready when Spice starts, and serves those rows while Spice reads the messages produced since it stopped. In v2.4.2 and earlier, a dataset whose acceleration started empty reported ready after its first batch and could return a partial result while Spice read the rest of the topic.
+When its changes stream starts, Spice reads the newest offset of each partition of the topic. A dataset whose acceleration starts empty, such as a `mode: memory` acceleration after a restart, reports ready only after Spice has applied every message up to those offsets, so its first query returns the rows of every message that was on the topic when Spice started. Messages produced after the stream starts do not delay readiness. Until the broker returns those offsets, Spice retries with backoff and the dataset stays not ready. A message that fails to convert counts as applied: Spice reports it as an error rather than waiting for it. A persistent acceleration (`mode: file`) that holds data from an earlier run becomes ready about 45 seconds after Spice starts, once the brokers release the partitions of the consumer that stopped. See [Restarts](./deployment.md#restarts). In v2.4.2 and earlier, a dataset whose acceleration started empty reported ready after its first batch and could return a partial result while Spice read the rest of the topic.
+
+For running this connector in production, see the [Deployment Guide](./deployment.md).
 
 ## Consumer Group Management
 
@@ -55,6 +57,8 @@ With a persistent acceleration, Spice stores the offset of the last message it p
 **Default behavior:** When no `kafka_consumer_group_id` is specified, Spice automatically generates a unique consumer group ID and stores it in the acceleration metadata. On subsequent restarts, Spice retrieves and reuses this stored consumer group ID to maintain offset tracking and resume consumption from where it left off.
 
 **Custom consumer group:** If you specify a custom `kafka_consumer_group_id`, Spice stores this ID in the acceleration metadata. The same consumer group must be used on subsequent restarts. If no acceleration data exists and a custom consumer group is provided, Spice will reset its position to the oldest available offset and begin consuming from the start of the topic.
+
+Do not use one group for several datasets or Spice instances: each then receives only part of the topic. See [Topology](./deployment.md#topology).
 
 **Consumer group mismatch error:** Spice will return an error if a restart is attempted with a different consumer group than what is stored in the acceleration metadata. This applies to both auto-generated and custom consumer group IDs. This safeguard prevents data inconsistency that could occur from mixing offsets between different consumer groups.
 
@@ -98,7 +102,7 @@ SELECT COUNT(*) FROM orders;
 +----------+
 ```
 
-The dataset name cannot be a [reserved keyword](../../reference/spicepod/keywords).
+The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords.md).
 
 ### `params`
 
@@ -123,7 +127,7 @@ The dataset name cannot be a [reserved keyword](../../reference/spicepod/keyword
 
 ### `metrics`
 
-The connector supports the following optional [component metrics](../../features/observability/component_metrics):
+The connector supports the following optional [component metrics](../../../features/observability/component_metrics.md):
 
 | Metric Name              | Type    | Description                                                                          |
 | ------------------------ | ------- | ------------------------------------------------------------------------------------ |
@@ -150,7 +154,7 @@ datasets:
 
 :::warning
 
-Using the Kafka connector **requires** [acceleration](../data-accelerators/) with `refresh_mode: append` enabled.
+Using the Kafka connector **requires** [acceleration](../../data-accelerators/index.md) with `refresh_mode: append` enabled.
 
 :::
 
@@ -159,7 +163,7 @@ The following settings are required:
 | Parameter Name | Description                                                                                                                                                                                                                                                                                                                                                |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`      | Required. Must be set to `true` to enable acceleration.                                                                                                                                                                                                                                                                                                    |
-| `engine`       | Required. The acceleration engine to use. Possible valid values: <ul><li>`cayenne`: Use [Spice Cayenne](../data-accelerators/cayenne) as the acceleration engine.</li></ul> |
+| `engine`       | Required. The acceleration engine to use. Possible valid values: <ul><li>`cayenne`: Use [Spice Cayenne](../../data-accelerators/cayenne/index.md) as the acceleration engine.</li></ul> |
 | `refresh_mode` | Required. The refresh mode to use. Must be set to `append` for the Kafka connector.                                                                                                                                                                                                                                                                        |
 | `mode`         | Optional. The persistence mode to use. When using the `cayenne` engine, it is recommended to set this to `file` to persist the data across restarts. Spice persists metadata about the dataset, so it can resume from the last known state instead of re-processing all messages.                                                             |
 
@@ -169,7 +173,7 @@ The Kafka connector currently supports JSON-formatted messages. Schema is automa
 
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
 
 ## Cookbook
 

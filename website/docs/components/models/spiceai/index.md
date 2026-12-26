@@ -58,6 +58,8 @@ An API key is optional for a self-hosted Spice runtime, which may not have authe
 
 - **Some endpoint errors reach the client with a different status.** When the endpoint refuses a chat completion, the client receives the endpoint's message. A `401`, `402`, `403`, `404`, or `429` keeps its status. A `408`, `409`, or `425` becomes a `500`, which clients retry, and any other `4xx` becomes a `400`. When the error names a kind that Spice recognizes, that kind sets the status instead: an exhausted OpenAI quota, sent as a `429`, becomes a `402`. The endpoint's `Retry-After` header is not passed on.
 
+- **An endpoint that gives no answer is a `500`.** When the endpoint cannot be reached, times out, or sends a response that Spice cannot read, a chat completion returns a `500` whose `error` names the model and the cause. Once a streamed answer has started, its status is already `200`: a later failure arrives as an error event in the stream, which then ends without `data: [DONE]`.
+
 :::note
 
 The `spice.ai` model source serves large language models only. Support for loading and serving traditional machine learning (ONNX) models was removed in v2.2 — see [Machine Learning Models](../../../features/machine-learning-models/index.md).

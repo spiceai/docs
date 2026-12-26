@@ -22,4 +22,4 @@ Spice does not switch a SQLite acceleration to Cayenne on its own, and Cayenne d
 
 A SQLite acceleration can hold data its source does not have: writes made with `write_mode: acceleration`, `write_back` writes not yet delivered, or append history the source no longer keeps. A v2.5 runtime cannot read a SQLite acceleration file, so move that data while still on v2.4. [Migrating to Spice Cayenne](../cayenne/migration.md) covers each step.
 
-The SQLite databases that Spice reads as a source are not affected: an [ADBC](../../data-connectors/adbc.md) connection with `adbc_driver: sqlite` and an [ODBC](../../data-connectors/odbc.md) connection to SQLite still work. Cayenne keeps its own metastore in a SQLite database, which is also not affected.
+The SQLite databases that Spice reads as a source are not affected: an [ADBC](../../data-connectors/adbc.md) connection with `adbc_driver: sqlite` and an [ODBC](../../data-connectors/odbc/index.md) connection to SQLite still work. Cayenne keeps its own metastore in a SQLite database, which is also not affected.

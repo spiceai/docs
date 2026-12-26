@@ -101,7 +101,8 @@ The table below shows the Oracle data types supported, along with the type mappi
 | `LONG`                           | `Utf8`                                                                           |
 | `CLOB`                           | `LargeUtf8`                                                                      |
 | `NCLOB`                          | `LargeUtf8`                                                                      |
-| `NUMBER`                         | `Int64` for integer types (scale=0, precision≤18), otherwise `Decimal128`        |
+| `NUMBER(p, s)`                   | `Int64` for integer types (scale=0, precision≤18), otherwise `Decimal128(p, s)`  |
+| `NUMBER`                         | `Decimal128(38, 20)`                                                             |
 | `FLOAT`                          | `Float32` for precision≤24, otherwise `Float64`                                  |
 | `BINARY_FLOAT`                   | `Float32`                                                                        |
 | `BINARY_DOUBLE`                  | `Float64`                                                                        |
@@ -117,6 +118,7 @@ The table below shows the Oracle data types supported, along with the type mappi
 :::note
 
 - Oracle `DATE` is **not** a date-only type — it stores hour, minute, and second alongside the calendar date — so it maps to `Timestamp(Second)`, matching Oracle's 1-second resolution. Earlier versions mapped it to `Date32`, which silently truncated every value to midnight.
+- A `NUMBER` declared without a precision and scale is read with up to 18 digits before the decimal point and 20 after it. Further decimal digits are rounded half away from zero, as Oracle's `CAST` does, so `2/3` reads as `0.66666666666666666667`. For larger numbers, read the column through an Oracle view that casts it, such as `CAST("ID" AS NUMBER(38, 0))`.
 - The Oracle `TIMESTAMP WITH LOCAL TIME ZONE` value is retrieved as a UTC time value.
 - `TIMESTAMP`, `TIMESTAMP WITH TIME ZONE`, and `TIMESTAMP WITH LOCAL TIME ZONE` columns with non-zero precision are mapped to `Timestamp(Nanosecond)`. Timestamps outside the nanosecond range (approximately years 1677–2262) will return an error. This is an inherent limitation of Arrow's nanosecond timestamp representation.
 

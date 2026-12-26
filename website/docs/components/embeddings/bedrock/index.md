@@ -7,6 +7,8 @@ sidebar_position: 8
 
 To use an embedding model deployed to [AWS Bedrock service](https://aws.amazon.com/bedrock/), specify the model endpoint name prefixed with `bedrock:` in the `from` field and include the required parameters in the `params` section.
 
+For production deployments, see the [Deployment Guide](./deployment.md).
+
 ### Parameters
 
 #### AWS Parameters
@@ -90,7 +92,7 @@ embeddings:
 
 ### Authentication
 
-An access key pair, `aws_access_key_id` with `aws_secret_access_key`, takes precedence over every other credential source and over `aws_iam_role_source`. Spice loads `aws_access_key_id`, `aws_secret_access_key`, and `aws_session_token` from the Spicepod's secret stores when the Spicepod does not set them: the default [`env` secret store](../secret-stores/env/index.md) reads them from the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` environment variables. A key pair found this way is used even when `aws_iam_role_source` is `metadata`.
+An access key pair, `aws_access_key_id` with `aws_secret_access_key`, takes precedence over every other credential source and over `aws_iam_role_source`. Spice loads `aws_access_key_id`, `aws_secret_access_key`, and `aws_session_token` from the Spicepod's secret stores when the Spicepod does not set them: the default [`env` secret store](../../secret-stores/env/index.md) reads them from the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` environment variables. A key pair found this way is used even when `aws_iam_role_source` is `metadata`.
 
 Without a key pair, Spice resolves credentials from the sources that `aws_iam_role_source` selects. With `auto`, the default, it tries the following sources in order.
 
@@ -147,7 +149,7 @@ The connector will try each source in order until valid credentials are found. I
 
 ### Workload Identity
 
-Bedrock embedding models resolve credentials the same way as Bedrock models, so they need no long-lived access key on Amazon EKS with IRSA or EKS Pod Identity, with an OIDC token file and `AWS_ROLE_ARN`, or in GitHub Actions with `aws-actions/configure-aws-credentials`. See [Workload Identity](../models/bedrock.md#workload-identity) for each platform and the IAM trust policy.
+Bedrock embedding models resolve credentials the same way as Bedrock models, so they need no long-lived access key on Amazon EKS with IRSA or EKS Pod Identity, with an OIDC token file and `AWS_ROLE_ARN`, or in GitHub Actions with `aws-actions/configure-aws-credentials`. See [Workload Identity](../../models/bedrock/index.md#workload-identity) for each platform and the IAM trust policy.
 
 :::note[IAM Permissions]
 Regardless of the credential source, the IAM role or user must have appropriate bedrock permissions (e.g., `bedrock:InvokeModel`) to access the model. If the Spicepod connects to multiple different AWS services, the permissions should cover all of them.
