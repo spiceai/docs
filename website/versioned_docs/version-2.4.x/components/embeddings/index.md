@@ -163,27 +163,22 @@ datasets:
 
 ### Adding Embeddings to an Accelerated Dataset
 
-An acceleration keeps the columns it was created with. After adding `embeddings` to a column of a dataset that is already accelerated, restart Spice. Reloading the Spicepod without a restart is not enough. What else is needed depends on the [`acceleration.mode`](../reference/spicepod/datasets#accelerationmode):
+An acceleration keeps the columns it was created with. After adding `embeddings` to a column of a dataset that is already accelerated, restart Spice. Reloading the Spicepod without a restart is not enough.
 
-| `acceleration.mode`  | What to do                                                                                                                                                                                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `memory` (default)   | Restart Spice. The acceleration is loaded from the source again, with the embeddings.                                                                                                                                                                                           |
-| `file`               | Set [`on_schema_change: append_new_columns`](../reference/spicepod/datasets#on_schema_change) and [`refresh_on_startup: always`](../reference/spicepod/datasets#accelerationrefresh_on_startup), then restart Spice. The restart adds the columns, and the refresh fills them. |
-| `file_update`        | Restart Spice. The acceleration is recreated with the embeddings.                                                                                                                                                                                                                |
+- **In memory** (the default [`acceleration.mode`](../reference/spicepod/datasets#accelerationmode)): the restart is all that is needed. Spice loads the dataset from its source again, with the embeddings.
+- **On disk** (`mode: file`): also change the mode to `file_update`, and leave [`on_schema_change`](../reference/spicepod/datasets#on_schema_change) unset. At the restart, Spice drops the stored rows and loads the dataset again, with the embeddings.
 
-This applies to datasets that reload every row, with `refresh_mode: full`.
+This applies to datasets that reload every row from the source, with `refresh_mode: full`.
 
-For example, to add embeddings to a dataset that is accelerated to a file:
+For example, to add embeddings to a dataset that was accelerated with `mode: file`:
 
 ```yaml
 datasets:
   - from: file:sales_data.parquet
     name: sales
-    on_schema_change: append_new_columns
     acceleration:
       enabled: true
-      mode: file
-      refresh_on_startup: always
+      mode: file_update
     columns:
       - name: address_line1
         embeddings:
@@ -195,7 +190,9 @@ embeddings:
     name: my_embedding_model
 ```
 
-A search of a dataset whose acceleration lacks the embeddings fails with an error such as `No field named address_line1_embedding` or `Search cannot be run on sales because it has no embeddings or full text search indexes`. With `mode: file` and `on_schema_change: append_new_columns`, but no refresh, the search succeeds and returns no results, because the stored rows are not embedded yet. A [refresh](../features/data-acceleration/data-refresh) of the dataset embeds them.
+Until this is done, a search of the dataset fails with an error such as `No field named address_line1_embedding` or `Search cannot be run on sales because it has no embeddings or full text search indexes`.
+
+With `on_schema_change: append_new_columns`, the restart can add the embedding column to the stored rows without computing their embeddings. A search then succeeds and returns no results. [Refresh](../features/data-acceleration/data-refresh) the dataset to embed the stored rows.
 
 ### Passthrough Embeddings
 
