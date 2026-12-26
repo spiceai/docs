@@ -13,6 +13,7 @@ A chat model or a decision model in this section can also rerank search results 
 | ------------- | ------------------------------------------------------------------------ |
 | `name`        | Unique, readable name for the model within the Spicepod.                 |
 | `from`        | Source-specific address to uniquely identify a model.                    |
+| `route`       | Route each request to one of several other models, in place of `from`.   |
 | `description` | Additional details about the model, useful for displaying to users.      |
 | `datasets`    | Datasets the model's tools may access, forming a table allowlist.        |
 | `files`       | Specify additional files, or override default files needed by the model. |
@@ -70,6 +71,28 @@ The `<model_id>` suffix of the `from` field is a unique (per source) identifier 
 - For local files: Represents the absolute or relative path to the model weights file on the local file system. See [below](#files) for the accepted model weight types and formats.
 - For OpenAI: Only supports LMs. For OpenAI models, valid IDs can be found in their model [documentation](https://platform.openai.com/docs/models/continuous-model-upgrades). For OpenAI compatible providers, specify the value required in their `v1/chat/completion` [payload](https://platform.openai.com/docs/api-reference/chat/create#chat-create-model).
 
+### `route`
+
+Defines the model as a route over other models of the Spicepod, in place of `from`. Clients call the route by name, and Spice sends each request to one of its targets. See [Model Routing](../../features/large-language-models/model-routing.md).
+
+```yaml
+models:
+  - name: chat
+    route:
+      timeout: 20s
+      targets: [local, hosted]
+```
+
+| Field                    | Description                                                                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `route.strategy`         | How the route picks a target: `fallback` (default), `weighted`, `round_robin`, or `lowest_latency`.                                               |
+| `route.timeout`          | Optional. The longest each target may take to send its first output, such as `20s`. A target that takes longer is abandoned for the next target. |
+| `route.targets`          | List model names in fallback order. Use objects to set weights.                                                                                                           |
+| `route.targets[].model`  | For a weighted target, set this field to the model name.                                                                                              |
+| `route.targets[].weight` | Only with `strategy: weighted`. The target's share of requests, relative to the other targets' weights. Default `1`. A weight of `0` makes the target a fallback only. |
+
+A model sets `from` or `route`, not both. A route takes the `params` that shape what a client gets, such as `system_prompt` and `tools`. See [Set the route's params](../../features/large-language-models/model-routing.md#set-the-routes-params).
+
 ### `name`
 
 A unique identifier for this model component.
@@ -89,7 +112,7 @@ Optional. A list of files associated with this model. Each file has:
 File types include:
 
 - `weights`: Model weights
-  - For LLMs: `.gguf`, `.ggml`, or `.safetensors` files
+  - For LLMs: `.gguf` or `.safetensors` files
   - A GGUF model can list several `.gguf` files: the shards of a split model, and an optional multi-token prediction draft head whose name starts with `mtp-`. See [Local GGUF Models](../../components/models/index.md#local-gguf-models).
   - Pickle-based checkpoints (`.bin`, `.pt`, `.pth`, `.ckpt`) execute arbitrary code when loaded and are **rejected by default**. Set [`trust_pickle: true`](../../components/models/filesystem/index.md#params-optional) to load them from a fully trusted source.
   - These files contain the trained parameters of the model

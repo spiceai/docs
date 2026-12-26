@@ -15,16 +15,18 @@ Spice supports various model providers for large language models (LLMs).
 | [`openai`][openai]         | OpenAI (or compatible) LLM endpoint          | Stable            | OpenAI-compatible HTTP endpoint |
 | [`bedrock`][bedrock]       | Amazon Bedrock                               | Alpha             | OpenAI-compatible HTTP endpoint |
 | [`xai`][xai]               | Models hosted on xAI                         | Alpha             | OpenAI-compatible HTTP endpoint |
-| [`file`][file]             | Local filesystem                             | Release Candidate | GGUF, GGML, SafeTensor          |
-| [`huggingface`][hf]        | Models hosted on HuggingFace                 | Release Candidate | GGUF, GGML, SafeTensor          |
+| [`file`][file]             | Local filesystem                             | Release Candidate | GGUF, SafeTensor                |
+| [`huggingface`][hf]        | Models hosted on HuggingFace                 | Release Candidate | GGUF, SafeTensor                |
 | [`spice.ai`][spice]        | Models hosted on the Spice.ai Cloud Platform | Release Candidate | OpenAI-compatible HTTP endpoint |
 | [`azure`][azure]           | Azure OpenAI                                 | Alpha             | OpenAI-compatible HTTP endpoint |
 | [`anthropic`][ant]         | Models hosted on Anthropic                   | Alpha             | OpenAI-compatible HTTP endpoint |
 | [`google`][google]         | Google Vertex AI language models             | Alpha             | Vertex AI HTTP endpoint         |
 | [`databricks`][databricks] | Models deployed to Databricks Mosaic AI      | Alpha             | OpenAI-compatible HTTP endpoint |
+| [`openai`][nim]            | NVIDIA NIM (OpenAI-compatible)               | Alpha             | OpenAI-compatible HTTP endpoint |
 | ~~`perplexity`~~           | ~~Perplexity~~ ([Deprecated][perplexity])    | Deprecated        | -                               |
 
 [openai]: ./openai/index.md
+[nim]: ./openai/index.md#nvidia-nim
 [bedrock]: ./bedrock.md
 [file]: ./filesystem/index.md
 [hf]: ./huggingface/index.md
@@ -164,6 +166,14 @@ The node at `node_rank` _r_ serves its GPU on port `12345` plus _r_, at its own 
 ```text
 Model '<name>' is split across nodes over connections that are neither authenticated nor encrypted, so it loads only when spiced runs with `--allow-insecure-connections`. Start spiced with `--allow-insecure-connections` on every node in `nodes`, and only on a trusted private network: any host that reaches a node's GPU server can use that GPU.
 ```
+
+These parameters are for `spiced` instances that run outside a [distributed query cluster](../../features/distributed-query/index.md). In cluster mode, the scheduler decides which executors hold a local GGUF model and assigns their ranks, so a model that sets `distributed_backend`, `node_rank`, `nodes`, or `head_url` fails to load without a retry:
+
+```text
+Model '<name>' sets params.node_rank, but spiced is running in cluster mode, where the scheduler assigns ranks. Remove distributed_backend, node_rank, nodes, and head_url from '<name>'.
+```
+
+In v2.5.0-rc.1 and earlier, cluster mode does not refuse these parameters.
 
 ### Multi-Token Prediction Draft Heads
 

@@ -21,7 +21,7 @@ datasets:
       mode: file
 ```
 
-To store the OpenTelemetry logs, metrics, or traces sent to Spice, use the [OTLP data connector](otlp.md) (`from: otlp:logs`, `otlp:metrics`, or `otlp:traces`) instead.
+To store the OpenTelemetry logs, metrics, traces, or profiles sent to Spice, use the [OTLP data connector](otlp.md) (`from: otlp:logs`, `otlp:metrics`, `otlp:traces`, or `otlp:profiles`) instead.
 
 ## Schema
 

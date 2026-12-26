@@ -68,7 +68,7 @@ Separately from retries, the connector's per-origin rate limiter waits before ea
 
 ### Pagination
 
-The connector supports cursor-based pagination. Each page is a separate HTTP request; pagination errors mid-sequence cause the entire refresh to fail. Use `json_pointer` to select the row collection and configure the pagination variables to match the upstream schema's cursor fields.
+The connector supports cursor-based pagination. Each page is a separate HTTP request; pagination errors mid-sequence cause the entire refresh to fail. A page that reports more rows but returns no usable cursor also fails the query or refresh, as described in [Pagination](./index.md#pagination). Use `json_pointer` to select the row collection and configure the pagination variables to match the upstream schema's cursor fields.
 
 ### Server Rate Limits
 
@@ -133,7 +133,7 @@ GraphQL requests participate in [task history](../../../reference/task_history) 
 
 - **Read-only**: Only GraphQL queries (not mutations or subscriptions) are supported.
 - **Single query per dataset**: Each dataset is one GraphQL query. Multi-query datasets require separate dataset definitions.
-- **Schema inference**: The connector infers column types from the values in the response it receives when the dataset loads, and keeps them until the dataset loads again. A field that is `null` in every row at load is typed `Null`, and a `Float` field whose values are all whole numbers at load is typed `Int64`. A declared `columns[*].type` does not change these types. See [Types](./index.md#types) ([spiceai/spiceai#17767](https://github.com/spiceai/spiceai/issues/17767)).
+- **Schema inference**: The connector infers column types from the values in the response it receives when the dataset loads, and keeps them until the dataset loads again. A field that is `null` in every row at load is typed `Null`, and a `Float` field whose values are all whole numbers at load is typed `Int64`. Declare the types of such columns in `columns[*].type`. See [Types](./index.md#types).
 - **Batching**: GraphQL query batching (multiple operations in one HTTP request) is not exposed.
 
 ## Troubleshooting
@@ -146,5 +146,5 @@ GraphQL requests participate in [task history](../../../reference/task_history) 
 | `returned HTML instead of JSON (HTTP 200 OK)`  | Wrong endpoint URL, or a redirect to a login page.   | Verify the dataset `from` URL points at the GraphQL endpoint and that authentication is set. |
 | `upstream returned an empty response body (HTTP 200)` | The endpoint returned an empty HTTP 200 on every try. | Check the upstream service status, then retry the refresh.                               |
 | Query cost exceeded                            | Query requests too many nested fields.                | Simplify the query; fetch only required fields.                                             |
-| `whilst decoding field '<field>': expected null got ...` | The field was `null` in every row when the dataset loaded, so its type was inferred as `Null`. | Restart Spice once the endpoint returns a value for the field. See [Types](./index.md#types). |
-| Fractional values read as whole numbers        | The field's values were all whole numbers when the dataset loaded, so its type was inferred as `Int64`. | Restart Spice once the endpoint returns a fractional value for the field. See [Types](./index.md#types). |
+| `whilst decoding field '<field>': expected null got ...` | The field was `null` in every row when the dataset loaded, so its type was inferred as `Null`. | Declare the column's type in `columns[*].type`, or restart Spice once the endpoint returns a value for the field. See [Types](./index.md#types). |
+| `whilst decoding field '<field>': failed to parse 2.5 as Int64` | The field's values were all whole numbers when the dataset loaded, so its type was inferred as `Int64`. | Declare the column as `Float64` in `columns[*].type`, or restart Spice once the endpoint returns a fractional value for the field. See [Types](./index.md#types). |

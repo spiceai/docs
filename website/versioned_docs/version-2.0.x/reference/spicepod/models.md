@@ -88,7 +88,7 @@ File types include:
 
 - `weights`: Model weights
   - For ML models: typically `.onnx` files
-  - For LLMs: `.gguf`, `.ggml`, `.safetensors`, or `pytorch_model.bin` files
+  - For LLMs: `.gguf`, `.safetensors`, or `pytorch_model.bin` files
   - These files contain the trained parameters of the model
 
 - `config`: Model configuration

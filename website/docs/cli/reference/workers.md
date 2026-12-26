@@ -21,7 +21,7 @@ spice workers [flags]
 
 ### Output
 
-The command reads `GET /v1/workers` from the runtime. The table has one row per worker, with the columns `NAME`, `IS_LLM` (whether the worker can be called as a model), and `DESCRIPTION`. With `-o json`, the command prints the workers as a JSON array of objects with `name`, `description`, `is_llm`, and `status`. An unset `description` or `status` is left out.
+The command reads `GET /v1/workers` from the runtime. The table has one row per worker, with the columns `NAME`, `IS_LLM` (whether the worker schedules a prompt), and `DESCRIPTION`. With `-o json`, the command prints the workers as a JSON array of objects with `name`, `description`, `is_llm`, and `status`. An unset `description` or `status` is left out.
 
 ### Examples
 
