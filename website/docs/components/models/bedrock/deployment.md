@@ -45,6 +45,8 @@ Raising `requests_per_minute_limit` above 750 speeds up only a query of up to ab
 
 ## Retries and Errors
 
+For a request that is not streamed, and for a stream that has not started:
+
 | Amazon Bedrock answers | Spice | `/v1/chat/completions` returns |
 | --- | --- | --- |
 | `ThrottlingException` | Sends the request again up to 10 times, with growing delays, for about four minutes | `429` if Bedrock still throttles it |
@@ -54,6 +56,8 @@ Raising `requests_per_minute_limit` above 750 speeds up only a query of up to ab
 | Rejected or expired credentials | Does not retry | `401`, with the parameters to change |
 | `ValidationException` | Does not retry | `400` |
 | `ResourceNotFoundException` | Does not retry | `404` |
+
+Once a stream has started, its status is `200`, and Spice does not retry it. If Bedrock then fails or throttles it, the stream ends with an SSE `error` event and without `[DONE]`. Treat a stream without `[DONE]` as incomplete.
 
 A throttled request holds one of the 40 places while it waits, so a model that stays throttled also delays the requests behind it.
 
