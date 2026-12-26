@@ -89,7 +89,11 @@ Spice infers the columns once, from the first `schema_infer_max_records` message
 - To give such a field a wider type, or to add a field that is `null` in every sampled message, declare its type in [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype), for example `Float64`.
 - A field that a message leaves out, or sets to `null`, reads as `NULL`.
 
-To add a column later, [recreate the acceleration](#recreating-the-acceleration).
+To add a column later:
+
+1. Raise `schema_infer_max_records` so that the sample reaches a message with the new field. Spice samples from the oldest messages, so with the default of `1` the field is left out again.
+2. [Recreate the acceleration](#recreating-the-acceleration).
+3. Check the columns with `DESCRIBE orders`.
 
 ### Recreating the Acceleration
 

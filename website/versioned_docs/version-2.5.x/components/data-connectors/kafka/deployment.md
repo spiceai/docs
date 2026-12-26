@@ -88,7 +88,11 @@ Spice infers the columns once, from the first `schema_infer_max_records` message
 - A field that is a whole number in every sampled message becomes an `Int64` column. A later value with a fraction is cut to a whole number without an error: `4.5` is stored as `4`. Set `schema_infer_max_records` high enough that the sample includes a fraction, which makes the column `Float64`.
 - A field that a message leaves out, or sets to `null`, reads as `NULL`.
 
-To add a column later, [recreate the acceleration](#recreating-the-acceleration).
+To add a column later:
+
+1. Raise `schema_infer_max_records` so that the sample reaches a message with the new field. Spice samples from the oldest messages, so with the default of `1` the field is left out again.
+2. [Recreate the acceleration](#recreating-the-acceleration).
+3. Check the columns with `DESCRIBE orders`.
 
 ### Recreating the Acceleration
 
