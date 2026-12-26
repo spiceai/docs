@@ -78,4 +78,18 @@ Cloudflare Pages builds and deploys the site through its [GitHub integration](ht
 
 GitHub stores no Cloudflare credential. The [`build`](.github/workflows/build.yml) workflow builds every pull request without secrets, including pull requests from forks, and its `Build` check must pass before a pull request merges into `trunk`. Like the Cloudflare build, it fails on broken links.
 
+### Build memory
+
+The Cloudflare Pages build container has less memory than the GitHub Actions runner. When the Docusaurus build needs more than the container has, Cloudflare stops it with exit code 137 or at the [build time limit](https://developers.cloudflare.com/pages/platform/limits/#builds), and the site is not deployed. The `Build` check on GitHub can still pass.
+
+Peak memory grows with each docs version in [`website/versions.json`](website/versions.json), because every build compiles every version. The [Rspack persistent cache](https://docusaurus.io/docs/api/docusaurus-config#future) is turned off in [`docusaurus.config.ts`](website/docusaurus.config.ts) because it raises the peak.
+
+Every build prints its peak memory:
+
+```console
+[INFO] Peak build memory: 11395 MiB (budget 12288 MiB)
+```
+
+The [`build`](.github/workflows/build.yml) workflow sets `BUILD_MEMORY_BUDGET_MIB`, and [`plugins/build-memory.cjs`](website/plugins/build-memory.cjs) fails the build when the peak is over that budget. A change that would break the Cloudflare build then fails the `Build` check before it merges. When the check fails on the budget, build fewer versions instead of raising the budget.
+
 The [`Trigger Algolia Search Reindex`](.github/workflows/trigger_search_reindex.yml) workflow starts an Algolia crawler reindex when the `Cloudflare Pages` check run for a `trunk` commit completes successfully, so the crawler reads the site that was just published. It reads the Algolia credentials from the `production` environment, which only `trunk` can use. It can also be run manually.
