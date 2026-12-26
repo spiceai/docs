@@ -40,3 +40,26 @@ See [Large Language Models](../../features/large-language-models) for additional
 - [Tools](../../features/large-language-models/tools)
 - [Memory](../../features/large-language-models/memory)
 - [Parameter overrides](../../features/large-language-models/parameter_overrides)
+
+## Limitations
+
+Spice does not yet send Gemini everything in a chat request. Until this is fixed:
+
+| Part of the request | What happens |
+| --- | --- |
+| `tools: auto`, or a conversation that holds tool calls and their results | The request fails after the model's first tool call. Spice sends the call with the role `assistant`, and Vertex AI requires `user` or `model`. |
+| `tool_choice` | Ignored. |
+| Tool parameters that use JSON Schema such as `anyOf` or a list of types | The tool is offered without its parameters. |
+| `max_tokens`, `max_completion_tokens`, `temperature`, `top_p`, `stop`, `seed`, `n`, `frequency_penalty`, `presence_penalty`, `response_format` | Ignored, whether set in the request or as a [parameter override](../../features/large-language-models/parameter_overrides). |
+| `prompt_cache_key` | The request fails. |
+| Images | Left out of the prompt, with no error. |
+| `system` messages | Sent as user messages. `developer` messages are left out. |
+
+Some answers are affected as well:
+
+- An answer that reaches the model's output limit before any text, or that Gemini blocks for a reason such as `SPII`, fails with a deserialization error.
+- A refusal by Vertex AI, such as `429`, is returned as `500`. The message holds the original status.
+- With `stream: true`, two calls of tools in one answer arrive as one call with joined arguments.
+- `prompt_tokens` counts cached tokens twice, and the token and request metrics of a streamed answer count it once for each chunk.
+
+Models from the other [providers](./index.md) are not affected.
