@@ -13,7 +13,7 @@ models:
     name: llama3
 ```
 
-Supported formats include GGUF, GGML, and SafeTensor for large language models (LLMs). A GGUF model is served by llama.cpp; see [Local GGUF Models](../index.md#local-gguf-models).
+Supported formats include GGUF and SafeTensor for large language models (LLMs). A GGUF model is served by llama.cpp; see [Local GGUF Models](../index.md#local-gguf-models).
 
 ## Configuration
 
@@ -35,6 +35,12 @@ from: file:models/llms/llama3.2-1b-instruct/
 | `file_reasoning_effort` | The default `reasoning_effort` for every chat completion to this model. See [Reasoning effort for local models](../index.md#reasoning-effort-for-local-models). |
 | `chat_template` | Customizes the transformation of OpenAI chat messages into a character stream for the model. See [Overriding the Chat Template](#overriding-the-chat-template). |
 | `trust_pickle`  | Allow loading pickle-based weight files (`.bin`, `.pt`, `.pth`, `.ckpt`). These formats execute arbitrary code when loaded and are rejected by default. Accepts `true` or `false`; defaults to `false`. Set to `true` only when the weights come from a fully trusted source. |
+| `context_length` | The context to serve the model with, in tokens, as a positive integer. For a GGUF model that llama.cpp serves, requests running together share it for most architectures; the default is `8192`. For a safetensors model, it sizes the KV cache and plans how layers are placed across devices; the default is `4096`. It does not extend the context the model was trained for, and a larger value uses more memory. See [Local GGUF Models](../index.md#local-gguf-models). |
+| `paged_attention` | `auto` (default) or `disabled`. `disabled` serves a safetensors model with dense attention and a contiguous KV cache. It has no effect on a GGUF model that llama.cpp serves. See [Local GGUF Models](../index.md#local-gguf-models). |
+| `distributed_backend` | `none` (default) or `ring`, which splits the model across the machines in `nodes`. `ring` is a [Spice.ai Enterprise](https://spice.ai/docs/enterprise/getting-started/distributions) feature. See [GGUF Models Split Across Nodes](../index.md#gguf-models-split-across-nodes). |
+| `nodes` | The comma-separated addresses of the machines that hold the model, in rank order and the same on every machine. Requires `distributed_backend: ring`. |
+| `node_rank` | This machine's position in `nodes`, starting at `0`. The machine at `0` serves the API. Defaults to `0`. Requires `distributed_backend: ring`. |
+| `head_url` | The `http` or `https` URL that clients reach the machine at `node_rank: 0` at. The other machines name it when they refuse a request. Requires `distributed_backend: ring`. |
 
 See [Large Language Models](../../features/large-language-models) for additional configuration options.
 
@@ -58,18 +64,6 @@ For a GGUF model, `files` can also list the other shards of a split model, and a
 ```
 
 ## Examples
-
-### Loading a GGML Model
-
-```yaml
-models:
-  - from: file://absolute/path/to/my/model.ggml
-    name: local_ggml_model
-    files:
-      - path: models/llms/ggml/tokenizer.json
-      - path: models/llms/ggml/tokenizer_config.json
-      - path: models/llms/ggml/config.json
-```
 
 ### Example: Loading a SafeTensor Model
 

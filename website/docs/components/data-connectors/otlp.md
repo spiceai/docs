@@ -1,14 +1,14 @@
 ---
 title: 'OpenTelemetry (OTLP) Data Connector'
 sidebar_label: 'OpenTelemetry (OTLP) Data Connector'
-description: 'Store OpenTelemetry logs, metrics, and traces sent to Spice over OTLP, and query them with SQL.'
+description: 'Store OpenTelemetry logs, metrics, traces, and profiles sent to Spice over OTLP, and query them with SQL.'
 pagination_prev: null
 tags:
   - data-connectors
   - write
 ---
 
-The OTLP Data Connector stores the OpenTelemetry logs, metrics, or traces that collectors and SDKs send to Spice over OTLP, and serves them as a SQL table. Each dataset stores one signal: every record of that signal from every export, whatever service sent it, in a fixed schema with attributes as JSON, so a new service or attribute never changes the table.
+The OTLP Data Connector stores the OpenTelemetry logs, metrics, traces, or profiles that collectors and SDKs send to Spice over OTLP, and serves them as a SQL table. Each dataset stores one signal: every record of that signal from every export, whatever service sent it, in a fixed schema with attributes as JSON, so a new service or attribute never changes the table.
 
 ```yaml
 datasets:
@@ -47,17 +47,19 @@ datasets:
       refresh_mode: append
 ```
 
-Send to the endpoints the OpenTelemetry Collector and SDKs already use: OTLP/gRPC on the Flight port (default `127.0.0.1:50051`), and OTLP/HTTP `POST /v1/logs`, `/v1/metrics`, and `/v1/traces` on the HTTP port (default `127.0.0.1:8090`). See [OpenTelemetry Data Ingestion](../../features/data-ingestion/index.md#opentelemetry-data-ingestion) for transports, limits, authentication, export outcomes, and each signal's schema.
+Send to the endpoints the OpenTelemetry Collector and SDKs already use: OTLP/gRPC on the Flight port (default `127.0.0.1:50051`), and OTLP/HTTP `POST /v1/logs`, `/v1/metrics`, `/v1/traces`, and `/v1development/profiles` on the HTTP port (default `127.0.0.1:8090`). See [OpenTelemetry Data Ingestion](../../features/data-ingestion/index.md#opentelemetry-data-ingestion) for transports, limits, authentication, export outcomes, and each signal's schema.
 
 ## Configuration
 
 ### `from`
 
-`otlp:logs`, `otlp:metrics`, or `otlp:traces`. Any other `otlp:` value fails the dataset's load:
+`otlp:logs`, `otlp:metrics`, `otlp:traces`, or `otlp:profiles`. Any other `otlp:` value fails the dataset's load:
 
 ```text
-`from: otlp:spans` names no OpenTelemetry signal. Use `from: otlp:logs`, `otlp:metrics` or `otlp:traces`. See: https://spiceai.org/docs/components/data-connectors/otlp
+`from: otlp:spans` names no OpenTelemetry signal. Use `from: otlp:logs`, `otlp:metrics`, `otlp:traces` or `otlp:profiles`. See: https://spiceai.org/docs/components/data-connectors/otlp
 ```
+
+Profiles use OTLP Profiles development version 1. See [Profiles](../../features/data-ingestion/index.md#profiles) for the version header and the rows a profile is stored as.
 
 ### `name`
 
@@ -80,7 +82,7 @@ The OpenTelemetry traces dataset 'spans' cannot load until its configuration cha
 
 ### `time_column`
 
-`timestamp` for logs and traces, `time_unix_nano` (with `time_format: unix_nanos`) for metrics.
+`timestamp` for logs, traces, and profiles, `time_unix_nano` (with `time_format: unix_nanos`) for metrics.
 
 ### `acceleration`
 
@@ -110,7 +112,7 @@ Until every dataset of a signal has loaded, every export of that signal is refus
 
 A dataset whose configuration fails to load holds no export back, since it cannot load until its configuration changes. That covers the errors on this page and those the acceleration reports, such as a `time_column` the dataset does not have, full-text search without a primary key, or an index on a column that cannot be indexed. When an edit to a running dataset fails to load this way, the edit is not applied: the dataset keeps serving, and keeps storing the signal it stored, until its configuration is fixed. If the configuration the edit replaced is still loading, for example retrying a directory it cannot write, exports of the signal that configuration stores wait for its load as they would without the edit, so the dataset it loads misses none of them.
 
-A metrics dataset sets `primary_key: (time_unix_nano, series_hash)`, which identifies a data point, so a retried export stores each data point once. Logs and traces have no key: delivery is at least once, and a log record or span an exporter retries is stored again.
+A metrics dataset sets `primary_key: (time_unix_nano, series_hash)`, which identifies a data point, so a retried export stores each data point once. Logs, traces, and profiles have no key: delivery is at least once, and a log record, span, or profile an exporter retries is stored again.
 
 To delete old records, set `retention_period` with `retention_check_enabled: true`:
 
@@ -172,6 +174,7 @@ A dataset in `mode: file` keeps the columns its table was created with. When `co
 - [Logs schema](../../features/data-ingestion/index.md#logs-schema)
 - [Metrics store schema](../../features/data-ingestion/index.md#metrics-store-schema)
 - [Traces schema](../../features/data-ingestion/index.md#traces-schema)
+- [Profiles schema](../../features/data-ingestion/index.md#profiles-schema)
 
 Each dataset's table is registered when it loads, so it answers queries before its first export.
 
@@ -188,5 +191,5 @@ Change `from: sink:otel_metrics` to `from: otlp:metrics`, remove `params`, and k
 The `otlp_logs` param of pre-release builds is replaced by `from: otlp:logs`, and a `sink` dataset that sets it fails to load:
 
 ```text
-`params.otlp_logs` is now `from: otlp:logs`. Use `from: otlp:logs`, `otlp:metrics` or `otlp:traces`. See: https://spiceai.org/docs/components/data-connectors/otlp
+`params.otlp_logs` is now `from: otlp:logs`. Use `from: otlp:logs`, `otlp:metrics`, `otlp:traces` or `otlp:profiles`. See: https://spiceai.org/docs/components/data-connectors/otlp
 ```

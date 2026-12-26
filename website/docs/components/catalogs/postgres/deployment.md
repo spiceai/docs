@@ -112,12 +112,14 @@ A query over the limit fails with `canceling statement due to statement timeout`
 
 | Situation                                | What Spice does                                                                                                                                  |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PostgreSQL is unreachable at startup     | Retries until the catalog loads. `/v1/ready` returns `503` until then, and `/health` returns `200`.                                                |
+| PostgreSQL is unreachable at startup     | Retries until the catalog loads. Each failed attempt sets `catalog_load_state` to `3` (Error) and adds one to `catalog_load_errors`. `/v1/ready` returns `503` until the catalog loads, `/v1/ready?allow_unhealthy=true` does not wait for it, and `/health` returns `200`. |
 | PostgreSQL stops while a query is running | The query fails with `connection closed`. Spice does not retry it.                                                                               |
 | PostgreSQL stays down                    | The catalog keeps the tables it knows. A query on them fails after up to 30 seconds. Each refresh logs an error that starts with `Failed to refresh catalog`. |
 | PostgreSQL comes back                    | Queries work again without restarting Spice. Schema changes made during the outage appear at the next refresh.                                   |
 
 After the catalog has loaded, an outage changes neither `/v1/ready` nor `catalog_load_state`: both keep reporting that the catalog is ready. Detect an outage from query failures and the refresh error, as described next.
+
+In v2.5.0-rc.1 and earlier, a catalog that cannot reach PostgreSQL at startup keeps `catalog_load_state` at `0` (Initializing) and `catalog_load_errors` at `0` while it retries, and `/v1/ready?allow_unhealthy=true` returns `503` until it loads.
 
 ## Monitoring
 

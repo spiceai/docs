@@ -27,7 +27,7 @@ Spice provides a set of features for building data-driven applications and AI ag
 
 ### AI and Language Models
 
-[Large Language Models](./large-language-models/index.md) provides an OpenAI-compatible API gateway for hosted models (OpenAI, Anthropic, xAI) and locally served models (Llama, Phi) with CUDA and Metal acceleration. Models can call tools to query datasets, run SQL, and retrieve schemas. [Embeddings](./embeddings/index.md) generates vector representations of text for semantic search and RAG workflows. [Workers](./workers/index.md) coordinate interactions between models and tools, supporting load-balancing strategies such as round-robin and fallback across multiple LLM providers.
+[Large Language Models](./large-language-models/index.md) provides an OpenAI-compatible API gateway for hosted models (OpenAI, Anthropic, xAI) and locally served models (Llama, Phi) with CUDA and Metal acceleration. Models can call tools to query datasets, run SQL, and retrieve schemas. [Embeddings](./embeddings/index.md) generates vector representations of text for semantic search and RAG workflows. [Workers](./workers/index.md) schedule prompts and SQL queries. [Model routes](./large-language-models/model-routing.md) distribute requests across targets and handle fallback.
 
 ### Search
 

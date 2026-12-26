@@ -47,6 +47,8 @@ Tier selection governs the internal rate controller's concurrency + per-minute b
 | `tier4`     | 125             | 10,000            |
 | `tier5`     | 125             | 10,000            |
 
+A streamed request (`stream: true`) counts toward the concurrency limit only until its reply starts, so more streams than the limit can be open at once.
+
 These model parameters set the budget for requests from the [`ai` SQL function](../../../reference/sql/ai.md), the [SQL decision functions](../../../features/large-language-models/decisions.md#sql-decision-functions), and the `POST /v1/decisions` endpoint. They do not change the tier budget for chat and responses requests:
 
 | Parameter                      | Description                                         |
