@@ -88,11 +88,22 @@ Spice infers the columns once, from the first `schema_infer_max_records` message
 - A field that is a whole number in every sampled message becomes an `Int64` column. A later value with a fraction is cut to a whole number without an error: `4.5` is stored as `4`. Set `schema_infer_max_records` high enough that the sample includes a fraction, which makes the column `Float64`.
 - A field that a message leaves out, or sets to `null`, reads as `NULL`.
 
-To add a column later, recreate the acceleration with [`mode: file_create`](../../../reference/spicepod/datasets.md#accelerationmode) for one start. Spice then reads the topic again from its oldest message.
+To add a column later, [recreate the acceleration](#recreating-the-acceleration).
+
+### Recreating the Acceleration
+
+:::danger
+
+Recreating deletes every row the dataset holds, then loads only the messages the topic still has. Rows whose messages have expired are lost. Do this only when the topic still holds everything you need, or after you copy the older rows elsewhere.
+
+:::
+
+1. Set [`mode: file_create`](../../../reference/spicepod/datasets.md#accelerationmode) and restart Spice. It infers the columns again and reads the topic from its oldest message.
+2. When the dataset is ready, set `mode: file` again. With `file_create`, every restart deletes the rows and loads the topic again.
 
 ## Restarts
 
-With `mode: file`, a restarted Spice instance resumes after the last message it applied and does not read a message twice. It becomes ready about 45 seconds after it starts, because the brokers hold the topic's partitions for the stopped consumer until its session times out. `/v1/ready` returns `503` until then. A dataset with no stored data does not wait.
+With `mode: file`, a restarted Spice instance resumes after the last offset it stored. If Spice stops abruptly between writing rows and storing their offset, it reads those messages again and can add their rows twice. A restarted instance becomes ready about 45 seconds after it starts, because the brokers hold the topic's partitions for the stopped consumer until its session times out. `/v1/ready` returns `503` until then. A dataset with no stored data does not wait.
 
 Allow for this in deployments:
 
@@ -109,7 +120,7 @@ If messages expire before Spice reads them, their rows are missing from the data
 
 :::
 
-To load what the topic still holds from the start, recreate the acceleration with `mode: file_create`. Rows whose messages have expired cannot be loaded again from Kafka.
+Rows whose messages have expired cannot be loaded from Kafka. Restore them from another source.
 
 ## Outages and Recovery
 
@@ -132,7 +143,7 @@ The dataset's status becomes `Error` with the cause, the log has a line that con
 
 If producers can write messages that Spice cannot read, set `batch_max_size: '1'`. Spice then skips only the message it cannot read. It also writes each message on its own, so a busy topic can load more slowly.
 
-To load rows that were skipped with an unreadable message, set `batch_max_size: '1'` and recreate the acceleration with `mode: file_create`, while the topic still holds the messages.
+To load rows that were skipped with an unreadable message, set `batch_max_size: '1'` and [recreate the acceleration](#recreating-the-acceleration) while the topic still holds the messages. Read the warning there first: the dataset's older rows are deleted.
 
 A [tombstone](https://kafka.apache.org/documentation/#compaction), a message with no value, cannot be read either. A dataset whose topic starts with one does not load. Do not point the connector at a compacted topic that holds tombstones.
 
@@ -158,6 +169,6 @@ Enable the [component metrics](../../../features/observability/component_metrics
 | `GroupAuthorizationFailed` | The account cannot use the consumer group, or the group Spice samples with. | Add the group permissions in [Kafka Permissions](#kafka-permissions). |
 | Startup takes about 45 seconds | The dataset resumes in the consumer group of the instance that stopped. | Expected. See [Restarts](#restarts). |
 | Rows are missing and the log contains `Offset out of range` | Messages expired while Spice was down. | Raise the topic's retention. See [Message Retention](#message-retention). |
-| Rows are missing with no error | Another dataset or instance uses the same `kafka_consumer_group_id`. | Give each one its own group, then recreate the acceleration. See [Topology](#topology). |
+| Rows are missing with no error | Another dataset or instance uses the same `kafka_consumer_group_id`. | Give each one its own group. See [Topology](#topology), then [Recreating the Acceleration](#recreating-the-acceleration) to load the missing rows. |
 | The dataset is in `Error` after `Changes stream error` | A message could not be read. | See [Messages Spice Cannot Read](#messages-spice-cannot-read). |
 | The dataset never becomes ready | The topic holds fewer messages than `schema_infer_max_records`, or another consumer shares its group. | Lower `schema_infer_max_records`, or give the dataset its own group. |
