@@ -12,7 +12,7 @@ The Microsoft SQL Server Data Connector enables federated/accelerated SQL querie
 
 1. The connector supports SQL Server authentication (SQL Login and Password) only.
 1. Columns of a type not listed in [Types](#types), such as `GEOGRAPHY`, `GEOMETRY`, `HIERARCHYID`, and `SQL_VARIANT`, are left out of the dataset. Spice logs a warning that names each column.
-1. A dataset reads tables only from the database it connects to: `mssql_database`, or `Database` in the connection string. When `from` names another database, Spice still looks up the columns in the connected one, so the dataset fails to load, or its queries fail when both databases have a table with that schema and name. Set `mssql_database` to the database that holds the table.
+1. A dataset reads tables only from the database it connects to: `mssql_database`, or `Database` in the connection string. When `from` names another database, Spice still looks up the columns in the connected one, so the dataset fails to load, or takes the columns of a table with the same schema and name in the connected database. Set `mssql_database` to the database that holds the table.
 1. `DATETIME2` and `DATETIMEOFFSET` columns are mapped to Arrow `Timestamp(Nanosecond)`. Timestamps outside the nanosecond range (approximately years 1677–2262) will return an error. This is an inherent limitation of Arrow's nanosecond timestamp representation.
 
 :::
