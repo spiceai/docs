@@ -86,7 +86,7 @@ A failure at Anthropic after the model has loaded does not change readiness. Req
 
 Each metric carries a `model` label with the model's name, except for requests from the `ai` SQL function, whose `model` label is empty. Requests to `/v1/messages` also carry `messages_api="true"`, so add both series for the total of a model.
 
-[Task history](../../../reference/task_history.md) records each request with its error.
+[Task history](../../../reference/task_history.md) records chat and Messages API requests, with the error of a failed one. A streamed chat completion that fails is the exception: its row has no `error_message`, so use `llm_failures` and the runtime log to find it. Requests to `/v1/messages/count_tokens` are not recorded.
 
 ## Troubleshooting
 
