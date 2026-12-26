@@ -51,7 +51,7 @@ embeddings:
 
 Workload identity federation for Azure OpenAI embedding models is new in v2.5.0. v2.4.1 and earlier do not have these parameters.
 
-An Azure OpenAI embedding model can authenticate with Microsoft Entra workload identity federation, with the same parameters, identity token sources, environment variables, and errors as an [Azure OpenAI model](../models/azure.md#workload-identity-federation). See [Troubleshooting](../models/azure.md#troubleshooting) for the load errors. On AKS with workload identity, in a pod with the `azure.workload.identity/use: "true"` label, the embedding model needs only its `endpoint`.
+An Azure OpenAI embedding model can authenticate with Microsoft Entra workload identity federation, with the same parameters, identity token sources, environment variables, and errors as an [Azure OpenAI model](../models/azure/index.md#workload-identity-federation). See [Troubleshooting](../models/azure/index.md#troubleshooting) for the load errors. On AKS with workload identity, in a pod with the `azure.workload.identity/use: "true"` label, the embedding model needs only its `endpoint`.
 
 ```yaml
 embeddings:
