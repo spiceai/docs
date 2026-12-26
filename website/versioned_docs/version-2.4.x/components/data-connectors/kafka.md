@@ -161,6 +161,13 @@ The following settings are required:
 
 The Kafka connector currently supports JSON-formatted messages. Schema is automatically inferred from the first available message in the topic, and all subsequent messages are expected to follow a compatible structure.
 
+## Limitations
+
+- **A message Spice cannot read**: When a message is not valid JSON, or a value does not fit its column, Spice skips that message and every other message in its batch, up to `batch_max_size` messages. The dataset's status becomes `Error`. Set `batch_max_size: '1'` to skip only the message that cannot be read. A busy topic can then load more slowly.
+- **Fractions in a whole-number column**: A field that is a whole number in every message Spice samples becomes an `Int64` column, and a later value with a fraction is cut without an error: `4.5` is stored as `4`. Set `schema_infer_max_records` high enough that the sample includes a fraction.
+- **Expired messages**: If messages expire from the topic before Spice reads them, their rows are missing from the dataset, and the dataset does not report an error. Set the topic's retention to longer than the longest time Spice can be down.
+- **Shared consumer groups**: Do not use the same `kafka_consumer_group_id` for several datasets or Spice instances. Each then receives only part of the topic.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
