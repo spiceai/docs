@@ -87,6 +87,7 @@ Spice infers the columns once, from the first `schema_infer_max_records` message
 - A field that no sampled message has does not become a column. Spice ignores it in later messages, without an error.
 - A field that is a whole number in every sampled message becomes an `Int64` column. A later value with a fraction is cut to a whole number without an error: `4.5` is stored as `4`. Set `schema_infer_max_records` high enough that the sample includes a fraction, which makes the column `Float64`.
 - A field that a message leaves out, or sets to `null`, reads as `NULL`.
+- If a sampled message is not valid JSON, the dataset does not load. `batch_max_size` does not change this. Lower `schema_infer_max_records` so that the sample ends before that message. If it is the oldest message on the topic, the dataset cannot load until the message expires or is deleted from the topic.
 
 To add a column later:
 
@@ -102,8 +103,9 @@ Recreating deletes every row the dataset holds, then loads only the messages the
 
 :::
 
-1. Set [`mode: file_create`](../../../reference/spicepod/datasets.md#accelerationmode) and restart Spice. It infers the columns again and reads the topic from its oldest message.
-2. When the dataset is ready, set `mode: file` again. With `file_create`, every restart deletes the rows and loads the topic again.
+1. Try the new settings first. Add a second dataset with another name that reads the same topic with the settings you plan to use, and no `kafka_consumer_group_id`. Check that it becomes ready with the columns and rows you expect, then remove it.
+2. Set [`mode: file_create`](../../../reference/spicepod/datasets.md#accelerationmode) and restart Spice. It infers the columns again and reads the topic from its oldest message.
+3. When the dataset is ready, set `mode: file` again. With `file_create`, every restart deletes the rows and loads the topic again.
 
 ## Restarts
 
