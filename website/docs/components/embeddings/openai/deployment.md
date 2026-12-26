@@ -91,7 +91,7 @@ Spice v2.5 and later use `model` and `encoding_format` as request metric labels.
 | `embeddings_active_count`                      | Gauge     | -                                             | Currently-loaded embedding models. |
 | `embeddings_load_state`                        | Gauge     | `model`                                       | Load state: `0` initializing, `1` ready, `2` disabled, `3` error, `4` refreshing, `5` shutting down. |
 
-These metrics cover `/v1/embeddings` requests and the texts of dataset columns and searches. See [Component Metrics](../../../features/observability/component_metrics) for enabling and exporting metrics.
+These metrics cover `/v1/embeddings` requests, the texts of dataset columns and searches, and calls to the SQL `embed()` function. See [Component Metrics](../../../features/observability/component_metrics) for enabling and exporting metrics.
 
 ## Task History
 
@@ -102,11 +102,10 @@ Embedding request operations emit `text_embed` spans in [task history](../../../
 - `outputs_produced` (number of vectors returned)
 - Errors (when applicable)
 
-The task of a request that a query makes, such as a vector search, is a child of the query's task: its `parent_span_id` is the query's `span_id`.
+The task of a request that a query makes, such as a vector search or a call to `embed()`, is a child of the query's task: its `parent_span_id` is the query's `span_id`.
 
 ## Known Limitations
 
-- **`embed()` is not in metrics or task history**: A request that the SQL `embed()` function makes reaches the provider, but adds nothing to `embeddings_requests` or `embeddings_failures` and has no `text_embed` task. Use the provider's usage page to count these requests. The query itself is recorded as a `sql_query` task.
 - **Refused `/v1/embeddings` requests return HTTP `500`**: The response body has the provider's message, but its status is `500` whatever status the provider sent, such as `400` or `429`. Read the body to tell an invalid input from a rate limit.
 - **No automatic truncation**: Inputs longer than the model's context window fail with a 400 error; truncate or chunk at the caller.
 - **No token-level rate limiting**: The rate controller counts requests; token-level TPM limits imposed by OpenAI may still be hit and surface as 429.
