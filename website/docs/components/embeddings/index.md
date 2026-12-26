@@ -161,6 +161,42 @@ datasets:
       sftp_pass: ${secrets:SFTP_PASS}
 ```
 
+### Adding Embeddings to an Accelerated Dataset
+
+An acceleration keeps the columns it was created with. After adding `embeddings` to a column of a dataset that is already accelerated, restart Spice. Reloading the Spicepod without a restart is not enough. What else is needed depends on the [`acceleration.mode`](../reference/spicepod/datasets#accelerationmode):
+
+| `acceleration.mode`  | What to do                                                                                                                                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `memory` (default)   | Restart Spice. The acceleration is loaded from the source again, with the embeddings.                                                                                                                                                                                           |
+| `file`               | Set [`on_schema_change: append_new_columns`](../reference/spicepod/datasets#on_schema_change) and [`refresh_on_startup: always`](../reference/spicepod/datasets#accelerationrefresh_on_startup), then restart Spice. The restart adds the columns, and the refresh fills them. |
+| `file_update`        | Restart Spice. The acceleration is recreated with the embeddings.                                                                                                                                                                                                                |
+
+This applies to datasets that reload every row, with `refresh_mode: full`.
+
+For example, to add embeddings to a dataset that is accelerated to a file:
+
+```yaml
+datasets:
+  - from: file:sales_data.parquet
+    name: sales
+    on_schema_change: append_new_columns
+    acceleration:
+      enabled: true
+      mode: file
+      refresh_on_startup: always
+    columns:
+      - name: address_line1
+        embeddings:
+          - from: my_embedding_model
+            row_id: order_number
+
+embeddings:
+  - from: huggingface:huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+    name: my_embedding_model
+```
+
+A search of a dataset whose acceleration lacks the embeddings fails with an error such as `No field named address_line1_embedding` or `Search cannot be run on sales because it has no embeddings or full text search indexes`. With `mode: file` and `on_schema_change: append_new_columns`, but no refresh, the search succeeds and returns no results, because the stored rows are not embedded yet. A [refresh](../features/data-acceleration/data-refresh) of the dataset embeds them.
+
 ### Rows That Are Embedded
 
 Spice applies a query's or a refresh's filters and `LIMIT` before it computes embeddings where it can, so the rows they discard cost no embedding requests. A filter that references only the dataset's own columns, and no embedding column, is applied before any embedding is computed: Spice passes the filter to the source where the source can use it, and applies the rest itself. When every filter on the scan is of this kind, a `LIMIT` is applied before embeddings are computed too, to each partition of the scan.
