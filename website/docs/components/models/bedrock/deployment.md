@@ -50,8 +50,8 @@ For a request that is not streamed, and for a stream that has not started:
 | Amazon Bedrock answers | Spice | `/v1/chat/completions` returns |
 | --- | --- | --- |
 | `ThrottlingException` | Sends the request again up to 10 times, with growing delays, for about four minutes | `429` if Bedrock still throttles it |
-| `InternalServerException`, `ServiceUnavailableException`, or `ModelNotReadyException` | Sends the request up to 3 times within a second | `500` |
-| No connection | Sends the request up to 3 times within a second | `500` |
+| `InternalServerException`, `ServiceUnavailableException`, or `ModelNotReadyException` | Sends the request up to 3 times, with a short delay between them | `500` |
+| No connection | Sends the request up to 3 times, with a short delay between them | `500` |
 | `AccessDeniedException` | Does not retry | `403`, with the permission to grant |
 | Rejected or expired credentials | Does not retry | `401`, with the parameters to change |
 | `ValidationException` | Does not retry | `400` |

@@ -64,7 +64,7 @@ embeddings:
 | Amazon Bedrock answers | Spice |
 | --- | --- |
 | `ThrottlingException` | Sends the request again up to 10 times, with growing delays, for about four minutes |
-| `InternalServerException`, `ServiceUnavailableException`, `ModelNotReadyException`, or no connection | Sends the request up to 3 times within a second |
+| `InternalServerException`, `ServiceUnavailableException`, `ModelNotReadyException`, or no connection | Sends the request up to 3 times, with a short delay between them |
 | Any other error | Does not retry |
 
 A request to `/v1/embeddings` that still fails returns HTTP `500` whatever the cause, with Bedrock's message in the body. Read the body to tell a missing permission from an invalid input.
