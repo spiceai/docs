@@ -7,6 +7,8 @@ sidebar_position: 9
 
 Spice supports large language models hosted on [Amazon Bedrock](https://aws.amazon.com/bedrock/). Specify the `bedrock:` prefix in the `from` field along with the model ID.
 
+For production deployments, see the [Deployment Guide](./deployment.md).
+
 ## Supported Models
 
 Spice supports both Amazon's Nova models and models from other providers that are available on AWS bedrock.
@@ -79,7 +81,7 @@ Bedrock models accept the OpenAI-compatible chat completion parameters and map f
 
 Top-k sampling is not supported. Parameters named after the Converse API fields, such as `maxTokens` or `topK`, are not read and have no effect.
 
-See [Parameter Overrides](../../features/large-language-models/parameter_overrides) for details on setting default values.
+See [Parameter Overrides](../../../features/large-language-models/parameter_overrides) for details on setting default values.
 
 #### Reasoning Effort
 
@@ -96,7 +98,7 @@ Spice finds the family from the model ID, which can be a base model ID, a cross-
 
 - **`none`** sends nothing to Claude 3.7 to 4.5 and Nova 2 Lite, which do not reason by default, and sends `thinking` with `type: disabled` to Claude 4.6 and later. AWS documents that the adaptive-only models, Claude Fable 5 and 5.1 and Claude Mythos 5 and 5.1, reject `type: disabled` with `400` ([Adaptive thinking](https://docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-adaptive-thinking.html)), so on those models omit `reasoning_effort` rather than set `none`. gpt-oss models always reason, so `none` is ignored with a warning.
 - **Claude 3.7 to 4.5 need room for the thinking budget.** Bedrock requires `budget_tokens` to be less than `maxTokens`. With no `max_completion_tokens` in the request, Spice sets `maxTokens` to the budget plus 4,096. With `max_completion_tokens`, the budget is half of it, capped at the effort's budget and never below 1,024, so a `max_completion_tokens` of 1,500 leaves 476 tokens for the answer; a request whose `max_completion_tokens` is 1,024 or less fails with `400` and a message that says to increase `max_completion_tokens` or omit `reasoning_effort`.
-- **Sampling parameters are sent as set.** Spice does not remove `temperature` or `top_p` when it sends `reasoning_effort`, and AWS rejects some combinations: Claude extended thinking is not compatible with `temperature`, `top_p`, or `top_k` changes ([Extended thinking](https://docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-extended-thinking.html)), and Nova 2 Lite at `high` effort requires `temperature`, `topP`, and `maxTokens` to be unset ([Nova 2 extended thinking](https://docs.aws.amazon.com/nova/latest/nova2-userguide/extended-thinking.html)). Leave `bedrock_temperature`, `bedrock_top_p`, and, for Nova 2 Lite at `high`, `bedrock_max_completion_tokens` unset on a model that reasons.
+- **Sampling parameters are sent as set, except on Nova 2 Lite at `high` effort.** For Nova 2 Lite with `reasoning_effort` `high` or `xhigh`, Spice refuses a request that sets `max_completion_tokens`, `max_tokens`, `temperature`, or `top_p`, from the request or from the model's `params`, before it reaches AWS, with an error that names those parameters. In v2.5.0-rc.1 and earlier, Spice sends them and AWS rejects the request. For every other model, Spice does not remove `temperature` or `top_p` when it sends `reasoning_effort`, and AWS rejects some combinations: Claude extended thinking is not compatible with `temperature`, `top_p`, or `top_k` changes ([Extended thinking](https://docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-extended-thinking.html)), and Nova 2 Lite at `high` effort requires `temperature`, `topP`, and `maxTokens` to be unset ([Nova 2 extended thinking](https://docs.aws.amazon.com/nova/latest/nova2-userguide/extended-thinking.html)). Leave `bedrock_temperature`, `bedrock_top_p`, and, for Nova 2 Lite at `high`, `bedrock_max_completion_tokens` unset on a model that reasons.
 - **Other models**, such as Claude 3.5, Nova 1, or an application inference profile ARN, which does not name its model, receive nothing, and Spice logs a warning for each request.
 
 The model's reasoning text is returned in `reasoning_content`, apart from the answer in `content`: in `choices[].message.reasoning_content` when the response is not streamed, and in `choices[].delta.reasoning_content` when it is. A streamed chunk carries reasoning or answer text, never both, and redacted reasoning is omitted in both modes. In v2.4.3 and earlier, a streamed response carried no reasoning. With Claude 3.7 to 4.5, a multi-turn tool call with `reasoning_effort` can fail with a Bedrock validation error, because Spice does not send the model's earlier `thinking` blocks back with the tool results, as AWS requires for [extended thinking with tool use](https://docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-extended-thinking.html).
@@ -168,7 +170,7 @@ models:
 
 ## Authentication
 
-An access key pair, `aws_access_key_id` with `aws_secret_access_key`, takes precedence over every other credential source and over `aws_iam_role_source`. Spice loads `aws_access_key_id`, `aws_secret_access_key`, and `aws_session_token` from the Spicepod's secret stores when the Spicepod does not set them: the default [`env` secret store](../secret-stores/env/index.md) reads them from the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` environment variables. A key pair found this way is used even when `aws_iam_role_source` is `metadata`.
+An access key pair, `aws_access_key_id` with `aws_secret_access_key`, takes precedence over every other credential source and over `aws_iam_role_source`. Spice loads `aws_access_key_id`, `aws_secret_access_key`, and `aws_session_token` from the Spicepod's secret stores when the Spicepod does not set them: the default [`env` secret store](../../secret-stores/env/index.md) reads them from the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` environment variables. A key pair found this way is used even when `aws_iam_role_source` is `metadata`.
 
 Without a key pair, Spice resolves credentials from the sources that `aws_iam_role_source` selects. With `auto`, the default, it tries the following sources in order.
 
@@ -225,7 +227,7 @@ The connector will try each source in order until valid credentials are found. I
 
 ## Workload Identity
 
-A Bedrock model or [embedding model](../embeddings/bedrock.md) needs no long-lived AWS access key on a platform that gives the workload an AWS identity. On Amazon EKS and with an OIDC token file, the AWS credential chain obtains temporary credentials for an IAM role from that identity, and requests new ones before they expire. In GitHub Actions, the job assumes the role before Spice starts. No Bedrock parameter configures this: leave `aws_access_key_id` and `aws_secret_access_key` unset, and keep `aws_iam_role_source` at `auto` or set it to `metadata`.
+A Bedrock model or [embedding model](../../embeddings/bedrock/index.md) needs no long-lived AWS access key on a platform that gives the workload an AWS identity. On Amazon EKS and with an OIDC token file, the AWS credential chain obtains temporary credentials for an IAM role from that identity, and requests new ones before they expire. In GitHub Actions, the job assumes the role before Spice starts. No Bedrock parameter configures this: leave `aws_access_key_id` and `aws_secret_access_key` unset, and keep `aws_iam_role_source` at `auto` or set it to `metadata`.
 
 | Platform | What provides the identity | Credential source |
 | --- | --- | --- |
@@ -248,7 +250,7 @@ With a web identity token, the AWS SDK calls AWS STS `AssumeRoleWithWebIdentity`
 
 ### Amazon EKS
 
-Associate the IAM role with the Spice service account through IRSA or EKS Pod Identity, as described in [Configure IRSA for AWS access](../../deployment/aws/index.md#2-configure-irsa-for-aws-access). Spice runs with the role's permissions, which must include the [Bedrock permissions](#required-iam-permissions).
+Associate the IAM role with the Spice service account through IRSA or EKS Pod Identity, as described in [Configure IRSA for AWS access](../../../deployment/aws/index.md#2-configure-irsa-for-aws-access). Spice runs with the role's permissions, which must include the [Bedrock permissions](#required-iam-permissions).
 
 ### OIDC Token File
 
@@ -360,7 +362,7 @@ A cross-region inference profile ID, such as `us.amazon.nova-lite-v1:0`, needs t
 
 ## Related Resources
 
-- [Amazon Bedrock Embeddings](../embeddings/bedrock) - Use Bedrock for text embeddings
-- [Parameter Overrides](../../features/large-language-models/parameter_overrides) - Set default model parameters
+- [Amazon Bedrock Embeddings](../../embeddings/bedrock/index.md) - Use Bedrock for text embeddings
+- [Parameter Overrides](../../../features/large-language-models/parameter_overrides) - Set default model parameters
 - [Amazon Bedrock User Guide](https://docs.aws.amazon.com/bedrock/latest/userguide/) - AWS documentation
 - [Bedrock Model IDs](https://docs.aws.amazon.com/bedrock/latest/userguide/model-ids.html) - Available models and inference profiles
