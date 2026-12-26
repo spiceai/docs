@@ -33,7 +33,7 @@ Spice supports various model providers for large language models (LLMs).
 [spice]: ./spiceai/index.md
 [azure]: ./azure.md
 [ant]: ./anthropic.md
-[google]: ./google.md
+[google]: ./google/index.md
 [xai]: ./xai/index.md
 [databricks]: ./databricks.md
 [typesafe]: ./typesafe.md
