@@ -44,7 +44,9 @@ xAI limits [requests and tokens for each model](https://docs.x.ai/docs/rate-limi
 | `3` | 50 | 500 |
 | `4` | 100 | 1,000 |
 
-These values are fixed in Spice and can be lower than what xAI allows the account. Set `max_concurrency` and `requests_per_minute_limit` on the model to replace them. Each of these requests is also a chat completion, so no more than 4 run at once and no more than 500 are sent a minute, whatever the tier or the parameters allow.
+These values are fixed in Spice and can be lower than what xAI allows the account. Set `max_concurrency` and `requests_per_minute_limit` on the model to replace them. Each of these requests is also a chat completion, so no more than 4 run at once, and the chat rate applies too, whatever the tier or the parameters allow.
+
+A rate is a refill, not a cap on each calendar minute. After a quiet period a model can send a full minute's requests at once, and then sends them at an even pace: at 500 a minute, 500 at once and then one every 120 milliseconds. A burst can therefore exceed the requests a second that xAI allows, or put close to twice the rate into one minute.
 
 Requests over a budget wait in the runtime for their turn. A streamed request holds one of the 4 places only until xAI starts its answer, so more than 4 streams can be open at once. Each model in each runtime has budgets of its own, so models and replicas that share an API key can together exceed the account's limit.
 
@@ -67,7 +69,7 @@ Spice passes a chat completion's `prompt_cache_key` to xAI in the `x-grok-conv-i
 - **CPU and memory**: the runtime forwards requests and holds no model weights. Size it for the datasets and queries it serves.
 - **Timeouts and response size**: see [Hosted Model Endpoint Timeouts and Response Limits](../index.md#hosted-model-endpoint-timeouts-and-response-limits).
 - **Client timeouts**: a request that waits for its turn has not been sent yet. Set client timeouts to cover the wait as well as the model's answer.
-- **SQL over many rows**: `ai` sends one request for each row. With no tier set, 6,000 rows take at least 100 minutes at 60 requests a minute. Set `requests_per_minute_limit` to what the account allows, up to 500.
+- **SQL over many rows**: `ai` sends one request for each row. With no tier set, 6,000 rows take about 100 minutes at 60 requests a minute. Set `requests_per_minute_limit` to what the account allows, up to 500.
 
 ## Monitoring
 
