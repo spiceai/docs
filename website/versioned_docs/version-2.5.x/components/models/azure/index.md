@@ -42,7 +42,7 @@ For running Azure OpenAI models in production, see the [Deployment Guide](./depl
 ## Limitations
 
 - **The Responses API does not work with Azure OpenAI.** Spice sends these requests to a URL under the deployment, `/openai/deployments/<deployment>/responses`, but Azure serves the Responses API at the resource, so the request fails with `Resource not found`. A model with `responses_api: enabled` does not load, and `/v1/responses` returns an error for every Azure OpenAI model. Use `/v1/chat/completions` with `responses_api: disabled`, the default.
-- **`endpoint` must not end in a slash.** The model fails to load with `Resource not found`. The Azure portal shows the endpoint with a slash at its end, so remove it.
+- **`endpoint` must not end in a slash.** The Azure portal can show it with one. Spice then requests a URL with two slashes together, and the model can fail to load with `Resource not found`.
 - **The credential must not contain a line break.** A model whose `azure_api_key` or `azure_entra_token` ends in a line break, as a secret read from a file can, never finishes loading.
 - **Streaming needs the default content filter mode.** For a deployment that uses the [asynchronous filter](https://learn.microsoft.com/azure/ai-services/openai/concepts/content-streaming), a streamed answer ends early with `failed to deserialize api response`. Use the default streaming mode, or requests without `stream`.
 - **Set `azure_api_version`.** Spice has no default API version: a model without `azure_api_version` sends every request with an empty `api-version` query parameter.
