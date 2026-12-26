@@ -12,7 +12,7 @@ The Microsoft SQL Server Data Connector enables federated/accelerated SQL querie
 
 1. The connector supports SQL Server authentication (SQL Login and Password) only.
 1. Columns of a type not listed in [Types](#types), such as `GEOGRAPHY`, `GEOMETRY`, `HIERARCHYID`, and `SQL_VARIANT`, are left out of the dataset. Spice logs a warning that names each column.
-1. A dataset reads tables only from the database it connects to: `mssql_database`, or `Database` in the connection string. When `from` names another database, Spice still looks up the columns in the connected one, so the dataset fails to load, or takes the columns of a table with the same schema and name in the connected database. Connect to the database that holds the table: change `mssql_database`, or `Database` when the dataset uses `mssql_connection_string`.
+1. Connect a dataset to the database that holds its table: set `mssql_database`, or `Database` when the dataset uses `mssql_connection_string`. When `from` names another database, Spice reads the rows from that database but looks up the columns in the connected one. The dataset fails to load when the connected database has no table with that schema and name, and otherwise takes that table's columns.
 1. `DATETIME2` and `DATETIMEOFFSET` columns are mapped to Arrow `Timestamp(Nanosecond)`. Timestamps outside the nanosecond range (approximately years 1677–2262) will return an error. This is an inherent limitation of Arrow's nanosecond timestamp representation.
 
 :::
@@ -29,7 +29,7 @@ datasets:
 
 ### `from`
 
-The `from` field takes the form `mssql:schema.table`, or `mssql:database.schema.table` where `database` is the database the dataset connects to. Always name the schema, such as `mssql:dbo.orders`. Without one, Spice looks up the columns in `dbo`, but SQL Server reads the rows from the [default schema](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-user-transact-sql) of the login when that schema has a table with the same name.
+The `from` field takes the form `mssql:schema.table`, or `mssql:database.schema.table` with the database the dataset connects to. Always name the schema, such as `mssql:dbo.orders`. Without one, Spice looks up the columns in `dbo`, but SQL Server reads the rows from the [default schema](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-user-transact-sql) of the login when that schema has a table with the same name.
 
 :::info
 Unquoted identifiers are normalized to lowercase. To reference a table, schema, or database with mixed-case characters, wrap each case-sensitive part in double quotes: `mssql:my_database."MySchema"."MyTable"`. See [Identifier Case Sensitivity](../index.md#identifier-case-sensitivity-and-quoting).
