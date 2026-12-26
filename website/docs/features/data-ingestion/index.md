@@ -165,7 +165,7 @@ datasets:
       primary_key: (time_unix_nano, series_hash)
 ```
 
-The metrics store does not default any other setting. The connector has no source, so the Cayenne acceleration holds the stored metrics, and `mode: file` keeps them across restarts. Set `access: read_write`: a store dataset that is not writable is skipped, and the runtime logs a warning once that names the dataset. A `sink` dataset with the deprecated `params.otlp_metrics: all` still stores metrics, with a warning; see [Migrating from `sink`](../../components/data-connectors/otlp.md#migrating-from-sink).
+Apart from `mode`, which is `file` when the `acceleration` block leaves it unset, the metrics store does not default any setting. The connector has no source, so the Cayenne acceleration holds the stored metrics, and `mode: file` keeps them across restarts. Set `access: read_write`: a store dataset that is not writable is skipped, and the runtime logs a warning once that names the dataset. A `sink` dataset with the deprecated `params.otlp_metrics: all` still stores metrics, with a warning; see [Migrating from `sink`](../../components/data-connectors/otlp.md#migrating-from-sink).
 
 `(time_unix_nano, series_hash)` identifies a data point, so the primary key stores a retried export only once. On Cayenne, a table keeps [one row per primary key](../data-acceleration/constraints.md#one-row-per-primary-key-on-spice-cayenne).
 

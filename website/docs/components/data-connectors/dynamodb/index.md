@@ -314,6 +314,8 @@ A value read later that does not fit the inferred type, such as `12.345` in an `
 DynamoDB attribute 'price' has the number 12.345, which does not fit its column type Int64. Increase schema_infer_max_records so schema inference sees this value, or declare the column's type in `columns`
 ```
 
+With `refresh_mode: changes`, a stream record with such a value, in a new or modified item or in the key of a removed one, stops the change stream. The dataset's status becomes `Error` with the message above, and the dataset receives no further changes until Spice restarts. The checkpoint is not advanced past the failed record, so after a restart the stream resumes at that record, and the records read with it are not lost. In v2.5.0-rc.1 and earlier, the stream skipped the failed record and the other records read with it, saved a checkpoint past them, and returned the dataset to `Ready`.
+
 To avoid the error, increase `schema_infer_max_records` so the sample includes a non-integer value. The column then becomes `Float64`, which holds about 15 to 17 significant digits: a value with more digits, such as the integer `9007199254740993` (2<sup>53</sup> + 1), is rounded to the nearest `Float64` value, `9007199254740992`, without an error. The connector does not read numbers as `Decimal`, so it cannot preserve such values exactly.
 
 ## Time format
