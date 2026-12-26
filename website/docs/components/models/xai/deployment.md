@@ -54,7 +54,7 @@ Spice does not retry a request that xAI refuses. When xAI's own limit is reached
 
 When a model loads, Spice asks xAI for the model by name, which checks the key and the model identifier. `/v1/ready` returns `503` until xAI has answered. A refused load is [retried in the background](../index.md#model-loading-and-readiness), so a cause fixed at xAI needs no restart.
 
-Spice then sends one short request to xAI's Responses API. If that fails, the model still serves chat completions, `/v1/ready` returns `200`, and a warning in the log says that the model is not available on `/v1/responses`.
+Spice then sends one short request to xAI's Responses API. If that fails, the model still serves chat completions, `/v1/ready` returns `200`, and a warning in the log says that the model is not available on `/v1/responses`. Spice does not send that request again, so requests to `/v1/responses` return `503` until the runtime restarts, even after xAI recovers. They are not sent to xAI. If applications use the Responses API, check `/v1/responses` itself after each start, and restart the runtime when it returns `503`.
 
 A failure at xAI after the model has loaded does not change readiness. Requests fail until xAI recovers, and the next request then succeeds without a restart. Alert on `llm_failures` to detect it.
 
@@ -90,6 +90,7 @@ The latency metric does not show how long a streamed request, or a row of the `a
 | Symptom | Likely cause | Resolution |
 | --- | --- | --- |
 | The model does not load, and `/v1/ready` returns `503` | xAI is unreachable, refuses the key, or does not serve the model in `from`. | Read the cause in the log, or in `error_message` from [`/v1/models?status=true`](../../../api/HTTP/get-models). |
+| `/v1/responses` returns `503` with `is unavailable via /v1/responses`, and chat completions work | xAI refused the check of its Responses API when the model loaded. | Restart the runtime once xAI answers. |
 | Requests return `402` or `429` | The account is out of credits, or over its limit. The message is xAI's. | Add credits or raise the limit at xAI, or retry with a backoff. See [Errors](./index.md#errors). |
 | Latency rises under load, and xAI is not slow | More than 4 requests at once are waiting in the runtime. | Stream responses, or add runtime replicas. |
 | `ai` over many rows is slow | The budget for the model's tier. | Set `requests_per_minute_limit`. |
