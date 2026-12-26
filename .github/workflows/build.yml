@@ -31,4 +31,6 @@ jobs:
 
       - name: Build website
         working-directory: website
+        env:
+          BUILD_MEMORY_BUDGET_MIB: 12288
         run: npm run build

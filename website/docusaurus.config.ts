@@ -8,14 +8,23 @@ import type { Options as PageOptions } from '@docusaurus/plugin-content-pages'
 
 import tailwindPlugin from './plugins/tailwind-config.cjs'
 import agentDiscoveryPlugin from './plugins/agent-discovery.cjs'
+import archivedDocsPlugin from './plugins/archived-docs.cjs'
+import buildMemoryPlugin from './plugins/build-memory.cjs'
 import * as fs from 'fs'
 import * as path from 'path'
 
 // Load versions from versions.json if it exists (generated at build time)
 const versionsPath = path.join(__dirname, 'versions.json')
-const versions: string[] = fs.existsSync(versionsPath)
+const allVersions: string[] = fs.existsSync(versionsPath)
   ? JSON.parse(fs.readFileSync(versionsPath, 'utf-8'))
   : []
+
+// Archived versions are not built. Their pages are the snapshot in static/docs.
+// See "Archived versions" in the README.
+const archivedVersions: string[] = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'archived-versions.json'), 'utf-8')
+)
+const versions = allVersions.filter((version) => !archivedVersions.includes(version))
 
 // Build version configuration dynamically
 // Trunk docs (current) are "Next" at /docs/next
@@ -138,7 +147,18 @@ const config: Config = {
     v4: {
       removeLegacyPostBuildHeadAttribute: true // required
     },
-    faster: true
+    // `faster: true` without the Rspack persistent cache. See "Build memory" in the README.
+    faster: {
+      swcJsLoader: true,
+      swcJsMinimizer: true,
+      swcHtmlMinimizer: true,
+      lightningCssMinimizer: true,
+      mdxCrossCompilerCache: true,
+      rspackBundler: true,
+      rspackPersistentCache: false,
+      ssgWorkerThreads: true,
+      gitEagerVcs: true
+    }
   },
 
   // Read by src/clientModules/webmcp.ts to search the latest docs version.
@@ -263,7 +283,13 @@ const config: Config = {
               {
                 type: 'docsVersionDropdown' as const,
                 position: 'right' as const,
-                dropdownActiveClassDisabled: true
+                dropdownActiveClassDisabled: true,
+                // pathname:// makes a full page load: the archived pages are not routes of this app.
+                dropdownItemsAfter: archivedVersions.map((version) => ({
+                  to: `pathname:///docs/v${version.replace('.x', '')}`,
+                  label: `v${version.replace('.x', '')}`,
+                  target: '_self'
+                }))
               }
             ]
           : []),
@@ -744,7 +770,9 @@ const config: Config = {
         // different content. Update it when a new skills release ships.
         skillsCommit: 'b9bab4ec4d6d4d046d550c9866a784c0e952c0e0'
       }
-    ]
+    ],
+    [archivedDocsPlugin, { versions: archivedVersions }],
+    buildMemoryPlugin
   ]
 }
 
