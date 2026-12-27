@@ -173,9 +173,7 @@ datasets:
 INSERT INTO customer (c_custkey, c_name) VALUES (1, 'Acme Corp');
 ```
 
-:::danger[Give a local metadata file one writer]
-When `ducklake_connection_string` is a local file, set `access: read_write` on only one dataset of the lake, or write through one [catalog](../../catalogs/ducklake.md) instead. Two connectors that write to the same local metadata file corrupt it. See the [Deployment Guide](./deployment.md#choose-a-metadata-database).
-:::
+Several datasets, and a [catalog](../../catalogs/ducklake.md), can write to the same lake. When `ducklake_connection_string` is a local file, they share one DuckDB database and must agree on some settings. See [Share a Local Metadata File](./deployment.md#share-a-local-metadata-file).
 
 `UPDATE` and `DELETE FROM` are not supported. For DDL operations (`CREATE TABLE`, `DROP TABLE`), use the [DuckLake Catalog Connector](../../catalogs/ducklake.md) with `access: read_write_create`.
 

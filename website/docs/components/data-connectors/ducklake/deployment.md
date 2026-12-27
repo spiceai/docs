@@ -24,11 +24,18 @@ A lake keeps its table metadata in a database, and its rows in Parquet files. Th
 
 To load data into a lake whose metadata is a local file, write to it through Spice, or stop Spice first.
 
-:::danger[Give a local metadata file one writer]
-When the metadata is a local DuckDB file, use one [catalog](../../catalogs/ducklake.md) to write to the lake, or set `access: read_write` on only one dataset. Two connectors that write to the same local metadata file corrupt it, and the lake can then no longer be opened (`Corrupt DuckLake - multiple snapshots returned from database`). A read-only dataset beside a writer does not damage the file, but it keeps returning the data it first read. A catalog shares one DuckDB database between all its tables, so it has neither problem. Lakes with PostgreSQL metadata are not affected.
-:::
-
 Back up the metadata database together with the data files. The Parquet files alone do not record which rows were deleted or which files belong to a table.
+
+### Share a Local Metadata File
+
+All datasets and catalogs of one Spice instance that name the same local DuckDB file, also through a symlink, share one DuckDB database. Each can write to the lake, and each reads what the others wrote. Because they share the database:
+
+- Set `ducklake_aws_endpoint` and `ducklake_aws_allow_http` the same on each. One that differs from the first to open the lake does not load.
+- Give each the same S3 credentials. The credentials loaded last apply to all of them.
+- A catalog that sets `ducklake_open` and `access: read` can open the lake read-only. A dataset or catalog that then asks for write access does not load.
+- Spice keeps the file open, and locked against other processes, until it exits, also after the last dataset that uses it is removed.
+
+Lakes with PostgreSQL metadata have none of these limits.
 
 ## Install DuckDB and Its Extensions
 
@@ -44,7 +51,7 @@ DuckDB downloads the `icu`, `ducklake`, and `httpfs` extensions from `extensions
 
 ## Capacity and Sizing
 
-- **Memory**: Each dataset opens its own DuckDB database; a catalog opens one for all its tables. By default, each database may use up to 80% of the host's memory, outside `runtime.query.memory_limit`. The connector has no setting to lower it, so leave headroom on the host, and use a catalog rather than many datasets on one lake.
+- **Memory**: Each dataset opens its own DuckDB database; a catalog opens one for all its tables. Datasets and catalogs that share a local metadata file share one database. By default, each database may use up to 80% of the host's memory, outside `runtime.query.memory_limit`. The connector has no setting to lower it, so leave headroom on the host, and use a catalog rather than many datasets on one lake.
 - **Connections**: Each dataset or catalog runs up to 10 DuckDB queries at a time. More wait for a free connection, for up to 30 seconds.
 - **Streaming**: Rows are streamed from DuckDB as the query runs, not collected first.
 - **Pushdown**: Filters, projections, aggregations, and joins between tables of one lake are sent to DuckDB. Run [`EXPLAIN`](../../../reference/sql/explain.md) to see the SQL that DuckDB receives.
