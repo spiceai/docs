@@ -127,6 +127,25 @@ Check [Secrets Stores](../secret-stores/) for more details.
 
 ## Limitations
 
+- **Some queries return wrong values without an error.** Spice sends these to Spark, which gives them another meaning:
+
+  | Expression | Spark's behavior |
+  | --- | --- |
+  | `a / b` on integers, in a filter | Keeps the fraction, so `5 / 2 = 2` is false. |
+  | `concat(...)` with a `NULL` argument | Returns `NULL`. Spice skips the `NULL`. |
+  | `log(x)` | Returns the natural logarithm, not base 10. |
+  | `substr` from position 0 or a negative position, `left` with a negative length | Counts from the end of the string, or returns an empty string. |
+  | `initcap`, `regexp_replace` | `initcap` capitalizes only after a space. `regexp_replace` replaces every match, not the first one. |
+  | `ltrim(s, chars)`, `rtrim(s, chars)` | Reads the arguments in the other order. |
+  | `date_part('dow', d)` | Counts Sunday as 1, not 0. |
+  | `array[n]` | Counts from 0, not 1. |
+
+  To get the right values, [accelerate](../../features/data-acceleration) the dataset and query the accelerated copy.
+
+- `strpos`, and window functions such as `row_number` and `lag`, fail with a Spark analysis error. They work on an accelerated dataset.
+
+- When the Spark server stops responding, many queries waiting on it can stop every other query, including queries on other datasets. They may not recover after the server returns. Restart Spice if queries keep timing out. `/health` still reports success in this state.
+
 - Correlated scalar subqueries are only supported in filters, aggregations, projections, and UPDATE/MERGE/DELETE commands. [Spark Docs](https://spark.apache.org/docs/latest/sql-error-conditions-unsupported-subquery-expression-category-error-class.html#unsupported_correlated_scalar_subquery)
 
 - The Spark connector does not yet support streaming query results from Spark.
