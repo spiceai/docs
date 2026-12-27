@@ -75,7 +75,7 @@ Local inference operations emit `ai_completion` spans (and `health` spans for pr
 
 ## Known Limitations
 
-- **No GGML**: Legacy `.ggml` files do not load. Use a GGUF or safetensors version of the model.
+- **No GGML**: Legacy `.ggml` files do not load. Use a GGUF or safetensors version of the model. In v2.5.0-rc.1, a model with GGML weights stays `Initializing` with no error, instead of failing to load with the message under [Troubleshooting](#troubleshooting).
 - **Single-process loading**: A model is loaded into the Spice process — it cannot be shared across process instances without a dedicated inference server.
 - **Format support depends on compile features**: CUDA and Metal support are conditional on the Spice build flavor (default, CUDA).
 - **No hot reload**: Swapping the underlying model file requires a spicepod reload.
@@ -87,6 +87,9 @@ Local inference operations emit `ai_completion` spans (and `health` spans for pr
 | Symptom                                              | Likely cause                                        | Resolution                                                                                                               |
 | ---------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `No such file or directory`                          | Path typo or missing mount.                         | Verify the file exists in the Spice process's filesystem (`ls` inside the container).                                    |
+| `Found no model weights at '<path>'`                 | Neither the folder in `from` nor the model's `files` holds a weights file. | Point `from` at a `.gguf` or `.safetensors` file, or at a folder that holds one. |
+| `The model weights '<path>' need a <file>, and the model has none` | Safetensors weights need a `config.json` and a `tokenizer.json` beside them, and the folder in `from` and the model's `files` lack the file named. | Put the file beside the weights and point `from` at their folder, or list it in the model's `files`. |
+| `The model weights '<path>' are in the GGML format, which Spice cannot run` | The weights are a legacy `.ggml` file. | Use a GGUF or safetensors version of the model. |
 | `Permission denied`                                  | Spice user lacks read on the file.                  | Adjust ACLs or mount with appropriate UID/GID.                                                                            |
 | Model fails to load with `unsupported architecture`  | Loader cannot infer architecture from filename.     | Set `model_type` explicitly.                                                                                              |
 | GGUF model fails to load with `Architecture '<architecture>' in <file> is not supported by this Spice release` | The llama.cpp release that this Spice release pins does not support the GGUF's architecture. | Upgrade Spice, or use a GGUF of an architecture listed in [GGUF architectures](../index.md#gguf-architectures). |

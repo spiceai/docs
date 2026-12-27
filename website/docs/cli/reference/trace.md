@@ -69,6 +69,8 @@ The trace prints as a tree: each task is indented under its parent with `├─�
 spice trace nsql
 ```
 
+The trace shows the model's request and the `sql_query` task of the SQL it generated, both under the `nsql` task. In v2.5.0-rc.1, the generated SQL is recorded in a trace of its own with no parent, so `spice trace nsql` does not show it.
+
 #### Retrieve the trace for a specific task by ID
 
 ```shell
