@@ -25,7 +25,9 @@ Per-token log probabilities are not available from any Anthropic model — the M
 Failed to run model 'claude-sonnet-4-6' (anthropic): the `top_logprobs` parameter is not supported. Anthropic's Messages API returns no per-token log probabilities. Remove `top_logprobs` from the request and from the model's parameters, or use a model provider that reports them. See: https://spiceai.org/docs/components/models/anthropic
 ```
 
-Either field can arrive from the request or from the model's [parameter overrides](../../features/large-language-models/parameter_overrides), so remove it from both. `logprobs: false` asks for nothing and is accepted.
+Either field can arrive from the request or from the model's [parameter overrides](../../../features/large-language-models/parameter_overrides.md), so remove it from both. `logprobs: false` asks for nothing and is accepted.
+
+For running Anthropic models in production, see the [Deployment Guide](./deployment.md).
 
 ## Output Limit and Developer Messages
 
@@ -33,7 +35,7 @@ Anthropic requires an output limit on every request. Spice sends the first of th
 
 1. `max_completion_tokens` in the request.
 2. `max_tokens` in the request, the older field that many OpenAI clients still send.
-3. The model's `max_completion_tokens` [parameter override](../../features/large-language-models/parameter_overrides), such as `anthropic_max_completion_tokens`.
+3. The model's `max_completion_tokens` [parameter override](../../../features/large-language-models/parameter_overrides.md), such as `anthropic_max_completion_tokens`.
 4. `8192`, or `4096` for Claude Instant, Claude 1 and 2, and Claude 3 Opus, Sonnet, and Haiku.
 
 A `developer` message is sent to Anthropic as system text, together with the request's `system` messages.
@@ -46,7 +48,7 @@ When an Anthropic model returns thinking, Spice returns its text in `reasoning_c
 
 ## Parallel Tool Calls
 
-`parallel_tool_calls` defaults to `true`, as it does for OpenAI models, so an Anthropic model can call more than one tool in a single response. Set `parallel_tool_calls: false` in the request, or as the `anthropic_parallel_tool_calls` [parameter override](../../features/large-language-models/parameter_overrides), to ask for at most one tool call per response. Spice sends it to Anthropic as `disable_parallel_tool_use: true` on the request's `tool_choice`. `parallel_tool_calls` has no effect on a request that offers no tools or sets `tool_choice` to `none`, because Spice sends no `tool_choice` for it.
+`parallel_tool_calls` defaults to `true`, as it does for OpenAI models, so an Anthropic model can call more than one tool in a single response. Set `parallel_tool_calls: false` in the request, or as the `anthropic_parallel_tool_calls` [parameter override](../../../features/large-language-models/parameter_overrides.md), to ask for at most one tool call per response. Spice sends it to Anthropic as `disable_parallel_tool_use: true` on the request's `tool_choice`. `parallel_tool_calls` has no effect on a request that offers no tools or sets `tool_choice` to `none`, because Spice sends no `tool_choice` for it.
 
 :::note
 
@@ -56,7 +58,7 @@ Through `v2.4.0-rc.3`, a request that set `tool_choice` without `parallel_tool_c
 
 ## Serving the Anthropic Messages API
 
-A `from: anthropic` model also serves [`POST /v1/messages`](../../features/large-language-models/messages.md) natively: Spice forwards the client's Messages API request to Anthropic as sent, with the model's credentials, `system_prompt`, parameter overrides, and Spice tools applied. `POST /v1/messages/count_tokens` counts tokens only for `from: anthropic` models.
+A `from: anthropic` model also serves [`POST /v1/messages`](../../../features/large-language-models/messages.md) natively: Spice forwards the client's Messages API request to Anthropic as sent, with the model's credentials, `system_prompt`, parameter overrides, and Spice tools applied. `POST /v1/messages/count_tokens` counts tokens only for `from: anthropic` models.
 
 ## Parameters
 
@@ -72,7 +74,7 @@ The following parameters are specific to Anthropic models:
 | `anthropic_service_account_id` | The Anthropic service account (`svac_...`) that the federated access token acts as. Required for workload identity federation. | - |
 | `anthropic_identity_token_audience` | The audience Spice requests the workload's identity token for, from GitHub Actions or the workload's cloud identity. Not used with `anthropic_identity_token_file`. | `https://api.anthropic.com` |
 | `anthropic_identity_token_file` | A file that holds the workload's identity token, such as a Kubernetes projected service account token. Spice reads it again for every exchange. When unset, Spice requests the token from GitHub Actions, then from the workload's cloud identity. | - |
-| `anthropic_usage_tier`   | Anthropic usage tier (1-4). Used for rate limit defaults.                                                                        | -                              |
+| `anthropic_usage_tier`   | Anthropic usage tier (1-4). Sets the request budget of the `ai` SQL function and of decisions, not of chat requests; see [Rate Limits](./deployment.md#rate-limits). | `2` |
 | `endpoint`               | The Anthropic API base endpoint.                                                                                                 | `https://api.anthropic.com/v1` |
 
 Example `spicepod.yml` configuration:
@@ -85,7 +87,7 @@ models:
       anthropic_api_key: ${ secrets:SPICE_ANTHROPIC_API_KEY }
 ```
 
-An API key that is not scoped to a single workspace needs `anthropic_workspace_id`, because Anthropic runs a request from a multi-workspace key in the workspace named by its `anthropic-workspace-id` header (see [API keys and resource scoping](https://platform.claude.com/docs/en/manage-claude/workspaces#api-keys-and-resource-scoping)). When the parameter is set, Spice sends the header on chat requests, on [Messages API](../../features/large-language-models/messages.md) requests, and on the request that lists available models. A value that is not a valid HTTP header value fails the model load with an error that begins `` Invalid `anthropic_workspace_id` ``.
+An API key that is not scoped to a single workspace needs `anthropic_workspace_id`, because Anthropic runs a request from a multi-workspace key in the workspace named by its `anthropic-workspace-id` header (see [API keys and resource scoping](https://platform.claude.com/docs/en/manage-claude/workspaces#api-keys-and-resource-scoping)). When the parameter is set, Spice sends the header on chat requests, on [Messages API](../../../features/large-language-models/messages.md) requests, and on the request that lists available models. A value that is not a valid HTTP header value fails the model load with an error that begins `` Invalid `anthropic_workspace_id` ``.
 
 ```yaml
 models:
@@ -98,7 +100,7 @@ models:
 
 ## Workload Identity Federation
 
-An Anthropic model can authenticate with [workload identity federation](https://platform.claude.com/docs/en/build-with-claude/workload-identity-federation) instead of an API key or auth token, for chat and for the [Messages API](../../features/large-language-models/messages.md). Spice exchanges the identity token that the platform gives the workload for a short-lived Anthropic access token ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523)), and exchanges again before each access token expires, so no Anthropic API key is stored with Spice.
+An Anthropic model can authenticate with [workload identity federation](https://platform.claude.com/docs/en/build-with-claude/workload-identity-federation) instead of an API key or auth token, for chat and for the [Messages API](../../../features/large-language-models/messages.md). Spice exchanges the identity token that the platform gives the workload for a short-lived Anthropic access token ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523)), and exchanges again before each access token expires, so no Anthropic API key is stored with Spice.
 
 ```yaml
 models:
@@ -132,8 +134,8 @@ See [Anthropic Model Names](https://platform.claude.com/docs/en/about-claude/mod
 
 ## Limitations
 
-- **Chat Completions accepts text content only.** A `user` message part of type `image_url`, `input_audio`, or `file` fails with HTTP `400` and `invalid args: Image URL not supported`, `invalid args: Input Audio not supported`, or `invalid args: File content not supported`. To send images or documents, use [`POST /v1/messages`](../../features/large-language-models/messages.md), which forwards the request's content blocks to Anthropic as sent.
-- **`tool_choice: "none"` does not prevent tool calls.** Spice sends the request's tools to Anthropic without a `tool_choice`, and Anthropic's default for a request that offers tools is `auto`, so the model can still return tool calls. This applies to streamed and non-streamed requests. To get a response without tool calls, leave `tools` out of the request, or use [`POST /v1/messages`](../../features/large-language-models/messages.md) with `"tool_choice": {"type": "none"}`, which Spice forwards as sent.
+- **Chat Completions accepts text content only.** A `user` message part of type `image_url`, `input_audio`, or `file` fails with HTTP `400` and `invalid args: Image URL not supported`, `invalid args: Input Audio not supported`, or `invalid args: File content not supported`. To send images or documents, use [`POST /v1/messages`](../../../features/large-language-models/messages.md), which forwards the request's content blocks to Anthropic as sent.
+- **`tool_choice: "none"` does not prevent tool calls.** Spice sends the request's tools to Anthropic without a `tool_choice`, and Anthropic's default for a request that offers tools is `auto`, so the model can still return tool calls. This applies to streamed and non-streamed requests. To get a response without tool calls, leave `tools` out of the request, or use [`POST /v1/messages`](../../../features/large-language-models/messages.md) with `"tool_choice": {"type": "none"}`, which Spice forwards as sent.
 - **`response_format: {"type": "json_object"}` is ignored.** Spice sends the request without an output format and logs `Anthropic does not support arbitrary JSON object response format` on the runtime, so the response is not constrained to JSON. Use `{"type": "json_schema", ...}` instead: Spice sends its `schema` to Anthropic as a JSON schema output format.
 - **Some OpenAI request fields are not sent.** `n`, `seed`, `frequency_penalty`, `presence_penalty`, and `logit_bias` have no Anthropic equivalent. Spice drops them without an error, and a response always has one choice, whatever `n` asks for.
 - **`reasoning_effort` is sent as Anthropic's `effort` in three levels.** `minimal` and `low` are sent as `low`, `medium` as `medium`, and `high` and `xhigh` as `high`. `none` sends no effort.
