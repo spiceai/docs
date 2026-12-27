@@ -215,7 +215,7 @@ The application sees one endpoint, one wire format, and one latency distribution
 
 ## Benefits
 
-- **Kubernetes-native** — designed to run on Kubernetes, leveraging pod-level sidecars with cluster-level orchestration. The same topology also works outside Kubernetes wherever the application has a network path to the cluster.
+- **Kubernetes-native** — designed to run on Kubernetes, pairing pod-level sidecars with cluster-level orchestration. The same topology also works outside Kubernetes wherever the application has a network path to the cluster.
 - Sub-millisecond reads via sidecar caching on loopback, with centralized data management in the cluster.
 - Structural isolation — sidecars expose a scoped catalog, hold no origin credentials, and bound resource use per pod.
 - Transparent query delegation — sidecars forward queries on datasets they do not accelerate to the cluster, and the application uses the same endpoint either way.
