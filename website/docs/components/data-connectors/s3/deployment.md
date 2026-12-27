@@ -111,7 +111,7 @@ S3 object reads participate in Spice [task history](../../../reference/task_hist
 
 ## Known Limitations
 
-- Two datasets that read the same bucket name from two endpoints can return each other's rows. They share one connection, and a query that joins them, or two queries at the same time, can read both from the same endpoint. No error is returned. Do not query such datasets at the same time, or load them in separate Spice instances. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
+- Two datasets that read the same bucket name from two endpoints can return each other's rows. They share one connection, and a query that joins them, or two queries at the same time, can read both from the same endpoint. After a query that filters one of them by `_location`, the other returns its rows until Spice restarts. No error is returned. Load such datasets in separate Spice instances. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
 - Writes are not supported; the S3 connector is read-only.
 - S3 Express One Zone directory buckets are supported transparently via `s3://` URIs when the region and endpoint match.
 - Server-side encryption with customer-provided keys (SSE-C) is not exposed; SSE-S3 and SSE-KMS work transparently when the role/user has KMS decrypt permission.
