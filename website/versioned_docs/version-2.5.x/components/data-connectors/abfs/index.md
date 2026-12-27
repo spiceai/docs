@@ -33,6 +33,8 @@ Defines the ABFS-compatible URI to a folder or object:
 - `from: abfs://<container>/<path>` with the account name configured using `abfs_account` parameter, or
 - `from: abfs://<container>@<account_name>.dfs.core.windows.net/<path>`, with `abfs_account` set to the same account
 
+Use the first form when several datasets read different containers of one account. See [Known Limitations](./deployment.md#known-limitations).
+
 Azure container names hold only lowercase letters, digits and hyphens.
 
 ### `name`
@@ -99,7 +101,7 @@ The following authentication methods are mutually exclusive — only one can be 
 - `abfs_federated_token_file`
 - `abfs_skip_signature`
 
-If none of these are set the connector will default to using a [managed identity](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview)
+If none of these are set, the connector uses Azure credentials from its environment, such as an AKS workload identity, and otherwise a [managed identity](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview)
 
 | Parameter name              | Description                                                                                                                                                      |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -226,7 +228,7 @@ For authentication choices, retries, sizing and troubleshooting in production, s
 - **No `refresh_mode: changes`.** ABFS datasets have no change feed. An accelerated dataset picks up new or changed files only when it refreshes, by listing the path again.
 - **Unchanged single files are read again.** An accelerated dataset whose `from` is a single file reads the whole file on every refresh, even when it has not changed. The S3 connector's [`refresh_skip`](../s3/deployment.md) has no ABFS equivalent.
 - **`client_timeout` has no effect.** Each Azure request times out after 30 seconds, whatever `client_timeout` is set to. `abfs_max_retries` and `abfs_retry_timeout` still apply, and limit how many times a timed-out request is retried and for how long.
-- **Azure environment variables apply to every dataset.** Spice reads `AZURE_*` environment variables, such as `AZURE_STORAGE_ENDPOINT` or `AZURE_STORAGE_ACCOUNT_KEY`, from its own environment and applies them to every ABFS dataset that does not set the matching parameter. A parameter in `params` takes precedence over the environment variable. Unset Azure variables that are meant for other tools before starting Spice.
+- **Azure environment variables apply to every dataset.** Spice reads `AZURE_*` environment variables, such as `AZURE_STORAGE_ENDPOINT` or `AZURE_STORAGE_ACCOUNT_KEY`, from its own environment and applies them to every ABFS dataset that does not set the matching parameter. A parameter in `params` takes precedence over the environment variable of the same setting, but a different kind of credential in the environment can still replace the one the dataset sets. See [Authentication](./deployment.md#authentication--secrets). Unset Azure variables that are meant for other tools before starting Spice.
 - **Unknown `abfs_versioning` values.** A value other than `enabled` or `disabled` logs a warning and falls back to `disabled`.
 
 ## Secrets

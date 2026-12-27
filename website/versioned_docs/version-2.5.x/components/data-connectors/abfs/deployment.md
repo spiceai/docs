@@ -15,18 +15,18 @@ Production operating guide for the [Azure BlobFS data connector](./index.md) cov
 
 ## Authentication & Secrets
 
-Set at most one authentication method per dataset. A dataset with two of them does not load.
+Set at most one authentication method per dataset. A dataset whose `params` hold two of them does not load.
 
 | Method | Parameters | Use it when |
 | ------ | ---------- | ----------- |
 | Managed identity | none | Spice runs on an Azure VM or another host with a managed identity. |
-| Workload identity | none, or `abfs_federated_token_file` | Spice runs on AKS. The AKS webhook sets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_FEDERATED_TOKEN_FILE`, which Spice reads. |
+| Workload identity | none | Spice runs on AKS. The AKS webhook sets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_FEDERATED_TOKEN_FILE`, which Spice reads. |
 | Service principal | `abfs_client_id`, `abfs_client_secret`, `abfs_tenant_id` | Spice runs outside Azure. |
 | SAS | `abfs_sas_string` | Access is limited to one container or to a period. The SAS needs the read and list permissions. |
 | Account key | `abfs_access_key` | Development. The key grants full access to the storage account. |
 | None | `abfs_skip_signature: true` | The container allows public access. |
 
-An identity or service principal needs the `Storage Blob Data Reader` role on the storage account or container. A management role such as `Reader` does not give access to blobs.
+An identity or service principal needs the `Storage Blob Data Reader` role, on the container where possible or else on the storage account. A management role such as `Reader` does not give access to blobs.
 
 Keep keys, secrets and SAS strings in a [secret store](../../secret-stores/index.md):
 
@@ -42,13 +42,17 @@ datasets:
       abfs_client_secret: ${secrets:AZURE_SECRET}
 ```
 
-Spice also reads `AZURE_*` environment variables and applies them to every ABFS dataset that does not set the matching parameter. See [Limitations](./index.md#limitations).
+:::warning
+
+Spice also reads `AZURE_*` environment variables for every ABFS dataset, and a credential found there can be used instead of the one the dataset sets. For example, with `AZURE_STORAGE_ACCOUNT_KEY` in the environment, a dataset that sets `abfs_sas_string` signs its requests with the account key, which has full access. No warning is logged. Remove Azure credentials that Spice should not use from its environment.
+
+:::
 
 ## Resilience Controls
 
 ### Retries
 
-Spice retries a request that Azure answers with 429 or a 5xx status, with exponential backoff:
+Spice retries a request that fails to connect, times out, or gets a 429 or 5xx answer, with exponential backoff:
 
 | Parameter | Default | Description |
 | --------- | ------- | ----------- |
@@ -70,7 +74,7 @@ params:
 
 ### Timeouts
 
-Opening a connection times out after 5 seconds, and a request after 30 seconds.
+By default, opening a connection times out after 5 seconds, and a request after 30 seconds.
 
 ### Datasets That Fail to Load
 
@@ -94,7 +98,7 @@ The connector registers no metrics of its own. Monitor:
 
 ## Known Limitations
 
-- **Two datasets can return each other's rows.** Datasets that read the same container name in two storage accounts share one connection, and a query that joins them, or two queries at the same time, can read both from the same account. No error is returned. Query one such dataset at a time. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
+- **Two datasets can return each other's rows.** Datasets that read the same container name in two storage accounts share one connection, and a query that joins them, or two queries at the same time, can read both from the same account. No error is returned. Do not query such datasets at the same time, or load them in separate Spice instances. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
 - **Two containers of one account need the short `from`.** Two datasets written as `abfs://<container>@<account>.dfs.core.windows.net/`, for different containers of one account, can both read the first container. Write `abfs://<container>/<path>` with `abfs_account` instead.
 - **A failure while the schema is read can be permanent.** When Azure answers with an error, such as `503 Server Busy`, or drops the connection while Spice reads a file's schema at startup, a dataset that sets `abfs_sas_string`, `abfs_client_id`, `abfs_msi_endpoint` or `abfs_use_cli` reports an authentication failure and does not load until Spice restarts. The credentials may be valid. Raise `abfs_max_retries` to make this less likely, and check the status code in the error before you replace the credentials.
 - **`client_timeout` has no effect.** Each request times out after 30 seconds, whatever its value.
