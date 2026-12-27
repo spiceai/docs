@@ -57,12 +57,14 @@ Spice retries a request that fails to connect, times out, or gets a 429 or 5xx a
 | Parameter | Default | Description |
 | --------- | ------- | ----------- |
 | `abfs_max_retries` | `3` | Retries for each request. |
-| `abfs_retry_timeout` | `3m` | No retry starts later than this after the first attempt. |
-| `abfs_backoff_initial_duration` | `100ms` | Longest wait before the first retry. |
+| `abfs_retry_timeout` | `3m` | Once this much time has passed since the first attempt, a failed request is not retried again. A wait that has already begun still ends in one more attempt. |
+| `abfs_backoff_initial_duration` | `100ms` | Wait before the first retry. |
 | `abfs_backoff_max_duration` | `15s` | Longest wait between retries. |
 | `abfs_backoff_base` | `2` | Factor by which the wait grows. |
 
-With the defaults the retries are used up within about a second. For a storage account that throttles requests, raise `abfs_max_retries`:
+The waits between the default three retries add up to a second or two. When Azure answers with an error right away, a request therefore fails within a few seconds. When it does not answer at all, each of the four attempts can take the full 30-second timeout, so a request can take about two minutes to fail. Allow for this in startup probes and query deadlines.
+
+For a storage account that throttles requests, raise `abfs_max_retries`:
 
 ```yaml
 params:
