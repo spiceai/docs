@@ -70,6 +70,8 @@ In containers and Kubernetes, the endpoint must listen on `0.0.0.0` inside the c
 
 The metrics endpoint answers at most 1,200 scrapes of the instance a minute, in bursts of at most 100, and responds `429 Too Many Requests`, with a `Retry-After` header, to scrapes beyond that. Cluster-wide scrapes (`/metrics?scope=cluster`), each of which fans out to the cluster's nodes, have a separate limit of 100 a minute, so neither kind of scrape uses up the other's budget. The limits are not configurable. In v2.4.4 and earlier, both kinds of scrape share one limit of 100 a minute.
 
+A cluster-wide scrape returns the samples of each node once. In v2.5.0-rc.1, the scheduler that answers the scrape also requests its own metrics as a peer, so the response holds two copies of each of its samples, such as two `scheduler_count` samples for one scheduler.
+
 ### Verifying the Endpoint
 
 Verify the metrics endpoint is working with a GET request:

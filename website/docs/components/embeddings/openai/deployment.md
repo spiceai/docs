@@ -59,6 +59,8 @@ The embeddings client automatically chunks input into batches bounded by:
 
 Large embedding jobs are transparently split across multiple API calls.
 
+Each vector in a response is matched to its text by the response's `index` field, so an endpoint that answers in another order still stores each vector beside its own row. When the indexes do not give each vector a text of its own, the request fails with an error that names the repeated or out-of-range `index`, and nothing is stored. A response that gives every vector the same `index`, as some servers with the OpenAI API do, is read in the order it arrives. In v2.5.0-rc.1, vectors are matched to texts in the order they arrive, so an endpoint that answers out of order stores vectors beside the wrong rows, with no error.
+
 ### Retry Behavior
 
 When Spice embeds a dataset column, a search query, or a call to `embed()`, a failed request is retried up to **10 times** with Fibonacci backoff. The waits add up to about four minutes, plus the time each request takes. These failures are retried:
