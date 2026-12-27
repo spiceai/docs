@@ -139,7 +139,7 @@ Check [Secrets Stores](../secret-stores/) for more details.
   | `date_part('dow', d)` | Counts Sunday as 1, not 0. |
   | `array[n]` | Counts from 0, not 1. |
 
-  To get the right values, [accelerate](../../features/data-acceleration) the dataset and query the accelerated copy.
+  To get the right values, [accelerate](../../features/data-acceleration) the dataset and query the accelerated copy. Leave these expressions out of `refresh_sql`, which also runs in Spark.
 
 - `strpos`, and window functions such as `row_number` and `lag`, fail with a Spark analysis error. They work on an accelerated dataset.
 
