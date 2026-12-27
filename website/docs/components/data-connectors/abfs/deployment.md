@@ -28,7 +28,7 @@ Set at most one authentication method per dataset. A dataset with two of them do
 
 An identity or service principal needs the `Storage Blob Data Reader` role on the storage account or container. A management role such as `Reader` does not give access to blobs.
 
-Keep keys, secrets and SAS strings in a [secret store](../../secret-stores/):
+Keep keys, secrets and SAS strings in a [secret store](../../secret-stores/index.md):
 
 ```yaml
 datasets:
@@ -81,7 +81,7 @@ Spice keeps trying to load a dataset whose container cannot be listed, for examp
 - **Listing.** Every query on a dataset that is not accelerated lists the files under `from` again. Keep few, large files under it, or point `from` at a narrower folder.
 - **Partitioning.** Set `hive_partitioning_enabled: true` for a `key=value/` folder layout, so a filter on a partition column skips whole folders.
 - **File format.** Parquet lets a query read only the columns and row groups it needs. CSV and JSON files are read whole.
-- **Acceleration.** Use [data acceleration](../../../features/data-acceleration/) for repeated queries. A refresh lists the path again, and an accelerated single file is read whole on every refresh.
+- **Acceleration.** Use [data acceleration](../../../features/data-acceleration/index.md) for repeated queries. A refresh lists the path again, and an accelerated single file is read whole on every refresh.
 - **Region.** Run Spice in the storage account's region to avoid data transfer charges and latency.
 
 ## Metrics
@@ -89,7 +89,7 @@ Spice keeps trying to load a dataset whose container cannot be listed, for examp
 The connector registers no metrics of its own. Monitor:
 
 - The storage account in Azure Monitor: `Transactions` by response type, `SuccessServerLatency`, and `Availability`.
-- Spice's query metrics, and refresh metrics for accelerated datasets. See [Component Metrics](../../../features/observability/component_metrics).
+- Spice's query metrics, and refresh metrics for accelerated datasets. See [Component Metrics](../../../features/observability/component_metrics.md).
 - Dataset status, with `GET /v1/datasets?status=true`.
 
 ## Known Limitations

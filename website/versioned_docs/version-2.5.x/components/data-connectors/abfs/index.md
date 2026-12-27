@@ -12,7 +12,7 @@ The Azure BlobFS (ABFS) Data Connector enables federated SQL queries on files st
 
 When a folder path is provided, all the contained files will be loaded.
 
-File formats are specified using the `file_format` parameter, as described in [File Formats](../#file-formats).
+File formats are specified using the `file_format` parameter, as described in [File Formats](../index.md#file-formats).
 
 ```yaml
 datasets:
@@ -60,7 +60,7 @@ SELECT COUNT(*) FROM cool_dataset;
 +----------+
 ```
 
-The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords).
+The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords.md).
 
 ### `params`
 
@@ -68,7 +68,7 @@ The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keyw
 
 | Parameter name              | Description                                                                                                                                         |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `file_format`               | Specifies the data format. Required if not inferrable from `from`. Options: `parquet`, `orc`, `csv`, `json`. Refer to [File Formats](../#file-formats) for details. |
+| `file_format`               | Specifies the data format. Required if not inferrable from `from`. Options: `parquet`, `orc`, `csv`, `json`. Refer to [File Formats](../index.md#file-formats) for details. |
 | `abfs_account`              | Azure storage account name. Required unless `abfs_use_emulator` is `true`                                                                                                                          |
 | `abfs_container_name`       | Azure container name                                                                                                                                |
 | `abfs_sas_string`           | SAS (Shared Access Signature) Token to use for authorization                                                                                        |
@@ -146,7 +146,7 @@ Configure access token authentication by setting the `abfs_bearer_token` paramet
 2. Under the application's `API permissions`, add the permission: `Azure Storage - user_impersonation`.
 3. Under the applications's `Authentication`, add `http://localhost` as Mobile and desktop applications redirect URI.
 4. Grant the user read access to the storage account under `Access Control (IAM)`, this can typically be done using the `Storage Blob Data Reader` built-in role.
-5. Obtain the `abfs_bearer_token` using the following command. The `abfs_bearer_token`, `abfs_client_id`, `abfs_tenant_id` will be automatically filled in environment secret after login. Refere to [`spice login`](../../../cli/reference/login) documentation for more details.
+5. Obtain the `abfs_bearer_token` using the following command. The `abfs_bearer_token`, `abfs_client_id`, `abfs_tenant_id` will be automatically filled in environment secret after login. Refere to [`spice login`](../../../cli/reference/login.md) documentation for more details.
 
 ```shell
 spice login abfs --tenant-id $TENANT_ID --client-id $CLIENT_ID
@@ -154,7 +154,7 @@ spice login abfs --tenant-id $TENANT_ID --client-id $CLIENT_ID
 
 ## Supported file formats
 
-Specify the file format using `file_format` parameter. More details in [File Formats](../#file-formats).
+Specify the file format using `file_format` parameter. More details in [File Formats](../index.md#file-formats).
 
 ## Examples
 
@@ -224,11 +224,11 @@ For authentication choices, retries, sizing and troubleshooting in production, s
 
 - **Read-only.** Spice reads files from the container. It never writes, overwrites, or deletes blobs.
 - **No `refresh_mode: changes`.** ABFS datasets have no change feed. An accelerated dataset picks up new or changed files only when it refreshes, by listing the path again.
-- **Unchanged single files are read again.** An accelerated dataset whose `from` is a single file reads the whole file on every refresh, even when it has not changed. The S3 connector's [`refresh_skip`](../s3/deployment) has no ABFS equivalent.
+- **Unchanged single files are read again.** An accelerated dataset whose `from` is a single file reads the whole file on every refresh, even when it has not changed. The S3 connector's [`refresh_skip`](../s3/deployment.md) has no ABFS equivalent.
 - **`client_timeout` has no effect.** Each Azure request times out after 30 seconds, whatever `client_timeout` is set to. `abfs_max_retries` and `abfs_retry_timeout` still apply, and limit how many times a timed-out request is retried and for how long.
 - **Azure environment variables apply to every dataset.** Spice reads `AZURE_*` environment variables, such as `AZURE_STORAGE_ENDPOINT` or `AZURE_STORAGE_ACCOUNT_KEY`, from its own environment and applies them to every ABFS dataset that does not set the matching parameter. A parameter in `params` takes precedence over the environment variable. Unset Azure variables that are meant for other tools before starting Spice.
 - **Unknown `abfs_versioning` values.** A value other than `enabled` or `disabled` logs a warning and falls back to `disabled`.
 
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
