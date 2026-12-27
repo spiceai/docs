@@ -59,7 +59,7 @@ The embeddings client automatically chunks input into batches bounded by:
 
 Large embedding jobs are transparently split across multiple API calls.
 
-Each vector in a response is matched to its text by the response's `index` field, so an endpoint that answers in another order still stores each vector beside its own row. When the indexes do not give each vector a text of its own, the request fails with an error that names the repeated or out-of-range `index`, and nothing is stored. A response that gives every vector the same `index`, as some servers with the OpenAI API do, is read in the order it arrives. In v2.5.0-rc.1, vectors are matched to texts in the order they arrive, so an endpoint that answers out of order stores vectors beside the wrong rows, with no error.
+When Spice embeds a dataset column, a search query, or a call to `embed()`, it places each vector in a response by the response's `index` field, so an endpoint that answers in another order still stores each vector beside its own row. A response whose indexes repeat, or fall outside the vectors it holds, fails the request with an error that names the `index`. A response that gives every vector the same `index`, as some servers with the OpenAI API do, is read in the order it arrives. Spice does not check that a response holds one vector for each text it sent, so an endpoint must return exactly one. [`/v1/embeddings`](../../../api/HTTP/post-embeddings.api.mdx) returns the endpoint's vectors with their `index` fields as the endpoint sent them. In v2.5.0-rc.1, vectors are placed in the order they arrive, so an endpoint that answers out of order stores vectors beside the wrong rows, with no error.
 
 ### Retry Behavior
 
