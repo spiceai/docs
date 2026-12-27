@@ -159,6 +159,6 @@ SELECT command, COUNT(*) FROM information_schema.processlist WHERE user = 'spice
 | `ERROR 1045`, `Access denied for user` | The password changed after Spice started, or is wrong. | Update the secret and restart Spice. See [Password Rotation](#password-rotation). |
 | `ERROR 1142`, `SELECT command denied` | The grant was revoked after the last refresh. | Grant `SELECT` again, or stop querying the table. See [Revoking Access](#revoking-access). |
 | `ERROR 3024`, `maximum statement execution time exceeded` | The query ran longer than `max_execution_time`. | Filter the query, accelerate the table, or raise the limit. |
-| A table is missing | The account cannot see it, the patterns do not select it, Spice could not read its columns, or the next refresh has not run. | Check `SHOW GRANTS FOR 'spice_reader'@'%';`, then the patterns, then the log for a warning that names the table, then wait a minute. |
+| A table is missing | The account cannot see it, the patterns do not select it, Spice could not read its columns, or the next refresh has not run. | Check `SHOW GRANTS FOR 'spice_reader'@'%';`, then the patterns, then the log for `failed to load table '<database>.<table>'`, which gives the cause, then wait a minute. |
 
 For other limits, see [Limitations](./index.md#limitations).

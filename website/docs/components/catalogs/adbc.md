@@ -128,5 +128,5 @@ catalogs:
 - Tables are registered as `<catalog name>.<schema>.<table>`. The source's own database level (a BigQuery project, a Snowflake or Redshift database, a Trino catalog) is not part of the name: Spice reads each table from the database the connection uses by default, which `adbc_uri` and `adbc_driver_options` select. To query tables from two databases, define one catalog for each.
 - Schema and table names keep the case the driver reports, and `include` patterns are case-sensitive.
 - `adbc_uri` cannot name an in-memory database (`:memory:`, or a URI that contains `mode=memory`). Each pooled connection would open its own empty database, so the catalog fails to load with an error that says so. Use a file-based or network URI.
-- A table whose schema Spice cannot read is skipped, and a warning, `Failed to create table provider for ADBC table, skipping`, is logged with the schema and table in its `schema` and `table` fields. The catalog's other tables still register.
+- A table whose schema Spice cannot read is skipped, and a warning that starts with `ADBC catalog '<catalog>' failed to load table '<schema>.<table>'` is logged with the cause. The catalog's other tables still register.
 - Column types and query pushdown are those of the [ADBC Data Connector](../data-connectors/adbc), and its limitations apply to catalog tables too.
