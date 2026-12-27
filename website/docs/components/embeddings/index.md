@@ -21,8 +21,8 @@ Spice supports a variety of embedding model sources and formats:
 
 | Name                       | Description                             | Status            | Format(s)                       |
 | -------------------------- | --------------------------------------- | ----------------- | ------------------------------- |
-| [`file`][file]             | Local filesystem                        | Release Candidate | Safetensors, PyTorch            |
-| [`huggingface`][hf]        | Models hosted on HuggingFace            | Release Candidate | Safetensors, PyTorch            |
+| [`file`][file]             | Local filesystem                        | Stable            | Safetensors, PyTorch            |
+| [`huggingface`][hf]        | Models hosted on HuggingFace            | Stable            | Safetensors, PyTorch            |
 | [`openai`][openai]         | OpenAI (or compatible) LLM endpoint     | Stable            | OpenAI-compatible HTTP endpoint |
 | [`azure`][azure]           | Azure OpenAI                            | Alpha             | OpenAI-compatible HTTP endpoint |
 | [`google`][google]         | Google Vertex AI embedding models       | Alpha             | Vertex AI HTTP endpoint         |
