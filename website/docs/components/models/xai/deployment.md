@@ -81,7 +81,7 @@ Spice passes a chat completion's `prompt_cache_key` to xAI in the `x-grok-conv-i
 | `llm_prompt_tokens_total` | Counter | Prompt tokens, as xAI reports them. |
 | `llm_completion_tokens_total` | Counter | Completion tokens, [including reasoning](./index.md#token-usage). |
 
-Each metric carries a `model` label with the model's name, except for requests from the `ai` SQL function, whose `model` label is empty. With tools, one client request can make several requests to xAI.
+Each metric carries a `model` label with the model's name. With tools, one client request can make several requests to xAI.
 
 The latency metric does not show how long a streamed request, or a row of the `ai` SQL function, waited for its turn or for xAI to start its answer. Measure the latency in the client, or the duration of the query, to detect requests that queue in the runtime.
 
