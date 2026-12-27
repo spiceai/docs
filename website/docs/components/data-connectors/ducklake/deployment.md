@@ -32,7 +32,7 @@ All datasets and catalogs of one Spice instance that name the same local DuckDB 
 
 - Set `ducklake_aws_endpoint` and `ducklake_aws_allow_http` the same on each. One that differs from the first to open the lake does not load.
 - Give each the same S3 credentials. The credentials loaded last apply to all of them.
-- A catalog that sets `ducklake_open` and `access: read` can open the lake read-only. A dataset or catalog that then asks for write access does not load.
+- A catalog that sets both `ducklake_open` and `access: read` opens the shared database read-only. A dataset, whatever its `access`, or a catalog without both settings then does not load. Remove `ducklake_open` from the first catalog, or give it write access, and restart Spice.
 - Spice keeps the file open, and locked against other processes, until it exits, also after the last dataset that uses it is removed.
 
 Lakes with PostgreSQL metadata have none of these limits.
