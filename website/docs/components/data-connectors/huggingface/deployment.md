@@ -55,6 +55,8 @@ datasets:
       refresh_on_startup: always
 ```
 
+Until that refresh succeeds, for example while the Hub does not answer, queries return the old commit's rows, even though `/v1/ready` answers 200. Before you send traffic to the new version, check that a query returns rows of the new commit.
+
 [Consistency](./index.md#consistency) describes what happens on a branch that moves.
 
 ## Resilience Controls
