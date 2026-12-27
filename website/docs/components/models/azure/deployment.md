@@ -80,7 +80,7 @@ A failure in Azure after the model has loaded does not change readiness. Request
 | `llm_prompt_tokens_total` | Counter | Prompt tokens. |
 | `llm_completion_tokens_total` | Counter | Completion tokens. |
 
-Each metric carries a `model` label with the model's name, except for requests from the `ai` SQL function, whose `model` label is empty. Requests to `/v1/responses` also carry `responses_api="true"`, so add both series for the total of a model.
+Each metric carries a `model` label with the model's name. Requests to `/v1/responses` also carry `responses_api="true"`, so add both series for the total of a model.
 
 [Task history](../../../reference/task_history.md) records each request, with the error of a failed one. A streamed answer that fails is the exception: its row has no `error_message`, so use `llm_failures` and the runtime log to find it.
 
