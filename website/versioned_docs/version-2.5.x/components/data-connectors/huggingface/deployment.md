@@ -43,7 +43,19 @@ datasets:
     name: imdb
 ```
 
-To move to a newer version, change the commit in the Spicepod. [Consistency](./index.md#consistency) describes what happens on a branch that moves.
+To move to a newer version, change the commit in the Spicepod and restart Spice. An acceleration that keeps its data on disk (`mode: file`) also needs a refresh: by default, Spice serves the rows it saved from the old commit. Set `refresh_on_startup: always`, so each start loads the pinned commit:
+
+```yaml
+datasets:
+  - from: hf://datasets/stanfordnlp/imdb@e6281661ce1c48d982bc483cf8a173c1bbeb5d31/plain_text/
+    name: imdb
+    acceleration:
+      enabled: true
+      mode: file
+      refresh_on_startup: always
+```
+
+[Consistency](./index.md#consistency) describes what happens on a branch that moves.
 
 ## Resilience Controls
 
