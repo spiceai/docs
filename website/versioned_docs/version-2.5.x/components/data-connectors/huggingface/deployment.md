@@ -31,7 +31,7 @@ datasets:
 
 Without `hf_token`, Spice also looks for a token in its environment and in the file `hf auth login` saves, in the order [Private and gated datasets](./index.md#private-and-gated-datasets) lists. The token is sent only to the Hub endpoint, never to the CDN that serves the files.
 
-When the Hub answers 401 or 403 for a dataset's token at startup, the dataset stays in `Error`, and Spice does not try it again. Replace the token, then restart Spice.
+When the Hub refuses a dataset at startup, because the token is rejected or the dataset is gated, the dataset stays in `Error`, and Spice does not try it again. Replace the token or get access, then restart Spice.
 
 ## Pin the Revision
 
@@ -74,7 +74,7 @@ To stay under the limit, set a token, which raises the limit, and [accelerate](.
 
 ## Network
 
-Allow outbound HTTPS to `huggingface.co` and to the CDN hosts the Hub redirects downloads to. Where Spice has no route to the Hub, set `hf_endpoint` to a mirror. [Parameters](./index.md#parameters) describes which redirects Spice refuses.
+Allow outbound HTTPS to `huggingface.co` and to the CDN hosts the Hub redirects downloads to. Where Spice has no route to the Hub, set `hf_endpoint` to a mirror you trust: a token set in the dataset's `params` is sent to it. [Parameters](./index.md#parameters) describes which redirects Spice refuses.
 
 ## Metrics
 
@@ -97,7 +97,7 @@ The connector's page lists its other [limitations](./index.md#limitations).
 | ------- | ------------ | ---------- |
 | `rejected ... (HTTP 401)` or `(HTTP 403)` | The token is wrong, has expired, or cannot read the dataset. | Replace the token and restart Spice. |
 | `Failed to read the header of` | The Hub did not answer while Spice checked a CSV or TSV file, or the file has no readable header. | If the error gives an HTTP status or a connection failure, restart Spice once the Hub answers. Otherwise, correct the file. |
-| `is gated` | The account has not accepted the dataset's access conditions, or its request is under review. | Accept the conditions on the dataset's page with the token's account. |
+| `is gated` | The account has not accepted the dataset's access conditions, or its request is under review. | Accept the conditions on the dataset's page with the token's account, wait for the authors' approval where the dataset asks for it, then restart Spice. |
 | `was not found` | The owner or name is wrong. Without a token, a private dataset gives this error too. | Check `from`, and set `hf_token` for a private dataset. |
 | `kept rate-limiting requests` | The Hub's request limit is used up. | Set a token, and accelerate the dataset. |
 | `holds files of more than one format` | The folder mixes data formats. | Narrow `from`, or set `file_format`. |
