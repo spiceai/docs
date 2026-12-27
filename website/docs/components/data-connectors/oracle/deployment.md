@@ -81,7 +81,7 @@ The connector sets no connect timeout of its own. To bound how long one connecti
 
 ## Query Execution and Sizing
 
-Each scan of an Oracle dataset sends one `SELECT` statement over one pooled connection, and is not split into parallel reads. The connector pushes down the column projection, `LIMIT` (as `FETCH FIRST n ROWS ONLY`), `ORDER BY` on plain columns, and comparison filters (`=`, `<`, `<=`, `>`, `>=`) on columns that are not dates or timestamps. Joins, aggregates, and other filters run in Spice after the rows arrive.
+Each scan of an Oracle dataset sends one `SELECT` statement over one pooled connection, and is not split into parallel reads. The connector pushes down the column projection, `LIMIT` (as `FETCH FIRST n ROWS ONLY`), `ORDER BY` on plain columns, and filters that compare a column with a number, a non-empty string, or another column of the same type (`=`, `<`, `<=`, `>`, `>=`). `CLOB`, `NCLOB`, and `BLOB` columns are never compared in Oracle. Joins, aggregates, and all other filters, such as `N / 2 = 1`, `upper(S) = 'X'`, or a comparison with a floating-point literal that needs more than 38 digits without an exponent (`1e300`), run in Spice after the rows arrive. A query whose only filter is one of these can read every row of the table. Spice simplifies a filter before it decides, so check the `OracleExec sql=...` node of [`EXPLAIN`](../../../reference/sql/explain.md) to see what reaches Oracle.
 
 Rows are fetched from Oracle 100,000 at a time and handed to the query engine in batches of 4,000 rows. A scan therefore holds up to 100,000 rows of the selected columns in client memory per fetch. The fetch size is fixed ([spiceai/spiceai#6447](https://github.com/spiceai/spiceai/issues/6447)); select only the columns a query needs to keep that memory down.
 
@@ -111,9 +111,9 @@ To see the SQL that reaches Oracle, run [`EXPLAIN`](../../../reference/sql/expla
 
 - Pool size, lifetimes, and timeouts are fixed and cannot be changed per dataset, and the fetch size is fixed at 100,000 rows ([spiceai/spiceai#6447](https://github.com/spiceai/spiceai/issues/6447)).
 - Only one wallet directory is used per `spiced` process, taken from the first dataset that sets one.
-- Filters on date and timestamp columns are not pushed down and are applied in Spice after the rows are read ([spiceai/spiceai#6325](https://github.com/spiceai/spiceai/issues/6325)).
-- Reading `TIMESTAMP WITH TIME ZONE` values stored with a time zone region name (such as `UTC` rather than `+00:00`) fails with `ORA-01805` ([spiceai/spiceai#15098](https://github.com/spiceai/spiceai/issues/15098)).
-- `INTERVAL YEAR TO MONTH`, `INTERVAL DAY TO SECOND`, `UROWID`, `BFILE`, and `JSON` columns are skipped ([spiceai/spiceai#6502](https://github.com/spiceai/spiceai/issues/6502)).
+- Filters that compare a date or timestamp column with a literal are not pushed down and are applied in Spice after the rows are read ([spiceai/spiceai#6325](https://github.com/spiceai/spiceai/issues/6325)).
+- Oracle ignores the padding of a `CHAR` column in a pushed-down comparison, and Spice does not. `C = 'ab'` matches the value `ab` in a `CHAR(5)` column when Oracle evaluates the filter, but not once the dataset is accelerated, where the stored value is `'ab   '`. Compare `rtrim(C)` instead to get the same rows both ways.
+- `INTERVAL YEAR TO MONTH`, `INTERVAL DAY TO SECOND`, `UROWID`, `BFILE`, `JSON`, `XMLTYPE`, `VECTOR`, and `SDO_GEOMETRY` columns are skipped ([spiceai/spiceai#6502](https://github.com/spiceai/spiceai/issues/6502)).
 
 ## Troubleshooting
 
@@ -124,5 +124,5 @@ To see the SQL that reaches Oracle, run [`EXPLAIN`](../../../reference/sql/expla
 | `ORA-12154` or `ORA-12514` when the dataset loads                            | The TNS alias is not in the wallet's `tnsnames.ora`, or the service name is wrong.   | Check the alias against `tnsnames.ora` in the wallet directory, or the `oracle_service_name`.                                  |
 | A dataset ignores its own wallet                                             | Another dataset initialized the client library with a different wallet first.       | Use one wallet for all Oracle datasets in the Spicepod. See [TLS and Wallets](#tls-and-wallets).                                |
 | `Failed to retrieve schema: table '<table>' does not exist`                  | The table name does not match the stored case, or the user cannot see the table.    | Write the names in upper case, and grant `SELECT` on the table.                                                                  |
+| `table '<table>' does not exist`, after a warning that each of its columns `will be ignored` | Every column of the table has a type the connector cannot read.                     | Read the table through a view that casts at least one column to a supported type. See [Types](./index.md#types).                 |
 | Queries fail with a pool timeout after the dataset loaded                    | The database became unreachable, or rejected new logins.                             | Connect with the same settings from another client on the host to read the Oracle error.                                       |
-| `ORA-01805: possible error in date/time operation`                           | `TIMESTAMP WITH TIME ZONE` values stored with a region name.                         | Read the table through a view that converts the column to a numeric offset with `FROM_TZ(SYS_EXTRACT_UTC(<col>), '+00:00')`. |
