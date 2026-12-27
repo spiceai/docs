@@ -63,7 +63,7 @@ Raising one does not raise the other. A minute's requests can go out at once, an
 
 Both apply to each model in each runtime, so models and replicas that share a project can together exceed its quota. To limit chat traffic, limit it in the application or in a gateway in front of Spice.
 
-Spice does not retry a request that Vertex AI refuses, and does not pass on a `Retry-After` header. Retry from the client, with a backoff. The response has Vertex AI's own status, such as `429`, and its message.
+Spice does not retry a request that Vertex AI refuses, and does not pass on a `Retry-After` header. Retry from the client, with a backoff. The response keeps Vertex AI's message, and its status when that is `400`, `401`, `403`, `404` or `429`. A failure on Vertex AI's side, such as `503`, is returned as `500`.
 
 ## Loading and Readiness
 
