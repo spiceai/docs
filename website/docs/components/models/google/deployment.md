@@ -10,7 +10,7 @@ tags:
   - observability
 ---
 
-Production operating guide for Gemini models served by Google Vertex AI through the `google` model provider. Read the [limitations](./index.md#limitations) first: they rule out tool use.
+Production operating guide for Gemini models served by Google Vertex AI through the `google` model provider. See also the [limitations](./index.md#limitations).
 
 ## Authentication and Secrets
 
@@ -63,7 +63,7 @@ Raising one does not raise the other. A minute's requests can go out at once, an
 
 Both apply to each model in each runtime, so models and replicas that share a project can together exceed its quota. To limit chat traffic, limit it in the application or in a gateway in front of Spice.
 
-Spice does not retry a request that Vertex AI refuses, and does not pass on a `Retry-After` header. Retry from the client, with a backoff. Every refusal is returned as `500`, so read the status from the message: `API request failed with status 429`.
+Spice does not retry a request that Vertex AI refuses, and does not pass on a `Retry-After` header. Retry from the client, with a backoff. The response keeps Vertex AI's message, and its status when that is `400`, `401`, `403`, `404` or `429`. A failure on Vertex AI's side, such as `503`, is returned as `500`.
 
 ## Loading and Readiness
 
@@ -87,8 +87,6 @@ A failure at Vertex AI after the model has loaded does not change readiness. Req
 | `llm_prompt_tokens_total` | Counter | Prompt tokens. |
 | `llm_completion_tokens_total` | Counter | Completion tokens. |
 
-A streamed answer adds to `llm_requests` and the token metrics once for each chunk that reports usage. Use Google's billing data for cost.
-
 [Task history](../../../reference/task_history.md) records chat requests, with the error of a failed one that was not streamed.
 
 ## Troubleshooting
@@ -97,7 +95,6 @@ A streamed answer adds to `llm_requests` and the token metrics once for each chu
 | --- | --- | --- |
 | The model does not load, and `/v1/ready` returns `503` | Google refuses the key, the service account has no access, or the region does not serve the model. | Read the cause in the log, or in `error_message` from [`/v1/models?status=true`](../../../api/HTTP/get-models). |
 | `is not a valid GCP project id` or `is not a valid GCP region` at load | `google_project` or `google_location` has capital letters, dots or slashes. | Use the project's ID, not its name, and a region such as `us-central1`. |
-| `500` with `status 429` in the message | Vertex AI has no shared capacity to spare, or the project is over a quota. | Retry with a backoff, and spread requests out. See [Google's guidance](https://cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput/error-code-429): raising a quota helps only a model that has one. |
+| `429` | Vertex AI has no shared capacity to spare, or the project is over a quota. | Retry with a backoff, and spread requests out. See [Google's guidance](https://cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput/error-code-429): raising a quota helps only a model that has one. |
 | `ai` over many rows is slow | The model's limit of requests a minute. | Set `requests_per_minute_limit`. |
-| `500` with `status 403` in the message | The service account lost its role, or the Vertex AI API is disabled. | Grant `roles/aiplatform.user`, and enable the API in the project. |
-| `500` with `Please use a valid role` in the message | The conversation holds a tool call. | See [Limitations](./index.md#limitations). |
+| `403` | The service account lost its role, or the Vertex AI API is disabled. | Grant `roles/aiplatform.user`, and enable the API in the project. |
