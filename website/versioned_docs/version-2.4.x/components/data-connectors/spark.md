@@ -132,7 +132,6 @@ Check [Secrets Stores](../secret-stores/) for more details.
   | Expression | Spark's behavior |
   | --- | --- |
   | `a / b` on integers, in a filter | Keeps the fraction, so `5 / 2 = 2` is false. |
-  | `concat(...)` with a `NULL` argument | Returns `NULL`. Spice skips the `NULL`. |
   | `log(x)` | Returns the natural logarithm, not base 10. |
   | `substr` from position 0 or a negative position, `left` with a negative length | Counts from the end of the string, or returns an empty string. |
   | `initcap`, `regexp_replace` | `initcap` capitalizes only after a space. `regexp_replace` replaces every match, not the first one. |
