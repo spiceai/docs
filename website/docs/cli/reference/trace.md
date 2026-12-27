@@ -69,6 +69,8 @@ The trace prints as a tree: each task is indented under its parent with `├─�
 spice trace nsql
 ```
 
+When Spice runs the SQL that the model generated, that query's `sql_query` task is in the trace, under the `nsql` task beside the model's request, unless [`min_sql_duration`](../../reference/task_history.md) leaves out a query that finished sooner. A request sent with `Accept: application/sql` returns the SQL without running it; its trace can still hold `sql_query` tasks for the sample rows Spice reads to prompt the model. In v2.5.0-rc.1, the generated query that Spice runs is recorded with no parent, so `spice trace nsql` does not show it under the `nsql` task.
+
 #### Retrieve the trace for a specific task by ID
 
 ```shell
