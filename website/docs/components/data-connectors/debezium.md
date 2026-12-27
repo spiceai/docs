@@ -241,6 +241,9 @@ Any field other than `id`, `status`, and `data_json` is folded into `data_json` 
   - `io.debezium.time.Time` values;
   - `org.apache.kafka.connect.data.Decimal` values with a precision above 38;
   - arrays whose items are not strings, booleans, 16-, 32-, or 64-bit integers, or floating-point numbers.
+- **A declared `time` or `numeric` column can hold a wrong value.** When a dataset declares `columns`, Spice reads an integer time as microseconds and a decimal at the declared scale, whatever the source column uses. It reports an error only when the result does not fit the column.
+  - A time that Debezium sends as milliseconds is stored 1,000 times too small. `12:34:56.789` from a PostgreSQL `time(3)` column becomes `00:00:45.296789`. This affects `io.debezium.time.Time` and `org.apache.kafka.connect.data.Time` fields. An `io.debezium.time.NanoTime` value is stored 1,000 times too large. For a time in milliseconds, declare the column `int`, and read it as a time with `arrow_cast(ms, 'Time32(Millisecond)')`.
+  - A decimal sent as a base64 string, which is Debezium's default (`decimal.handling.mode=precise`), has its decimal point moved when its scale differs from the declared one. `12.3456` from a `numeric(20, 4)` column becomes `0.123456` in a column declared `numeric(30, 6)`. Declare the column with the scale of its source column.
 
 ## Secrets
 
