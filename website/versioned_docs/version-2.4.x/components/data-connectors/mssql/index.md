@@ -13,6 +13,7 @@ The Microsoft SQL Server Data Connector enables federated/accelerated SQL querie
 1. The connector supports SQL Server authentication (SQL Login and Password) only.
 1. Spatial types (`geography`) are not supported, and columns with these types will be ignored.
 1. `DATETIME2` and `DATETIMEOFFSET` columns are mapped to Arrow `Timestamp(Nanosecond)`. Timestamps outside the nanosecond range (approximately years 1677–2262) will return an error. This is an inherent limitation of Arrow's nanosecond timestamp representation.
+1. A query that uses no column of one of its SQL Server tables can return wrong rows without an error. In `SELECT sum(b.amount) FROM a CROSS JOIN b`, no column of `a` is used, and Spice can sum a column of `a` instead. Use at least one column of every table, for example by adding `count(a.id)` to the query, or [accelerate](../../../features/data-acceleration/index.md) the tables. Counting the rows of one table is not affected.
 
 :::
 
