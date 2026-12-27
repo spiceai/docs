@@ -13,7 +13,7 @@ tags:
 
 Connect to a [Microsoft SQL Server](https://www.microsoft.com/en-us/sql-server) database as a catalog provider for federated SQL query. The MSSQL Catalog Connector automatically discovers schemas and tables within a SQL Server database and makes them available for querying in Spice.
 
-For connecting to individual SQL Server tables, see the [Microsoft SQL Server Data Connector documentation](../data-connectors/mssql).
+For connecting to individual SQL Server tables, see the [Microsoft SQL Server Data Connector documentation](../../data-connectors/mssql/index.md). For production use, see the [Deployment Guide](./deployment.md).
 
 ## Configuration
 
@@ -103,11 +103,11 @@ The MSSQL Catalog Connector supports SQL Server authentication (SQL Login and Pa
 - The schemas `INFORMATION_SCHEMA`, `sys`, and `guest` are skipped, and so is every schema whose name starts with `db_`, the prefix of the SQL Server fixed database role schemas such as `db_owner`. A user schema whose name starts with `db_` is skipped too, and its tables are not registered even when `include` matches them.
 - Only base tables and views are registered: the objects whose `TABLE_TYPE` in [`INFORMATION_SCHEMA.TABLES`](https://learn.microsoft.com/en-us/sql/relational-databases/system-information-schema-views/tables-transact-sql) is `BASE TABLE` or `VIEW`. Synonyms are not registered.
 - A table whose schema Spice cannot read is skipped, and a warning that names the table is logged. The catalog's other tables still register.
-- Column types are mapped as the [Microsoft SQL Server Data Connector](../data-connectors/mssql) maps them, and its limitations apply to catalog tables too.
+- Column types are mapped as the [Microsoft SQL Server Data Connector](../../data-connectors/mssql/index.md) maps them, and its limitations apply to catalog tables too.
 
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
 
 ## Cookbook
 
