@@ -180,9 +180,7 @@ INSERT INTO my_lakehouse.main.customers (id, name, email)
 VALUES (1, 'Acme Corp', 'info@acme.com');
 ```
 
-:::danger[Give a local metadata file one writer]
-When the metadata is a local file, write to the lake through this catalog only. A second catalog or a [dataset](../data-connectors/ducklake/index.md) that also writes to the file corrupts it. See the [Deployment Guide](../data-connectors/ducklake/deployment.md#choose-a-metadata-database).
-:::
+A second catalog or a [dataset](../data-connectors/ducklake/index.md) can write to the same lake. When the metadata is a local file, they share one DuckDB database and must agree on some settings. See [Share a Local Metadata File](../data-connectors/ducklake/deployment.md#share-a-local-metadata-file).
 
 ### Create and drop tables
 
