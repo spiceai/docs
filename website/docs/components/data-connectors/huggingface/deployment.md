@@ -63,7 +63,7 @@ To stay under the limit, set a token, which raises the limit, and [accelerate](.
 | ------- | ----------------------------- |
 | Accelerated and loaded | Queries keep answering from the accelerated copy. |
 | Not accelerated | Queries fail with the Hub's status. They answer again once the Hub does. |
-| Not loaded yet | Spice keeps trying, and the dataset loads once the Hub answers, without a restart. |
+| Not loaded yet | Spice keeps trying, and the dataset loads once the Hub answers, without a restart. A CSV or TSV dataset has [one exception](#known-limitations). |
 
 ## Capacity and Sizing
 
@@ -86,6 +86,7 @@ The connector registers no metrics of its own. Monitor:
 ## Known Limitations
 
 - **A glob can read the wrong files.** See the warning under [Location](./index.md#location).
+- **An outage can stop a CSV or TSV dataset for good.** When the Hub stops answering while Spice checks the files' headers at startup, the dataset reports `Failed to read the header of` as an invalid configuration, and Spice does not try it again. Restart Spice once the Hub answers.
 - A file whose name holds a `%` followed by two hexadecimal digits, such as `part%41.parquet`, cannot be named in `from`. Read its folder instead.
 
 The connector's page lists its other [limitations](./index.md#limitations).
@@ -95,6 +96,7 @@ The connector's page lists its other [limitations](./index.md#limitations).
 | Symptom | Likely cause | Resolution |
 | ------- | ------------ | ---------- |
 | `rejected ... (HTTP 401)` or `(HTTP 403)` | The token is wrong, has expired, or cannot read the dataset. | Replace the token and restart Spice. |
+| `Failed to read the header of` | The Hub did not answer while Spice checked a CSV or TSV file, or the file has no readable header. | If the error gives an HTTP status or a connection failure, restart Spice once the Hub answers. Otherwise, correct the file. |
 | `is gated` | The account has not accepted the dataset's access conditions, or its request is under review. | Accept the conditions on the dataset's page with the token's account. |
 | `was not found` | The owner or name is wrong. Without a token, a private dataset gives this error too. | Check `from`, and set `hf_token` for a private dataset. |
 | `kept rate-limiting requests` | The Hub's request limit is used up. | Set a token, and accelerate the dataset. |
