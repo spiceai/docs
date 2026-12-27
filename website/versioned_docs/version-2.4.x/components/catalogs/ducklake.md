@@ -70,7 +70,7 @@ The `access` field controls what operations are allowed on the catalog:
 | ------------------- | ------------------------------------------------------------------------------------ |
 | `read` (default)    | Query tables only. DuckDB opens in read-only mode.                                   |
 | `read_write`        | Query and write data (INSERT). DuckDB opens in read-write mode.                      |
-| `read_write_create` | Full access including CREATE/DROP SCHEMA and TABLE. DuckDB opens in read-write mode. |
+| `read_write_create` | Query and write data (INSERT), as with `read_write`. Spice does not run `CREATE` or `DROP` statements on this catalog. See [Create and drop tables](#create-and-drop-tables). |
 
 ## `params`
 
@@ -156,36 +156,6 @@ catalogs:
       ducklake_connection_string: "postgres:dbname=ducklake_catalog host=localhost user=postgres password=${secrets:PASSWORD}"
 ```
 
-### Read-write with DDL support
-
-```yaml
-catalogs:
-  - from: ducklake:s3://my-bucket/metadata.ducklake
-    name: my_lakehouse
-    access: read_write_create
-```
-
-```sql
--- Create a new schema
-CREATE SCHEMA my_lakehouse.analytics;
-
--- Create a table
-CREATE TABLE my_lakehouse.analytics.events (
-    id BIGINT,
-    event_type VARCHAR,
-    timestamp TIMESTAMP
-);
-
--- Insert data
-INSERT INTO my_lakehouse.analytics.events VALUES (1, 'click', '2026-03-01T10:00:00');
-
--- Drop a table
-DROP TABLE my_lakehouse.analytics.events;
-
--- Drop an empty schema
-DROP SCHEMA my_lakehouse.analytics;
-```
-
 ## Write Support
 
 This catalog supports writing data to DuckLake tables using SQL [`INSERT INTO`](../../reference/sql/dml#insert) statements when `access` is set to `read_write` or `read_write_create`.
@@ -201,6 +171,29 @@ catalogs:
 INSERT INTO my_lakehouse.main.customers (id, name, email)
 VALUES (1, 'Acme Corp', 'info@acme.com');
 ```
+
+### Create and drop tables
+
+Spice does not run `CREATE SCHEMA`, `CREATE TABLE`, `DROP TABLE`, or `DROP SCHEMA` on a DuckLake catalog. With `access: read_write_create`, such a statement changes nothing and fails:
+
+```text
+This feature is not implemented: Unsupported logical plan: CreateMemoryTable
+```
+
+Create and drop schemas and tables with DuckDB instead. The catalog lists the change at its next refresh, which runs every minute, without a restart:
+
+```sql
+INSTALL ducklake;
+INSTALL postgres;
+ATTACH 'ducklake:postgres:dbname=ducklake_catalog host=localhost user=postgres' AS lake;
+
+CREATE SCHEMA lake.analytics;
+CREATE TABLE lake.analytics.events (id BIGINT, event_type VARCHAR, created_at TIMESTAMP);
+```
+
+Use DuckDB 1.4, the release Spice embeds: Spice v2.4 cannot open a lake that DuckDB 2.0 created.
+
+When the metadata is a local file, another process cannot open it while Spice runs: stop Spice first.
 
 ## Secrets
 

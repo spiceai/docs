@@ -130,7 +130,7 @@ datasets:
 INSERT INTO customer (c_custkey, c_name) VALUES (1, 'Acme Corp');
 ```
 
-`UPDATE` and `DELETE FROM` are not supported. For DDL operations (`CREATE TABLE`, `DROP TABLE`), use the [DuckLake Catalog Connector](../catalogs/ducklake) with `access: read_write_create`.
+`UPDATE` and `DELETE FROM` are not supported. `CREATE TABLE` and `DROP TABLE` are not supported either: [create and drop tables with DuckDB](../catalogs/ducklake#create-and-drop-tables).
 
 ## Examples
 
@@ -211,7 +211,7 @@ datasets:
 - The DuckLake DuckDB extension is downloaded at runtime on first use, requiring network connectivity.
 - The `ducklake_connection_string` parameter is required — unlike the catalog connector, it cannot be omitted.
 - Each dataset creates its own DuckDB connection pool. For querying many tables from the same catalog, consider using the [DuckLake Catalog Connector](../catalogs/ducklake) instead, which shares a single connection pool.
-- Writes are limited to `INSERT INTO`. `UPDATE`, `DELETE FROM`, and DDL (`CREATE TABLE`, `DROP TABLE`) are not supported on the data connector — use the [DuckLake Catalog Connector](../catalogs/ducklake) for schema operations.
+- Writes are limited to `INSERT INTO`. `UPDATE`, `DELETE FROM`, and DDL (`CREATE TABLE`, `DROP TABLE`) are not supported. [Create and drop tables with DuckDB](../catalogs/ducklake#create-and-drop-tables).
 - This connector uses the DuckDB SQL dialect, so the `regexp_match` and `regexp_instr` functions are evaluated in Spice rather than pushed down, and `regexp_count` pushes down only for the call shapes both engines count alike. See [Regular Expression Functions and Federation](./duckdb#regular-expression-functions-and-federation). `AVG` over a decimal column is also evaluated in Spice. See [Decimal Averages](./duckdb#decimal-averages).
 
 :::

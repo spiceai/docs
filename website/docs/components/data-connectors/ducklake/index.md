@@ -177,7 +177,7 @@ INSERT INTO customer (c_custkey, c_name) VALUES (1, 'Acme Corp');
 When `ducklake_connection_string` is a local file, set `access: read_write` on only one dataset of the lake, or write through one [catalog](../../catalogs/ducklake.md) instead. Two connectors that write to the same local metadata file corrupt it. See the [Deployment Guide](./deployment.md#choose-a-metadata-database).
 :::
 
-`UPDATE` and `DELETE FROM` are not supported. For DDL operations (`CREATE TABLE`, `DROP TABLE`), use the [DuckLake Catalog Connector](../../catalogs/ducklake.md) with `access: read_write_create`.
+`UPDATE` and `DELETE FROM` are not supported. `CREATE TABLE` and `DROP TABLE` are not supported either: [create and drop tables with DuckDB](../../catalogs/ducklake.md#create-and-drop-tables).
 
 ## Examples
 
