@@ -54,7 +54,7 @@ A request over a Spice limit waits; it does not fail. A streamed response counts
 
 The limits apply to each model in each runtime. Models and replicas that share a deployment can together exceed its quota. To serve more than 4 chat requests at once without streaming, run more replicas.
 
-A refusal from the endpoint before Spice has started its response reaches the client with the endpoint's status and message, as for [OpenAI models](../openai/deployment.md#retry-behavior), also when a gateway in front of Azure answers with plain text. A refusal after a streamed response has started reaches the client as an error event in the stream.
+A refusal of a `/v1/chat/completions` or `/v1/responses` request, before Spice has started its response, reaches the client with the endpoint's status and message, as for [OpenAI models](../openai/deployment.md#retry-behavior), also when a gateway in front of Azure answers with plain text. A refusal after a streamed response has started reaches the client as an error event in the stream.
 
 When Azure refuses a request with `429`, Spice does not retry `/v1/chat/completions` requests or the `ai` function, and does not pass on Azure's `Retry-After` header. Retry from the client, with a backoff. The SQL decision functions, such as `ai_classify`, [make up to 3 attempts](../../../features/large-language-models/decisions.md) for each row before the query fails.
 
