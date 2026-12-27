@@ -57,7 +57,7 @@ These requests fail with a `400` that names the part to change:
 | --- | --- |
 | An image given as a URL | A base64 data URL, such as `data:image/png;base64,...`. |
 | Audio or files in a user message | Text and images. |
-| Custom tools | Tools of type `function`. |
+| Custom tools, when the model has no `tools` of its own. With `tools: auto`, they are left out with no error. | Tools of type `function`. |
 | Messages with the deprecated role `function` | The role `tool`. |
 
 Other differences:
