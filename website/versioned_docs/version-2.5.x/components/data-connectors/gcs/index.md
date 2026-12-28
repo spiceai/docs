@@ -169,6 +169,8 @@ datasets:
 
 Specify the file format using the `file_format` parameter. More details in [File Formats](../index.md#file-formats).
 
+Refer to [Object Store Data Types](../../../reference/datatypes/object_store.md) for the Arrow type of each column type in a file.
+
 ## Examples
 
 ### Reading a Parquet folder with a service account key file
