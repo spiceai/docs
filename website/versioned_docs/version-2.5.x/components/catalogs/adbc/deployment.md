@@ -59,7 +59,7 @@ Spice uses the credentials it had when the catalog loaded. To rotate them, updat
 
 ### Connections
 
-Each catalog opens up to `connection_pool_size` connections per Spice instance, **5** by default, which its queries and its refresh share. A query uses one connection for each part of it that the database runs, so a join of two catalog tables uses two.
+Each catalog opens up to `connection_pool_size` connections per Spice instance, **5** by default, which its queries and its refresh share. A query uses one connection for each part of it that the database runs, so a join of two catalog tables uses up to two.
 
 When all of them are busy, a query waits up to 30 seconds for one and then fails with `timed out waiting for connection`. Raise `connection_pool_size` if queries fail this way while the database is healthy.
 
