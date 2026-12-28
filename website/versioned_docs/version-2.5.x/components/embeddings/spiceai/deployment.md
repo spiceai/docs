@@ -70,7 +70,7 @@ curl https://spice.internal.example.com:8090/v1/embeddings \
   -d '{"model": "minilm", "input": "hello"}'
 ```
 
-An endpoint that fails after the model has loaded does not change readiness. Queries that need a new embedding fail until it recovers, and an accelerated dataset serves the rows of its last successful refresh. Alert on `embeddings_failures` to detect it.
+An endpoint that fails after the model has loaded does not change readiness. Queries that need a new embedding fail until it recovers, and an accelerated dataset serves the rows of its last successful refresh. Alert on `embeddings_failures` to detect it, and on failed queries if they call `embed()`, which these metrics do not count.
 
 ## Sizing
 
@@ -88,6 +88,8 @@ An endpoint that fails after the model has loaded does not change readiness. Que
 | `embeddings_load_state` | Gauge | Load state: `1` is ready, `3` is error. |
 
 [Task history](../../../reference/task_history.md) records each request as a `text_embed` task, with the error of a failed one. The central runtime records its own metrics and tasks for the same requests.
+
+A request that the SQL `embed()` function makes adds nothing to `embeddings_requests` or `embeddings_failures` in this runtime, and has no `text_embed` task. The query itself is recorded as a `sql_query` task, with its error.
 
 ## Troubleshooting
 
