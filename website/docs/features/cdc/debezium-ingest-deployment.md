@@ -11,6 +11,8 @@ tags:
   - observability
 ---
 
+For a source that Spice reads natively, such as PostgreSQL or MySQL, use its [native CDC](./index.md) instead: it needs none of the steps below.
+
 This guide covers running [Debezium Push Ingest](./debezium-ingest.md) in production with [Debezium Server](https://debezium.io/documentation/reference/stable/operations/debezium-server.html): how many servers to run, the settings that keep it from stopping, authentication, what happens in an outage, and what to monitor.
 
 ## Topology
@@ -36,8 +38,10 @@ debezium.source.table.include.list=public.orders
 debezium.source.offset.storage.file.filename=/var/lib/debezium/offsets.dat
 debezium.source.offset.flush.interval.ms=0
 
-# MySQL, SQL Server, Oracle and Db2: on by default
+# MySQL, SQL Server, Oracle and Db2
 debezium.source.include.schema.changes=false
+debezium.source.schema.history.internal=io.debezium.storage.file.history.FileSchemaHistory
+debezium.source.schema.history.internal.file.filename=/var/lib/debezium/schema-history.dat
 ```
 
 ### Events Without a Row
@@ -47,9 +51,15 @@ The sink also posts events that describe no row, and Spice refuses them with `40
 | Event | Setting |
 | ----- | ------- |
 | Schema changes of MySQL, SQL Server, Oracle, and Db2 | `debezium.source.include.schema.changes=false`. The default is `true`. |
-| Heartbeats | Leave `debezium.source.heartbeat.interval.ms` at `0`, the default. |
+| Heartbeats | Leave `debezium.source.heartbeat.interval.ms` at `0`, the default. For PostgreSQL, see the warning below. |
 | Transaction metadata | Leave `debezium.source.provide.transaction.metadata` at `false`, the default. |
-| Messages from PostgreSQL's `pg_logical_emit_message` | `debezium.source.message.prefix.exclude.list=.*`. By default, every message is sent. Spice skips a message that is in a request with row changes, and refuses a request that has only messages. |
+| Messages from PostgreSQL's `pg_logical_emit_message` | `debezium.source.message.prefix.exclude.list=.*`. By default, every message is sent. As JSON, Spice skips a message that is in a request with row changes, and refuses a request that has only messages. Never send one as Avro: the dataset then refuses every later push with `404 Not Found` until Spice restarts. |
+
+:::warning[PostgreSQL can run out of disk space while the table is idle]
+
+Without heartbeats, Debezium moves its replication slot forward only when the captured table changes. While other tables are written and the captured one is not, the slot keeps their WAL on the primary, even though Debezium Server is running. Watch the size of the WAL each slot retains, and set `max_slot_wal_keep_size`, or write to the captured table on a schedule. A slot that passes `max_slot_wal_keep_size` is lost, and Debezium needs a new snapshot. The [PostgreSQL connector](./postgres-replication.md) does not need Debezium.
+
+:::
 
 ### Versions
 
@@ -62,7 +72,7 @@ The HTTP sink sends each event as text, so use `debezium.format.value=json`. To 
 
 ## Authentication & Secrets
 
-When [`runtime.auth`](../../api/auth/index.md) is configured, a push needs a read-write key:
+Configure [`runtime.auth`](../../api/auth/index.md) with a read-write key before you push from another host. Without it, a Spice instance that listens on an address other than loopback answers every push with `403 Forbidden`. With it:
 
 | Request | Answer |
 | ------- | ------ |
@@ -87,7 +97,7 @@ Spice answers `200 OK` after the change is stored in the acceleration, and Debez
 Debezium Server tries a refused event five times, a second apart, then exits. Allow for this:
 
 - Run it under a supervisor that restarts it, such as a Kubernetes `Deployment` or `systemd` with `Restart=always`.
-- Keep `offsets.dat` on a persistent volume. Without it, Debezium takes a new snapshot at each start, and a row deleted at the source in the meantime stays in Spice.
+- Keep `offsets.dat` and `schema-history.dat` on a persistent volume. For MySQL, SQL Server, Oracle, and Db2, Debezium does not start when it has offsets but no schema history. Without the offsets, Debezium takes a new snapshot at each start, and a row deleted at the source in the meantime stays in Spice.
 - Raise `debezium.sink.http.retries` and `debezium.sink.http.retry.interval.ms` to cover a Spice restart, for example `60` and `2000`.
 - Start Debezium Server after `/v1/ready` returns `200`.
 - Watch the source's log. While Debezium Server is stopped, a PostgreSQL replication slot keeps WAL on the primary, and MySQL can purge binlog files that Debezium has not read yet.
@@ -119,7 +129,7 @@ Debezium Server tries a refused event five times, a second apart, then exits. Al
 | `No CDC ingest listener is registered for dataset` | The dataset is still loading, failed to load, or has another name. | Check `/v1/datasets?status=true` and Spice's log. |
 | `Avro CDC ingest requires a schema` | The request was sent as Avro without a schema. | Send JSON, or see [Avro body](./debezium-ingest.md#avro-body). |
 | `column '…' is declared …, but a change event carries …` | A value does not have the JSON type its column is read from. | Declare the column as the message says. See [Column types and JSON values](./debezium-ingest.md#column-types-and-json-values). |
-| `401 Unauthorized`, `403 Forbidden` | No key, or a read-only key. | See [Authentication & Secrets](#authentication--secrets). |
+| `401 Unauthorized`, `403 Forbidden` | No key, a read-only key, or `runtime.auth` is not configured. | See [Authentication & Secrets](#authentication--secrets). |
 | `413 Payload Too Large` | The request is over the size limit. | See [Sizing](#sizing). |
 | `431 Request Header Fields Too Large` | Debezium Server 3.2 or 3.3. | Use another version. See [Versions](#versions). |
 | Rows deleted at the source remain | Debezium took a new snapshot after losing its offsets. | Stop both, delete the acceleration files and the offsets, then start both again. |

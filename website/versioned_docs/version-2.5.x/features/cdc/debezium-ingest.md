@@ -118,7 +118,7 @@ Example create event:
 }
 ```
 
-The `op` field maps to a row-level change: `c` create, `u` update, `d` delete, `r` snapshot read, `t` truncate. Debezium `m` (message) events are skipped when the request also has row changes. A request that has only message events is refused with `400 Bad Request`.
+The `op` field maps to a row-level change: `c` create, `u` update, `d` delete, `r` snapshot read, `t` truncate. Debezium `m` (message) events are skipped when the request also has row changes. A JSON request that has only message events is refused with `400 Bad Request`, and an Avro message event [stops the dataset](#limitations).
 
 ### Avro body
 
@@ -202,6 +202,7 @@ Prefer a native path when one exists. Use push ingest for Oracle, SQL Server, Db
 ## Limitations
 
 - **Events that change no row are refused.** Schema change, heartbeat, and transaction events, and a request with only message events, get `400 Bad Request`, and Debezium Server stops after five refusals. Turn them off as described in [Events Without a Row](./debezium-ingest-deployment.md#events-without-a-row).
+- **An Avro message event stops the dataset.** An Avro change event with `op: m` gets `400 Bad Request`, and every later push to the dataset gets `404 Not Found` until Spice restarts. Do not send message events as Avro.
 - **A value of the wrong JSON type is stored as `NULL`.** When a change event carries a value whose JSON type does not match the declared column type, such as the string `"75.25"` for a `float64` column, a number for a `utf8` column, or a string for an `int64` column, Spice stores `NULL` in that column. The request still returns `200 OK`, and nothing is logged. It happens with `utf8`, `int64`, and `float64` columns. Declare each column with the type of the JSON value Debezium sends: Debezium sends `DECIMAL` and `NUMERIC` values as strings under `decimal.handling.mode=string`, so declare those columns `utf8`, or set `decimal.handling.mode=double` and declare them `float64`. Tracked in [spiceai/spiceai#17751](https://github.com/spiceai/spiceai/issues/17751).
 - **Changes to several tables are not applied together.** Each request applies changes to one dataset. When a source transaction changes several tables, each table's changes become queryable on their own, so a query that joins those datasets can see part of the transaction. Tracked in [spiceai/spiceai#11786](https://github.com/spiceai/spiceai/issues/11786).
 - **The apply time limit is fixed at 60 seconds.** A request waits at most 60 seconds for room in the dataset's ingest queue and for the apply, then returns `504 Gateway Timeout`. The limit cannot be changed.
