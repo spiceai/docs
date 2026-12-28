@@ -118,7 +118,7 @@ Example create event:
 }
 ```
 
-The `op` field maps to a row-level change: `c` create, `u` update, `d` delete, `r` snapshot read, `t` truncate. Internal Debezium `m` (message) events are skipped.
+The `op` field maps to a row-level change: `c` create, `u` update, `d` delete, `r` snapshot read, `t` truncate. Debezium `m` (message) events are skipped when the request also has row changes. A request that has only message events is refused with `400 Bad Request`.
 
 ### Avro body
 
@@ -170,15 +170,21 @@ Point a [Debezium Server](https://debezium.io/documentation/reference/stable/ope
 ```properties
 debezium.sink.type=http
 debezium.sink.http.url=http://spiced:8090/v1/datasets/orders/cdc
-debezium.sink.http.headers.Content-Type=application/json
+debezium.format.value=json
+debezium.format.value.schemas.enable=false
 
 # Source — any Debezium connector
 debezium.source.connector.class=io.debezium.connector.oracle.OracleConnector
 debezium.source.database.hostname=oracle
 # ... connector-specific settings ...
+
+# Schema change events carry no row change, and Spice refuses them
+debezium.source.include.schema.changes=false
 ```
 
-For Avro payloads, configure the sink's serializer for Avro and either set `cdc_schema_registry_url` on the Spice dataset (Confluent wire format) or provide `cdc_avro_schema`.
+The sink stops after Spice refuses the same event five times, and it cannot send an API key. The [Deployment Guide](./debezium-ingest-deployment.md) lists the events to turn off, and how to authenticate, restart, and monitor it.
+
+Debezium Server's HTTP sink sends text, so it cannot push Avro. For Avro payloads, post from your own program, for example one that uses the Debezium Embedded Engine, and either set `cdc_schema_registry_url` on the Spice dataset (Confluent wire format) or provide `cdc_avro_schema`.
 
 A ready-to-copy example lives in the [`cdc-debezium-ingest`](https://github.com/spiceai/spiceai/tree/trunk/examples/cdc-debezium-ingest) directory of the `spiceai/spiceai` repository.
 
@@ -195,6 +201,7 @@ Prefer a native path when one exists. Use push ingest for Oracle, SQL Server, Db
 
 ## Limitations
 
+- **Events that change no row are refused.** Schema change, heartbeat, and transaction events, and a request with only message events, get `400 Bad Request`, and Debezium Server stops after five refusals. Turn them off as described in [Events Without a Row](./debezium-ingest-deployment.md#events-without-a-row).
 - **A value of the wrong JSON type is stored as `NULL`.** When a change event carries a value whose JSON type does not match the declared column type, such as the string `"75.25"` for a `float64` column, a number for a `utf8` column, or a string for an `int64` column, Spice stores `NULL` in that column. The request still returns `200 OK`, and nothing is logged. It happens with `utf8`, `int64`, and `float64` columns. Declare each column with the type of the JSON value Debezium sends: Debezium sends `DECIMAL` and `NUMERIC` values as strings under `decimal.handling.mode=string`, so declare those columns `utf8`, or set `decimal.handling.mode=double` and declare them `float64`. Tracked in [spiceai/spiceai#17751](https://github.com/spiceai/spiceai/issues/17751).
 - **Changes to several tables are not applied together.** Each request applies changes to one dataset. When a source transaction changes several tables, each table's changes become queryable on their own, so a query that joins those datasets can see part of the transaction. Tracked in [spiceai/spiceai#11786](https://github.com/spiceai/spiceai/issues/11786).
 - **The apply time limit is fixed at 60 seconds.** A request waits at most 60 seconds for room in the dataset's ingest queue and for the apply, then returns `504 Gateway Timeout`. The limit cannot be changed.
