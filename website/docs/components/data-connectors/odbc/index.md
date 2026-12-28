@@ -162,7 +162,11 @@ For a SQLite database, two types differ from the table, because a SQLite column 
 
 In v2.5.0-rc.1 and earlier, unsigned `SQL_SMALLINT`, `SQL_INTEGER`, and `SQL_BIGINT` columns, `SQL_FLOAT` with a precision of 24 or less, `SQL_BINARY`, and the SQLite types above were read into types that cannot hold every value, so some values were wrong or failed the query. For example, a PostgreSQL `double precision` was read as `Float32`, and `4294967295` in a MariaDB `INT UNSIGNED` as `-1`.
 
-An [acceleration](../../../features/data-acceleration/index.md) that an earlier version stored on disk with `mode: file` keeps the old types and the wrong values after the upgrade. With the default [`on_schema_change: block`](../../../reference/spicepod/datasets.md#on_schema_change), a refresh does not correct them. For each dataset with an affected column, set [`mode: file_update`](../../../reference/spicepod/datasets.md#accelerationmode) and leave `on_schema_change` unset. At the next start, Spice drops the stored rows and loads the dataset again with the new types:
+An [acceleration](../../../features/data-acceleration/index.md) that an earlier version stored on disk with `mode: file` keeps the old types and the wrong values after the upgrade. With the default [`on_schema_change: block`](../../../reference/spicepod/datasets.md#on_schema_change), a refresh does not correct them.
+
+The correction below drops every stored row and loads the dataset from the database again. Rows that the database no longer holds, or that `refresh_sql` or `refresh_data_window` leaves out, are lost. Use it only when a new load returns every row to keep. Otherwise, such as for a `refresh_mode: append` dataset that keeps rows deleted from the database, export those rows and back up the acceleration first. To check, see [whether an acceleration can be rebuilt](../../data-accelerators/cayenne/migration.md#step-1-check-whether-the-acceleration-can-be-rebuilt).
+
+For each dataset with an affected column, set [`mode: file_update`](../../../reference/spicepod/datasets.md#accelerationmode) and leave `on_schema_change` unset. The rebuild happens at the next start:
 
 ```yaml
 datasets:
