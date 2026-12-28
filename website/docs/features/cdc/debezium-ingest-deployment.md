@@ -100,6 +100,7 @@ Debezium Server tries a refused event five times, a second apart, then exits. Al
 - Keep `offsets.dat` and `schema-history.dat` on a persistent volume. For MySQL, SQL Server, Oracle, and Db2, Debezium does not start when it has offsets but no schema history. Without the offsets, Debezium takes a new snapshot at each start, and a row deleted at the source in the meantime stays in Spice.
 - Raise `debezium.sink.http.retries` and `debezium.sink.http.retry.interval.ms` to cover a Spice restart, for example `60` and `2000`.
 - Start Debezium Server after `/v1/ready` returns `200`.
+- Alert when pushes keep getting `404 Not Found` while `/v1/ready` returns `200`. The dataset has stopped taking changes, and only a restart of Spice resumes it. See [Limitations](./debezium-ingest.md#limitations).
 - Watch the source's log. While Debezium Server is stopped, a PostgreSQL replication slot keeps WAL on the primary, and MySQL can purge binlog files that Debezium has not read yet.
 
 ## Sizing
@@ -127,6 +128,7 @@ Debezium Server tries a refused event five times, a second apart, then exits. Al
 | ``Failed to parse Debezium JSON: missing field `op` `` | A schema change, heartbeat, or transaction event. | Turn it off. See [Events Without a Row](#events-without-a-row). |
 | `Empty CDC ingest body` | The request has no row change. Usually a PostgreSQL message event. | Exclude message events. See [Events Without a Row](#events-without-a-row). |
 | `No CDC ingest listener is registered for dataset` | The dataset is still loading, failed to load, or has another name. | Check `/v1/datasets?status=true` and Spice's log. |
+| `CDC change was dropped before apply commit`, then `404 Not Found` for every push | An event without its primary key, or an Avro message event, stopped the dataset. Spice's log names the cause. | Restart Spice, and correct the event or the dataset's `primary_key` before you push again. See [Limitations](./debezium-ingest.md#limitations). |
 | `Avro CDC ingest requires a schema` | The request was sent as Avro without a schema. | Send JSON, or see [Avro body](./debezium-ingest.md#avro-body). |
 | `column '…' is declared …, but a change event carries …` | A value does not have the JSON type its column is read from. | Declare the column as the message says. See [Column types and JSON values](./debezium-ingest.md#column-types-and-json-values). |
 | `401 Unauthorized`, `403 Forbidden` | No key, a read-only key, or `runtime.auth` is not configured. | See [Authentication & Secrets](#authentication--secrets). |
