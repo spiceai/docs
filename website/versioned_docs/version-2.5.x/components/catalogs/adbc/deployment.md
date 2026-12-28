@@ -79,6 +79,8 @@ Each instance reads the catalog again 60 seconds after the previous refresh fini
 - one for each schema that `include` can match, to list its tables, and
 - one for each selected table, to read its columns, up to 10 at a time within the pool.
 
+With the `bigquery` driver, each selected table also costs three `INFORMATION_SCHEMA` queries, for its descriptions, partitioning and clustering. Tables in hidden datasets, whose names start with `_`, do not. A catalog of 100 tables therefore runs 300 queries per refresh on each instance.
+
 What a call costs depends on the driver. On a database that bills or limits metadata requests, set `include` to the schemas you query.
 
 ## Outages and Recovery
@@ -86,9 +88,10 @@ What a call costs depends on the driver. On a database that bills or limits meta
 | Situation | What Spice does |
 | --- | --- |
 | The database is unreachable at startup | Retries until the catalog loads. Each failed attempt logs an error. `/v1/ready` returns `503` until the catalog loads, and `catalog_load_state` stays at `0` (Initializing). |
-| The database refuses connections after the catalog loaded | The catalog keeps the tables it knows. A query on them fails with the driver's error. Each refresh logs an error that starts with `Failed to refresh catalog`. |
+| The database refuses connections after the catalog loaded | The catalog keeps the tables it knows, because it cannot list new ones. A query on them fails with the driver's error. Each refresh logs an error that starts with `Failed to refresh catalog`. |
+| The database lists a table at a refresh, but its columns cannot be read | The table leaves the catalog, and queries on it fail with `not found`, until a later refresh can read it. The refresh counts as successful, so the only sign is a warning for each table: `Failed to create table provider for ADBC table, skipping`, with the table in its `table` field. This can happen when the database goes away in the middle of a refresh. |
 | The database stops answering, but its connections stay open | Queries that already have a connection wait until the database answers. The others fail after 30 seconds. |
-| The database comes back | Queries work again without restarting Spice, once the driver reconnects. With the Flight SQL driver this took about 10 seconds. Schema changes made during the outage appear at the next refresh. |
+| The database comes back | Queries work again without restarting Spice, once the driver reconnects. With the Flight SQL driver this took about 10 seconds. Schema changes made during the outage, and tables that a refresh left out, appear at the next refresh. |
 
 `/v1/ready` reports that the catalog has loaded, not that the database can be queried now: it still returns `200` while every query on a loaded catalog fails. Detect an outage from query failures and the refresh error.
 
@@ -102,6 +105,7 @@ Before production, stop and start the database, or the network path to it, under
 | `query_failures` | Metrics endpoint | The rate rises. |
 | `query_duration_ms` | Metrics endpoint | The slowest queries come close to 30 seconds, a sign that they are waiting for a connection. |
 | `Failed to refresh catalog '<name>'` | Spice logs, level `ERROR` | It repeats for more than one refresh. |
+| `Failed to create table provider for ADBC table, skipping` | Spice logs, level `WARN` | It names a table you query. |
 
 Queries are recorded as `sql_query` in [task history](../../../reference/task_history.md). Catalog refreshes are not recorded there.
 
