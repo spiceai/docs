@@ -819,7 +819,7 @@ runtime:
 
 With `s3_auth: key` and either key missing, the scheduler state store fails to initialize with an error instead of using credentials from the environment. To use environment credentials, set `s3_auth: iam_role` or omit `s3_auth`.
 
-A `gs://` state location takes the [GCS data connector](../../components/data-connectors/gcs.md#authentication-parameters) parameters (`gcs_service_account_path`, `gcs_service_account_key`, `gcs_application_default_credentials`, or `gcs_skip_signature`) instead. See [State location parameters](../../reference/spicepod/runtime.md#state-location-parameters).
+A `gs://` state location takes the [GCS data connector](../../components/data-connectors/gcs/index.md#authentication-parameters) parameters (`gcs_service_account_path`, `gcs_service_account_key`, `gcs_application_default_credentials`, or `gcs_skip_signature`) instead. See [State location parameters](../../reference/spicepod/runtime.md#state-location-parameters).
 
 ### Starting an HA Cluster
 

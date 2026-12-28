@@ -9,9 +9,11 @@ tags:
 
 The GCS Data Connector enables federated SQL queries on files stored in Google Cloud Storage. Both `gcs://` and `gs://` URI schemes are accepted.
 
+For production use, see the [Deployment Guide](./deployment.md).
+
 When a folder path is provided, all the contained files will be loaded.
 
-File formats are specified using the `file_format` parameter, as described in [File Formats](./#file-formats).
+File formats are specified using the `file_format` parameter, as described in [File Formats](../index.md#file-formats).
 
 ```yaml
 datasets:
@@ -59,7 +61,7 @@ SELECT COUNT(*) FROM cool_dataset;
 +----------+
 ```
 
-The dataset name cannot be a [reserved keyword](../../reference/spicepod/keywords).
+The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords.md).
 
 ### `params`
 
@@ -67,7 +69,7 @@ The dataset name cannot be a [reserved keyword](../../reference/spicepod/keyword
 
 | Parameter name              | Description                                                                                                                                                              |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `file_format`               | Specifies the data format. Required if it cannot be inferred from the object URI. Options: `parquet`, `orc`, `csv`, `json`. Refer to [File Formats](./#file-formats) for details. |
+| `file_format`               | Specifies the data format. Required if it cannot be inferred from the object URI. Options: `parquet`, `orc`, `csv`, `json`. Refer to [File Formats](../index.md#file-formats) for details. |
 | `allow_http`                | Allow insecure HTTP connections. Defaults to `false`.                                                                                                                    |
 | `client_timeout`            | Optional. Timeout for GCS client operations.                                                                                                                             |
 | `hive_partitioning_enabled` | Enable partitioning using hive-style partitioning from the folder structure. Defaults to `false`.                                                                        |
@@ -133,7 +135,7 @@ datasets:
       file_format: parquet
 ```
 
-The value should be the full JSON key as a single string, ideally provided through a [supported secret store](../secret-stores).
+The value should be the full JSON key as a single string, ideally provided through a [supported secret store](../../secret-stores/index.md).
 
 ### Application Default Credentials (ADC)
 
@@ -165,7 +167,9 @@ datasets:
 
 ## Supported file formats
 
-Specify the file format using the `file_format` parameter. More details in [File Formats](./#file-formats).
+Specify the file format using the `file_format` parameter. More details in [File Formats](../index.md#file-formats).
+
+Refer to [Object Store Data Types](../../../reference/datatypes/object_store.md) for the Arrow type of each column type in a file.
 
 ## Examples
 
@@ -218,12 +222,14 @@ datasets:
 
 - **Read-only.** Spice reads objects from GCS. It never writes, overwrites, or deletes objects in the bucket.
 - **No `refresh_mode: changes`.** GCS datasets have no change feed. An accelerated dataset picks up new or changed objects only when it refreshes, by listing the bucket path again.
-- **Objects replaced during a read.** Spice does not pin a read to one object generation. When an object is overwritten while a query or a refresh is reading it, the result can mix data from the old and the new object. Write changed data under a new object name instead of overwriting an object in place.
+- **Objects replaced during a read.** Spice does not pin a read to one object generation. When an object is overwritten while a query or a refresh is reading it, the result can mix data from the old and the new object. No error is returned, and an accelerated dataset keeps the mixed rows until a refresh with `refresh_mode: full` replaces them. Write changed data under a new object name instead of overwriting an object in place.
 - **Unchanged single files are downloaded again.** An accelerated dataset whose `from` is a single object downloads the whole object on every refresh, even when it has not changed. The S3 connector's `refresh_skip` has no GCS equivalent.
 - **No authentication parameter does not mean anonymous access.** When none of the [authentication parameters](#authentication-parameters) is set, Spice still looks for credentials: the `GOOGLE_SERVICE_ACCOUNT`, `GOOGLE_SERVICE_ACCOUNT_KEY`, and `GOOGLE_APPLICATION_CREDENTIALS` environment variables, then the `gcloud` application default credentials file, then the Compute Engine metadata server. Outside Google Cloud with none of these, requests fail. To read a public bucket, set `gcs_skip_signature: true`.
+- **A service account in the environment can conflict with the dataset's own.** See [Known Limitations](./deployment.md#known-limitations).
+- **No Workload Identity Federation outside Google Cloud.** A credentials file of type `external_account` is not read.
 
 ## Secrets
 
-Spice integrates with multiple [secret stores](../secret-stores) to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores).
+Spice integrates with multiple [secret stores](../../secret-stores/index.md) to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md).
 
 `gcs_service_account_path` and `gcs_service_account_key` are marked as secrets and can be supplied through any supported secret store using the `${secrets:KEY}` replacement syntax.
