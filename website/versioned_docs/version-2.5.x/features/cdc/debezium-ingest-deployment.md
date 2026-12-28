@@ -6,7 +6,7 @@ sidebar_position: 8
 pagination_prev: null
 pagination_next: null
 tags:
-  - cdc
+  - deployment
   - debezium
   - observability
 ---
@@ -24,7 +24,7 @@ A pushed change is applied only by the Spice instance that receives it. When sev
 - Run a separate Debezium Server for each instance, with its own offsets and, for PostgreSQL, its own replication slot.
 - Post to each instance's own address. Behind a load balancer, each instance receives only some of the changes, and their answers differ without an error.
 
-Use `mode: file` for the acceleration, on storage that survives a restart. Debezium does not send its snapshot again once its offsets are stored, so rows lost with `mode: memory` do not come back until you delete the offsets and let Debezium take a new snapshot.
+Use `mode: file` for the acceleration, on storage that survives a restart. Debezium does not send its snapshot again once its offsets are stored, so rows lost with `mode: memory` do not come back until you [reset the dataset](#resetting-a-dataset).
 
 ## Debezium Server Settings
 
@@ -38,11 +38,16 @@ debezium.source.table.include.list=public.orders
 debezium.source.offset.storage.file.filename=/var/lib/debezium/offsets.dat
 debezium.source.offset.flush.interval.ms=0
 
+# Send TRUNCATE, which Debezium skips by default
+debezium.source.skipped.operations=none
+
 # MySQL, SQL Server, Oracle and Db2
 debezium.source.include.schema.changes=false
 debezium.source.schema.history.internal=io.debezium.storage.file.history.FileSchemaHistory
 debezium.source.schema.history.internal.file.filename=/var/lib/debezium/schema-history.dat
 ```
+
+With `debezium.source.skipped.operations` unset, Debezium does not send a `TRUNCATE`, and the rows it removed at the source stay in Spice.
 
 ### Events Without a Row
 
@@ -103,6 +108,24 @@ Debezium Server tries a refused event five times, a second apart, then exits. Al
 - Alert when pushes keep getting `404 Not Found` while `/v1/ready` returns `200`. The dataset has stopped taking changes, and only a restart of Spice resumes it. See [Limitations](./debezium-ingest.md#limitations).
 - Watch the source's log. While Debezium Server is stopped, a PostgreSQL replication slot keeps WAL on the primary, and MySQL can purge binlog files that Debezium has not read yet.
 
+### Resetting a Dataset
+
+To load one dataset again from the source:
+
+1. Stop the Debezium Server that posts to it.
+2. Clear the dataset by pushing a truncate event. The event must get `200 OK`:
+
+   ```bash
+   curl -X POST http://spice-0.internal:8090/v1/datasets/orders/cdc \
+     -H "Content-Type: application/json" -H "X-API-Key: $SPICE_WRITER_KEY" \
+     -d '{"op": "t", "source": {}}'
+   ```
+
+3. Delete that Debezium Server's offsets and schema history. For PostgreSQL, drop its replication slot too.
+4. Start Debezium Server. It takes a new snapshot.
+
+Queries return no rows, then part of them, until the snapshot is complete. Do not delete acceleration files to reset a dataset: datasets share a catalog there, so this can remove or damage the others.
+
 ## Sizing
 
 - **Requests.** Debezium Server waits for the answer to each request before it sends the next, so the time of one request limits the rate. Keep it close to Spice on the network.
@@ -133,6 +156,6 @@ Debezium Server tries a refused event five times, a second apart, then exits. Al
 | `401 Unauthorized`, `403 Forbidden` | No key, a read-only key, or `runtime.auth` is not configured. | See [Authentication & Secrets](#authentication--secrets). |
 | `413 Payload Too Large` | The request is over the size limit. | See [Sizing](#sizing). |
 | `431 Request Header Fields Too Large` | Debezium Server 3.2 or 3.3. | Use another version. See [Versions](#versions). |
-| Rows deleted at the source remain | Debezium took a new snapshot after losing its offsets. | Stop both, delete the acceleration files and the offsets, then start both again. |
+| Rows deleted at the source remain | Debezium took a new snapshot after losing its offsets, or skipped a `TRUNCATE`. | [Reset the dataset](#resetting-a-dataset). |
 
 For other limits, see [Limitations](./debezium-ingest.md#limitations).
