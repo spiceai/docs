@@ -181,7 +181,7 @@ datasets:
       refresh_mode: full
 ```
 
-After the load, check the new types with `arrow_typeof`. Then restore `mode: file` and the previous `refresh_mode` and `on_schema_change`, and restart. With `mode: file_update` left on, a later type change in the database drops the stored rows again.
+After the load, check the new types with `arrow_typeof`. A timestamp column that is still in microseconds is in a table created before v2.2.0, which must be [recreated in an empty directory](../../data-accelerators/cayenne/index.md#automatically-converted-types) instead. Then restore `mode: file` and the previous `refresh_mode` and `on_schema_change`, and restart. With `mode: file_update` left on, a later type change in the database drops the stored rows again.
 
 :::
 
