@@ -124,7 +124,7 @@ Unity Catalog operations emit the following [task history](../../../reference/ta
 - **VIEW and STREAMING_TABLE are skipped**: Only queryable table types are exposed.
 - **Tables outside object storage are skipped**: A table whose storage location is not an `s3`, `s3a`, `abfss`, `abfs`, `az`, `azure`, `wasbs`, `wasb`, or `gs` URL, such as a `file://` URL or a bare path, is not registered, and a warning names the table and its scheme. See [Limitations](./index.md#limitations).
 - **Refresh cadence is fixed**: The 60-second wait between refresh passes is not user-configurable, and because it is a wait *between* passes, the effective interval is 60 seconds plus the duration of a pass.
-- **No refresh for U2M Databricks catalogs**: A [Databricks catalog](../databricks.md) that loads when a user signs in with U2M OAuth does not run the refresh pass, so its tables and schemas stay as they were when it loaded ([spiceai/spiceai#16446](https://github.com/spiceai/spiceai/pull/16446)).
+- **No refresh for U2M Databricks catalogs**: A [Databricks catalog](../databricks/index.md) that loads when a user signs in with U2M OAuth does not run the refresh pass, so its tables and schemas stay as they were when it loaded ([spiceai/spiceai#16446](https://github.com/spiceai/spiceai/pull/16446)).
 - **No UC write-back**: The connector is read-only; writes to UC are not supported through Spice.
 - **HTTP retry/concurrency parameters not exposed**: The resilient-HTTP defaults (3 retries, fibonacci backoff, concurrency 5) are not currently user-tunable on the UC connector.
 - **Graceful degradation on permission-endpoint failures**: If UC effective-permissions is unreachable, Spice proceeds; authorization errors surface at query time rather than discovery time.
