@@ -40,7 +40,7 @@ embeddings:
 - **Set `endpoint` and `azure_api_version`.** Neither has a default, and requests fail without them.
 - **Leave out line breaks** at the end of the key, and the slash at the end of `endpoint`. See [Limitations](./index.md#limitations).
 
-Allow outbound HTTPS to the host in `endpoint` from every runtime that serves the model. With an Entra identity, also allow the [authority of the Azure cloud](../../models/azure/index.md#workload-identity-federation).
+Open outbound HTTPS to the host in `endpoint` from every runtime that serves the model. With an Entra identity, also open it to the [authority of the Azure cloud](../../models/azure/index.md#workload-identity-federation).
 
 ## Choosing a Model
 
@@ -61,7 +61,7 @@ Spice counts requests, not tokens. When it embeds a column, one request holds up
 
 :::warning[A refresh larger than the quota may never finish]
 
-Azure can also send the code `RateLimitReached` or `too_many_requests` with HTTP `429`. Spice does not retry a request refused with one of these. A query that calls `embed()` or searches fails with Azure's message. A refresh fails and starts again from its first row, so a dataset that needs more tokens than the quota allows in one attempt does not load, and each attempt uses the quota again. The log repeats `Failed to load data for dataset … (code: RateLimitReached)`. Raise the deployment's quota so that one refresh fits.
+Azure can also send the code `RateLimitReached` or `too_many_requests` with HTTP `429`. Spice does not retry a request refused with one of these. A query that calls `embed()` or searches fails with Azure's message. A refresh fails and starts again from its first row, so a dataset that needs more tokens than the quota in one attempt does not load, and each attempt uses the quota again. The log repeats `Failed to load data for dataset … (code: RateLimitReached)`. Raise the deployment's quota so that one refresh fits.
 
 :::
 
