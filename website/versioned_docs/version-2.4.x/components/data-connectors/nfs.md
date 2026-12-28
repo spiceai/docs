@@ -16,6 +16,17 @@ The NFS Data Connector is available in the Spice [Enterprise edition](https://do
 The NFS Data Connector is available on Linux and macOS. It is not supported on Windows.
 :::
 
+:::warning[NFS datasets do not load yet]
+An `nfs://` dataset written as this page describes does not load in this version, whether its path names an export, a directory below one, or a file. Spice mounts the whole path as the export and then looks for the same path again inside that mount. The dataset reports an error such as:
+
+```text
+Cannot connect to the dataset data (nfs). Object Store error: Generic NFS error: NFS operation failed: opendir call failed with "NFS: Lookup of /exports/data failed with NFS3ERR_NOENT(-2)"
+Cannot connect to the dataset data (nfs). Object Store error: Generic NFS error: NFS operation failed: Socket failed with POLLHUP
+```
+
+Until this is fixed, mount the export with the operating system and read it with the [File Data Connector](./file/index.md), for example `from: file:///mnt/data/` for an export mounted at `/mnt/data`. The rest of this page describes the intended behavior.
+:::
+
 ## Quickstart
 
 Connect to an NFS export and query Parquet files:
