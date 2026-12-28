@@ -67,7 +67,11 @@ Plan for `connection_pool_size` × catalogs × Spice instances, and in a rolling
 
 ### Slow Queries
 
-Spice sets no time limit on a query that the database is running. Five queries that the database does not answer hold every connection of a default pool, and then queries on the catalog's other tables, and its refresh, fail after 30 seconds. To limit this, set a statement timeout for the account in the database, if it has one, and put tables with long queries in a catalog of their own.
+By default, Spice sets no time limit on a query that the database is running. Five queries that the database does not answer hold every connection of a default pool, and then queries on the catalog's other tables, and its refresh, fail after 30 seconds. To limit this:
+
+- Set a statement timeout for the account in the database, if it has one.
+- Put tables with long queries in a catalog of their own. Each catalog has its own connections.
+- Set [`runtime.query.timeout`](../../../reference/spicepod/runtime.md). It ends a query that is waiting for a connection, and cancels one that is returning rows. Do not rely on it for a database that has stopped answering: before a query starts, Spice asks the driver for the columns of its result, and that step cannot be cancelled. With the Flight SQL driver and a frozen database, queries held their connections long past a timeout of 5 seconds.
 
 To send fewer queries to the database, [accelerate](../../../features/data-acceleration/index.md) the tables that are queried most.
 
@@ -90,7 +94,7 @@ What a call costs depends on the driver. On a database that bills or limits meta
 | The database is unreachable at startup | Retries until the catalog loads. Each failed attempt logs an error, sets `catalog_load_state` to `3` (Error) and adds one to `catalog_load_errors`. `/v1/ready` returns `503` until the catalog loads. |
 | The database refuses connections after the catalog loaded | The catalog keeps the tables it knows, because it cannot list new ones. A query on them fails with the driver's error. Each refresh logs an error that starts with `Failed to refresh catalog`. |
 | The database lists a table at a refresh, but its columns cannot be read | The table leaves the catalog, and queries on it fail with `not found`, until a later refresh can read it. The refresh counts as successful, so the only sign is a warning for each table: `ADBC catalog '<name>' failed to load table '<schema>.<table>'`. This can happen when the database goes away in the middle of a refresh. |
-| The database stops answering, but its connections stay open | Queries that already have a connection wait until the database answers. The others fail after 30 seconds. |
+| The database stops answering, but its connections stay open | Queries that already have a connection wait until the database answers, even past `runtime.query.timeout`. The others fail after 30 seconds, or sooner with that timeout. |
 | The database comes back | Queries work again without restarting Spice, once the driver reconnects. With the Flight SQL driver this took about 10 seconds. Schema changes made during the outage, and tables that a refresh left out, appear at the next refresh. |
 
 `/v1/ready` reports that the catalog has loaded, not that the database can be queried now: it still returns `200` while every query on a loaded catalog fails. Detect an outage from query failures and the refresh error.
