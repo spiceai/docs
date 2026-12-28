@@ -1,6 +1,6 @@
 ---
-title: 'Databricks Model Provider'
-description: 'Instructions for using Databricks Mosaic AI Models'
+title: 'Databricks Embedding Models'
+description: 'Use embedding models served by Databricks Mosaic AI Model Serving in Spice.'
 sidebar_label: 'Databricks'
 sidebar_position: 8
 ---
@@ -12,7 +12,7 @@ To use an embedding model deployed to [Databricks Mosaic AI Model Serving](https
 | Parameter                  | Description                                                                                                                                                                                   |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `databricks_endpoint`      | The Databricks workspace endpoint, e.g., `dbc-a12cd3e4-56f7.cloud.databricks.com`.                                                                                                            |
-| `databricks_token`         | The Databricks API token to authenticate with the Databricks Models API. Use the [secret replacement syntax](../secret-stores) to reference a secret, e.g., `${secrets:my_databricks_token}`. |
+| `databricks_token`         | The Databricks API token to authenticate with the Databricks Models API. Use the [secret replacement syntax](../../secret-stores/index.md) to reference a secret, e.g., `${secrets:my_databricks_token}`. |
 | `databricks_client_id`     | The Databricks Service Principal Client ID. Can't be used with `databricks_token`. Required for workload identity federation.                                                                                                            |
 | `databricks_client_secret` | The Databricks Service Principal Client Secret. Can't be used with `databricks_token`.                                                                                                        |
 | `databricks_oidc_token_filepath` | A file that holds the workload's identity token, read again for every exchange, such as a Kubernetes projected service account token. With `databricks_client_id`, the embedding model authenticates with workload identity federation. Can't be used with `databricks_token_audience`. |
@@ -53,7 +53,7 @@ embeddings:
 
 The embedding model can authenticate as a service principal with the identity token its platform gives it, so no Databricks token or client secret is stored. Set `databricks_client_id` to the service principal's application ID, and set either `databricks_oidc_token_filepath` or, in a GitHub Actions job, `databricks_token_audience`.
 
-The service principal must be granted the "Can Query" permission for model serving. See [workload identity federation](../data-connectors/databricks#workload-identity-federation) for the federation policy the service principal needs and how Spice renews the token.
+The service principal must be granted the "Can Query" permission for model serving. See [workload identity federation](../../data-connectors/databricks/index.md#workload-identity-federation) for the federation policy the service principal needs and how Spice renews the token.
 
 ```yaml
 embeddings:
@@ -64,6 +64,14 @@ embeddings:
       databricks_client_id: ${secrets:DATABRICKS_CLIENT_ID}
       databricks_oidc_token_filepath: /var/run/secrets/tokens/databricks
 ```
+
+## Limitations
+
+- **At most 150 texts in a request.** Databricks refuses a request with more than 150 texts for the embedding models it hosts, with `Input embeddings size is too large, exceeding 150 limit`. Spice embeds a dataset one batch of rows at a time, and sends all of a batch's texts in one request. A batch holds up to 8,192 rows by default, and [chunking](../../../features/search/index.md) turns one row into several texts. When a batch has more than 150 texts, the dataset does not load. No parameter of the embedding model splits the request.
+- **Refused requests are not retried.** When Databricks answers `429 Too Many Requests` or `503`, the query or refresh that sent the request fails. A refresh then starts again from its first row.
+- **Errors from Databricks are quoted inside a decoding error.** The log says `failed to deserialize api response`, followed by the response. The reason is the `message` in it.
+
+For production use, see the [Deployment Guide](./deployment.md).
 
 ### Additional Information
 

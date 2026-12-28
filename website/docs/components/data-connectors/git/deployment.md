@@ -95,7 +95,7 @@ A `git_token` or `git_password` that an HTTP(S) server rejects with a `401` is s
   - An in-memory acceleration that includes `content` holds the text of every file.
 
   In these cases, narrow `include` to the files you query, and keep `max_files` and `max_file_bytes` near what the repository needs. With the defaults, one dataset returns at most 5,000 files of up to 512 KiB each, about 2.5 GiB of text.
-- **CPU and scan time**: a query that reads `created_at` or `updated_at` walks the reference's commit history once for each returned file. Such a scan of many files in a repository with a long history takes much longer than the fetch. Acceleration keeps that cost off the query path.
+- **CPU and scan time**: a query that reads `created_at` or `updated_at` walks the reference's commit history once for each file it reads. A filter on `path`, `name`, or another [file property](./index.md#performance) lowers that number, except with `enable_lfs: true`. Such a scan of many files in a repository with a long history takes much longer than the fetch. Acceleration keeps that cost off the query path.
 - **Row limit**: `max_files` stops the tree walk silently. If a dataset should return every matching file, check that its row count is below `max_files`.
 
 ## Observability

@@ -140,12 +140,15 @@ The connector exposes the following [component metric](../../features/observabil
 
 Every scan opens the cached repository, fetches the latest branches and tags from the remote, and walks the commit's tree. New commits are read only through a reference that the fetch updates; see [`from`](#from). Without [acceleration](../../features/data-acceleration/), each query repeats that network fetch. Enable acceleration so queries read the accelerated copy and the repository is fetched only on refresh.
 
-Computing `created_at` and `updated_at` walks the reference's commit history once for each returned file, so scans of repositories with long histories or many files take longer. Narrow the results with `include` and `max_files` to reduce scan time.
+A query that filters on `name`, `path`, `size`, `sha`, `mode`, `tree_sha`, `commit_sha`, or `version` reads the content and history of only the files the filter selects, when the filter compares these columns with constants through comparison operators, `LIKE`, `IN`, or `BETWEEN`, alone or combined with `AND`, `OR`, and `NOT`. For example, `WHERE path LIKE 'docs/%'` on a dataset with `fetch_content: true` reads the text of the files under `docs/` and no others. Filters on `content`, `created_at`, and `updated_at` are applied after the files are read.
+
+Computing `created_at` and `updated_at` walks the reference's commit history once for each file the scan reads, so scans of repositories with long histories or many files take longer. Narrow the results with `include`, `max_files`, or a filter to reduce scan time.
 
 :::warning[Limitations]
 
 - `max_files` stops the tree walk once that many files have matched, so later files are not returned. No error is raised when the limit is reached.
-- Filters on `path`, `name`, `sha`, and `version` are applied after the tree walk; they do not reduce the files the connector reads. Use `include` to limit the walk.
+- A filter does not raise `max_files`. The limit counts the files that match `include`, whether or not the query's filter selects them, so a query for a file beyond the limit returns no row. Use `include` to choose which files count.
+- With `enable_lfs: true`, a filter does not reduce the files the connector reads. Use `include`.
 - A Git file name does not have to be valid UTF-8. In `name` and `path`, each invalid byte sequence is replaced with `�` (U+FFFD), so two such files can show the same path. Use `sha` to tell their contents apart.
 - The first clone downloads the full repository history into `cache_path`. Datasets that use the same repository URL and `cache_path` share one clone. A dataset whose `cache_path` holds a clone of another repository fails to load.
 

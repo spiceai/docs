@@ -59,7 +59,7 @@ A value longer than its limit fails the query with `too large to be written into
 
 - When the database refuses connections, a query fails at once with the driver's error. The connector does not retry it. A failed acceleration refresh is [retried](../../../reference/spicepod/datasets.md#accelerationrefresh_retry_enabled). When the database is back, the next query works without a restart.
 - When the database ends a connection during a query, that query fails with an error that contains `SQLFreeHandle failed`. Spice and other datasets keep running.
-- When the database accepts connections but does not answer, for example because its host is frozen, each query on it holds one of the threads that run every query. When enough of them wait, queries on other datasets stop too, until the database answers or the driver gives up, and `/health` can time out. Set a connection timeout in the driver, and accelerate the tables that other work depends on.
+- When the database accepts connections but does not answer, for example because its host is frozen, each query on it waits until the database answers or the driver gives up. Queries on other datasets keep running, but each waiting query counts toward [`max_concurrent_queries`](#connections), so when waiting queries reach that limit, new queries wait too. Set a connection timeout in the driver, and accelerate the tables that other work depends on. In v2.5.0-rc.1 and earlier, the waiting queries held the threads that run every query, so they could stop queries on other datasets below that limit, and `/health` could time out.
 - A dataset that cannot connect while Spice starts is retried in the background, with a warning in the log for each attempt.
 
 ## Observability

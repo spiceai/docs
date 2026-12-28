@@ -140,19 +140,50 @@ The ODBC driver reports a type for each column, and Spice maps that type to an A
 | ODBC type reported by the driver                            | Arrow type                                                                        |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `SQL_TINYINT`                                               | `Int8`, or `UInt8` when the column is unsigned                                    |
-| `SQL_SMALLINT`                                              | `Int16`                                                                           |
-| `SQL_INTEGER`                                               | `Int32`                                                                           |
-| `SQL_BIGINT`                                                | `Int64`                                                                           |
-| `SQL_REAL`, and `SQL_FLOAT` with a precision of 24 or less  | `Float32`                                                                         |
-| `SQL_DOUBLE`, and `SQL_FLOAT` with a precision over 24      | `Float64`                                                                         |
+| `SQL_SMALLINT`                                              | `Int16`, or `Int32` when the column is unsigned                                   |
+| `SQL_INTEGER`                                               | `Int32`, or `Int64` when the column is unsigned                                   |
+| `SQL_BIGINT`                                                | `Int64`, or `Decimal128(20, 0)` when the column is unsigned                       |
+| `SQL_REAL`                                                  | `Float32`                                                                         |
+| `SQL_FLOAT`, `SQL_DOUBLE`                                   | `Float64`                                                                         |
 | `SQL_DECIMAL`, `SQL_NUMERIC`                                | `Decimal128(precision, scale)`, or `Utf8` when the precision is over 38           |
 | `SQL_BIT`                                                   | `Boolean`                                                                         |
 | `SQL_TYPE_DATE`                                             | `Date32`                                                                          |
 | `SQL_TYPE_TIME`                                             | `Time32` or `Time64`, by the number of fractional digits                          |
 | `SQL_TYPE_TIMESTAMP`                                        | `Timestamp` without a time zone, in seconds, milliseconds, microseconds, or nanoseconds by the number of fractional digits |
-| `SQL_BINARY`                                                | `FixedSizeBinary(length)`                                                         |
-| `SQL_VARBINARY`, `SQL_LONGVARBINARY`                        | `Binary`                                                                          |
+| `SQL_BINARY`, `SQL_VARBINARY`, `SQL_LONGVARBINARY`          | `Binary`                                                                          |
 | Character types, and every other type                       | `Utf8`                                                                            |
+
+For a SQLite database, two types differ from the table, because a SQLite column can hold values that its declared type does not:
+
+- Every integer column is `Int64`.
+- `DATETIME` and `TIMESTAMP` columns are `Timestamp` in nanoseconds, without a time zone. A value outside the years 1677 to 2262, such as `9999-12-31`, fails the query. To read such values, declare the column `TEXT`.
+
+:::note[Changed column types]
+
+In v2.5.0-rc.1 and earlier, unsigned `SQL_SMALLINT`, `SQL_INTEGER`, and `SQL_BIGINT` columns, `SQL_FLOAT` with a precision of 24 or less, `SQL_BINARY`, and the SQLite types above were read into types that cannot hold every value, so some values were wrong or failed the query. For example, a PostgreSQL `double precision` was read as `Float32`, and `4294967295` in a MariaDB `INT UNSIGNED` as `-1`.
+
+An [acceleration](../../../features/data-acceleration/index.md) that an earlier version stored on disk with `mode: file` keeps the old types and the wrong values after the upgrade. With the default [`on_schema_change: block`](../../../reference/spicepod/datasets.md#on_schema_change), a refresh does not correct them.
+
+The correction below drops every stored row and loads the dataset from the database again. Rows that the database no longer holds, or that `refresh_sql` or `refresh_data_window` leaves out, are lost. Use it only when a new load returns every row to keep. Otherwise, such as for a `refresh_mode: append` dataset that keeps rows deleted from the database, export those rows and back up the acceleration first. To check, see [whether an acceleration can be rebuilt](../../data-accelerators/cayenne/migration.md#step-1-check-whether-the-acceleration-can-be-rebuilt).
+
+For each dataset with an affected column, set [`mode: file_update`](../../../reference/spicepod/datasets.md#accelerationmode) and `refresh_mode: full`, and leave `on_schema_change` unset. The rebuild happens at the next start. Without `refresh_mode: full`, a SQLite `DATETIME` or `TIMESTAMP` column is not rebuilt.
+
+```yaml
+datasets:
+  - from: odbc:orders
+    name: orders
+    params:
+      odbc_connection_string: Driver={PostgreSQL Unicode};Server=db.example.com;Port=5432;Database=sales;Uid=spice_reader;Pwd=${secrets:DB_PASSWORD}
+    acceleration:
+      enabled: true
+      engine: cayenne
+      mode: file_update
+      refresh_mode: full
+```
+
+After the load, check the new types with `arrow_typeof`. A timestamp column that is still in microseconds is in a table created before v2.2.0, which must be [recreated in an empty directory](../../data-accelerators/cayenne/index.md#automatically-converted-types) instead. Then restore `mode: file` and the previous `refresh_mode` and `on_schema_change`, and restart. With `mode: file_update` left on, a later type change in the database drops the stored rows again.
+
+:::
 
 A driver can report a type that differs from the one in the table definition. To see the type of a column in Spice, run `SELECT arrow_typeof(my_column) FROM my_dataset LIMIT 1`.
 
@@ -166,13 +197,9 @@ These columns return a wrong value **without an error**. Before relying on a dat
 
 | Database and driver                          | Column                                                           | What Spice returns                                                                                                  | Workaround                                                                                                             |
 | -------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL (`psqlODBC` 17.0)                 | `double precision`, `money`                                      | A `Float32`, which keeps about 7 digits: `123456789.123` reads as `123456790`. A value over about `3.4e38` reads as `NULL`. | Use the [PostgreSQL Data Connector](../postgres/index.md), or a view that casts the column to a `numeric` with a precision and scale, such as `v::numeric(30, 10)`. |
 | PostgreSQL (`psqlODBC` 17.0)                 | `numeric` without a precision and scale                          | A `Decimal128(28, 6)`. Digits after the sixth are cut off: `0.1234567891` reads as `0.123456`.                      | Add `NumericAs=12` to the connection string to read the column as text.                                                |
-| MariaDB (MariaDB Connector/ODBC 3.2)         | `SMALLINT UNSIGNED`, `INT UNSIGNED`, `BIGINT UNSIGNED`           | A negative number for a value over the signed maximum: `4294967295` in an `INT UNSIGNED` reads as `-1`.             | A view that casts the column to a wider type, such as `CAST(v AS DECIMAL(20, 0))`.                                      |
 | MariaDB (MariaDB Connector/ODBC 3.2)         | `BIT(1)`                                                         | `NULL` for every value.                                                                                             | A view with `CAST(v AS UNSIGNED)`.                                                                                     |
 | MariaDB (MariaDB Connector/ODBC 3.2)         | `TIME` of 24 hours or more                                       | `NULL`.                                                                                                             | A view with `CAST(v AS CHAR)`.                                                                                         |
-| SQLite (SQLite ODBC 0.99991)                 | An integer outside the range of its declared type, such as `3000000000` in an `INT` or `INTEGER` column | A different number: `3000000000` reads as `-1294967296`.                    | Declare the column `BIGINT`.                                                                                           |
-| SQLite (SQLite ODBC 0.99991)                 | `DATETIME`, `TIMESTAMP`                                          | The value without its fractional seconds.                                                                           | Declare the column `TEXT`.                                                                                             |
 | SQLite (SQLite ODBC 0.99991)                 | Text in a column declared as an integer                          | `NULL`.                                                                                                             | Declare the column `TEXT`.                                                                                             |
 
 The database evaluates a filter that Spice sends to it on the stored value, so such a filter finds the right rows and still displays the wrong value. An [accelerated](../../../features/data-acceleration/index.md) dataset stores the wrong value.
@@ -189,7 +216,9 @@ A query on a column whose driver reports no maximum size, or one too large for `
 
 ### Other Type Limitations
 
-- A MariaDB `BIT` column with more than one bit and a SQLite `BLOB` column fail the query. For SQLite, read the column through a view with `hex(v)`, which returns an empty string for `NULL`.
+- A SQLite `BLOB` value of more than 255 bytes, the size that the driver reports for every `BLOB` column, fails the query. Read the column through a view with `hex(v)`, which returns an empty string for `NULL`.
+- A MariaDB `BIT` column with more than one bit is read as `Binary`.
+- A PostgreSQL `money` column is read as `Float64`, which keeps about 15 digits.
 - A PostgreSQL `timestamptz` value is read in the time zone of the database session and carries no time zone in Spice. To read UTC, add `ConnSettings=SET timezone TO 'UTC'` to the connection string.
 - A PostgreSQL `boolean` is read as the text `1` or `0`.
 

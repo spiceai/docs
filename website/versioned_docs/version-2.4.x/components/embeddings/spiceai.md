@@ -58,3 +58,9 @@ embeddings:
 An API key is optional for a Spice runtime that does not have [API key authentication](../../api/auth) enabled. The Spice.ai Cloud Platform always authenticates, so when `spiceai_endpoint` is unset or resolves to `https://data.spiceai.io`, an embedding model without `spiceai_api_key` fails to load with an error that begins ``Missing `spiceai_api_key`.``
 
 For chat models served the same way, see [Spice Cloud Platform models](../models/spiceai.md).
+
+## Limitations
+
+- **Requests are limited per model.** Spice sends at most 4 `/v1/embeddings` requests at a time to the endpoint for each model. It sends the first 500 without a pause, then about 500 a minute, and further requests wait. No parameter changes these limits.
+- **A text that the endpoint's provider refuses is retried for about 4 minutes.** A Spice runtime answers HTTP 500 for a text its model's provider refuses, such as one longer than the model's context window, so a query, a search, or a dataset refresh that embeds the text through this source waits through every retry before it fails.
+- **A model that fails to load is not tried again until a restart.** When the endpoint is unreachable, refuses the API key, or does not serve the model, Spice tries for about 4 minutes, then logs `Failed to load Embedding Model`. After that, the model and the datasets that use it stay unavailable, and `/v1/ready` reports `not ready`, also when the endpoint becomes available later. Start the endpoint first, or fix the cause and restart Spice.

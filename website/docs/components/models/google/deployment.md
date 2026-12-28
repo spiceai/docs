@@ -87,7 +87,7 @@ A failure at Vertex AI after the model has loaded does not change readiness. Req
 | `llm_prompt_tokens_total` | Counter | Prompt tokens. |
 | `llm_completion_tokens_total` | Counter | Completion tokens. |
 
-[Task history](../../../reference/task_history.md) records chat requests, with the error of a failed one that was not streamed.
+[Task history](../../../reference/task_history.md) records chat requests, with the error of a failed one, including an answer that fails while it streams.
 
 ## Troubleshooting
 
