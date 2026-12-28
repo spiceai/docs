@@ -154,6 +154,8 @@ Failed to read the header of CSV file '<file>': the header record does not end w
 
 A header that never ends usually means the `csv_delimiter`, `csv_quote`, or `csv_escape` parameter does not match the file. The limit applies to files read through a listing connector, such as `file:`, `s3:`, `gs:`, `abfs:`, `http(s):`, and Hugging Face, and to TSV files when `tsv_has_header` is `true`. A Hugging Face dataset reports the limit with its own error, which says the file's first record is longer than 1048576 bytes. v2.4.x and earlier read the header with no size limit.
 
+A quoted value may hold a line break, as a line feed or a carriage return and line feed, and reads as one value. To read such values correctly, Spice reads each CSV or TSV file from its start in a single scan: the files of one dataset are still read side by side, but one large uncompressed file is no longer split across several cores, so a scan of one large file is slower than in earlier releases. In v2.5.0-rc.1 and earlier, a file over 10 MB is read as several byte ranges, and when a range starts inside a quoted value that holds a line break, the query returns extra rows and cut values with no error. Spice reads CSV and TSV files this way through every listing connector, such as `file:`, `s3:`, `gs:`, `abfs:`, and `http(s):`. See [spiceai/spiceai#18426](https://github.com/spiceai/spiceai/pull/18426).
+
 ## TSV
 
 TSV (tab-separated values) is a first-class format. Set `file_format: tsv` or use a `.tsv` file extension. The delimiter is always tab and cannot be changed.
