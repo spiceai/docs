@@ -14,6 +14,7 @@ The Microsoft SQL Server Data Connector enables federated/accelerated SQL querie
 1. Columns of a type not listed in [Types](#types), such as `GEOGRAPHY`, `GEOMETRY`, `HIERARCHYID`, and `SQL_VARIANT`, are left out of the dataset. Spice logs a warning that names each column.
 1. Connect a dataset to the database that holds its table: set `mssql_database`, or `Database` when the dataset uses `mssql_connection_string`. When `from` names another database, Spice reads the rows from that database but looks up the columns in the connected one. The dataset fails to load when the connected database has no table with that schema and name, and otherwise takes that table's columns.
 1. `DATETIME2` and `DATETIMEOFFSET` columns are mapped to Arrow `Timestamp(Nanosecond)`. Timestamps outside the nanosecond range (approximately years 1677–2262) will return an error. This is an inherent limitation of Arrow's nanosecond timestamp representation.
+1. A query that uses no column of one of its SQL Server tables can return wrong rows without an error. In `SELECT sum(b.amount) FROM a CROSS JOIN b`, no column of `a` is used, and Spice can sum a column of `a` instead. Use at least one column of every table, for example by adding `count(a.id)` to the query, or [accelerate](../../../features/data-acceleration/index.md) the tables. Counting the rows of one table is not affected.
 
 :::
 

@@ -95,7 +95,7 @@ Supported Data Connectors include:
 [ODPIC]: https://oracle.github.io/odpi/
 [elasticsearch]: ./elasticsearch/index.md
 [cosmosdb]: ./cosmosdb/index.md
-[huggingface]: ./huggingface.md
+[huggingface]: ./huggingface/index.md
 [gitrepo]: ./git/index.md
 [debezium]: ./debezium.md
 [cdc]: ../../features/cdc/debezium-ingest.md

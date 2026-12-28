@@ -23,9 +23,9 @@ datasets:
 
 :::warning[Limitations]
 
-1. Only basic filter predicates are currently pushed down to the Oracle database. Full query federation is not currently supported. Joins, subqueries, and complex query constructs are not pushed down to the Oracle database; these operations are performed in-memory after data retrieval. **Enable [Data Acceleration](../../features/data-acceleration) for full federation support**.
-2. The Oracle connector does not support filter push-down optimization for datetime columns. Filtering on these columns is performed in-memory after data retrieval.
-3. The following Oracle data types are not currently supported; columns with these types will be ignored: `INTERVAL YEAR TO MONTH` (Code 182), `INTERVAL DAY TO SECOND` (Code 183), `UROWID` (Code 208), `BFILE` (Code 114), `JSON` (Code 119).
+1. Only simple comparisons are pushed down to the Oracle database: a column against a number, a non-empty string, or another column of the same type, with `=`, `<`, `<=`, `>`, or `>=`. A floating-point literal that needs more than 38 digits without an exponent, such as `1e300`, is not pushed down. Full query federation is not currently supported. Other filters, joins, subqueries, and complex query constructs are evaluated in Spice after the rows are read. **Enable [Data Acceleration](../../features/data-acceleration) for full federation support**.
+2. Comparisons of a date or timestamp column with a literal are not pushed down. They are evaluated in Spice after the rows are read.
+3. The following Oracle data types are not currently supported; columns with these types will be ignored: `INTERVAL YEAR TO MONTH` (Code 182), `INTERVAL DAY TO SECOND` (Code 183), `UROWID` (Code 208), `BFILE` (Code 114), `JSON` (Code 119), `XMLTYPE`, `VECTOR`, `SDO_GEOMETRY`.
 
 :::
 
