@@ -59,7 +59,7 @@ Keep the user name and password in a [secret store](../../secret-stores/index.md
 
 ### Password Rotation
 
-Spice uses the password it had when the catalog loaded. After the password changes, connections that are already open keep working, and new ones are refused. Update the secret and restart the Spice instances one at a time, waiting for each to return `200` from `/v1/ready`. This works with the default `runtime.ready_state: on_load`. With `on_registration`, `/v1/ready` returns `200` before the catalog has loaded, so query a table of the catalog on the new instance instead.
+Spice uses the password it had when the catalog loaded. After the password changes, connections that are already open keep working, and new ones are refused. Update the secret and restart the Spice instances one at a time. Before you restart the next instance, wait for `200` from `/v1/ready`, then query each catalog table your application needs on the new one. `/v1/ready` alone is not enough: a table whose columns could not be read is left out of a catalog that is otherwise ready, and with `runtime.ready_state: on_registration` it returns `200` before the catalog has loaded.
 
 ## Capacity & Sizing
 

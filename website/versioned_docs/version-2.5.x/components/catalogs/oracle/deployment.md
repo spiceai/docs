@@ -59,7 +59,7 @@ Keep the user name and password in a [secret store](../../secret-stores/index.md
 
 ### Password Rotation
 
-Spice uses the password it had when the catalog loaded. After the password changes, connections that are already open keep working, and new ones are refused. Update the secret and restart the Spice instances one at a time, waiting for each to return `200` from `/v1/ready`. This works with the default `runtime.ready_state: on_load`. With `on_registration`, `/v1/ready` returns `200` before the catalog has loaded, so query a table of the catalog on the new instance instead.
+Spice uses the password it had when the catalog loaded. After the password changes, connections that are already open keep working, and new ones are refused. Update the secret and restart the Spice instances one at a time. Before you restart the next instance, wait for `200` from `/v1/ready`, then query each catalog table your application needs on the new one. `/v1/ready` alone is not enough: a table whose columns could not be read is left out of a catalog that is otherwise ready, and with `runtime.ready_state: on_registration` it returns `200` before the catalog has loaded.
 
 ## Capacity & Sizing
 
@@ -83,6 +83,10 @@ A catalog on a database with 20 such users and 100 selected tables runs 121 of t
 
 These statements read the data dictionary, not the tables' data.
 
+### Schema Changes
+
+When a table's columns change, a query that Spice ran before the change can keep its earlier plan for up to an hour after the refresh. `SELECT *` then leaves out a new column without an error, and fails if a column was renamed or dropped. A query with different text sees the change. Restart Spice after a schema change that repeated queries must see at once.
+
 ## Outages and Recovery
 
 | Situation | What Spice does |
@@ -90,7 +94,7 @@ These statements read the data dictionary, not the tables' data.
 | Oracle is unreachable at startup, or refuses the login | Retries until the catalog loads. Each failed attempt logs Oracle's error. `catalog_load_state` stays at `0` (Initializing), and `catalog_load_errors` does not count these attempts. With the default `runtime.ready_state: on_load`, `/v1/ready` returns `503` until the catalog loads. |
 | Oracle refuses connections after the catalog loaded | The catalog keeps the tables it knows. A query on them fails after 30 seconds with `Timed out in bb8`. Each refresh that cannot list the schemas and tables logs an error that starts with `Failed to refresh catalog`. |
 | Oracle becomes unreachable partway through a refresh | A table whose columns could not be read leaves the catalog, with a warning that names it. It returns at the next refresh that reads it. |
-| Oracle comes back | Queries work again without restarting Spice. Schema changes made during the outage appear at the next refresh. |
+| Oracle comes back | Queries work again without restarting Spice. Schema changes made during the outage appear at the next refresh, except in [repeated queries](#schema-changes). |
 
 `/v1/ready` reports that the catalog has loaded, not that Oracle can be queried now: it still returns `200` while every query on a loaded catalog fails. Detect an outage from query failures and the refresh error.
 
