@@ -44,7 +44,14 @@ GRANT USE SCHEMA, SELECT ON SCHEMA sales.orders TO `<application-id>`;
 
 It also needs permission to use the SQL warehouse or the cluster, and `EXTERNAL USE SCHEMA` for credential vending.
 
-Before it registers a table, Spice asks Unity Catalog for the principal's effective permissions. A table without a read privilege is left out, with a warning that contains `no read-compatible privilege found`. If that request fails, Spice registers the table and Databricks decides at query time. In `delta_lake` mode without credential vending, no Databricks check follows: a query reads the files with the storage credentials in the Spicepod. Limit those credentials to the data the catalog should expose.
+Before it registers a table, except a `FOREIGN` table, Spice asks Unity Catalog for the table's effective permissions. When the answer shows no read privilege, Spice leaves the table out, with a warning that contains `no read-compatible privilege found`. If the request fails, Spice registers the table.
+
+Do not rely on this check as access control:
+
+- The answer can include privileges of other principals.
+- A table that is already registered is not checked again, so revoking a grant does not remove it.
+- In `sql_warehouse` and `spark_connect` mode, Databricks still checks each query. In `delta_lake` mode without credential vending it does not: a query reads the files with the storage credentials in the Spicepod. Limit those credentials to the data the catalog should expose. After you revoke a grant, revoke the storage access too, and restart Spice.
+- With credential vending, Spice reads a table with the storage credentials in the Spicepod if Unity Catalog refuses to vend when the table is opened. To make a refusal final, configure no storage credentials.
 
 ### Spicepod
 
@@ -69,17 +76,17 @@ Keep the credentials in a [secret store](../../secret-stores/index.md).
 
 ### Startup
 
-Loading the catalog takes one request to list schemas, one for each schema, and one permission request for each table that `include` and `exclude` select, except `FOREIGN` tables. Spice loads one Unity Catalog schema after another, and reads the schema of each selected table in turn. `include` and `exclude` are the way to shorten startup.
+Loading the catalog takes one request to list schemas, one for each schema, and at most one permission request for each table that `include` and `exclude` select. Spice loads one Unity Catalog schema after another, and reads the schema of each selected table in turn. `include` and `exclude` are the way to shorten startup.
 
-`/v1/ready` returns `503` until the catalog loads, so set the startup probe's limit to longer than a full load takes.
+`/v1/ready` returns `503` until the catalog loads, so set the startup probe's limit to longer than a full load takes. A catalog that signs users in with U2M is the exception: it reports ready before it loads.
 
 ### Refresh
 
-Spice lists the catalog again 60 seconds after the previous refresh finishes. The interval cannot be changed. A refresh sends one request for the schemas and one for each schema, whether or not `include` selects it. It sends a permission request, and reads the table's schema, only for a table that is new or changed. A refresh of a catalog with 20 schemas and nothing new sends 21 requests.
+Spice lists the catalog again 60 seconds after the previous refresh finishes. The interval cannot be changed. A refresh sends one request for the schemas and one for each schema, whether or not `include` selects it. It sends a permission request, and reads the table's schema, only for a selected table that is new, changed, or not registered yet. A table that the principal cannot read is therefore checked again at every refresh. A refresh of a catalog with 20 schemas and nothing to add or change sends 21 requests.
 
 A catalog that signs users in with U2M is not refreshed: see [User-to-Machine (U2M) OAuth](./index.md#user-to-machine-u2m-oauth).
 
-To limit the request rate, set [`requests_per_second_limit` or `requests_per_minute_limit`](./index.md#request-rate-control). For the limits on SQL warehouse requests, see [Resilience Controls](../../data-connectors/databricks/deployment.md#resilience-controls).
+To limit the request rate, not counting retries, set [`requests_per_second_limit` or `requests_per_minute_limit`](./index.md#request-rate-control). For the limits on SQL warehouse requests, see [Resilience Controls](../../data-connectors/databricks/deployment.md#resilience-controls).
 
 ## Outages and Recovery
 
@@ -87,7 +94,7 @@ A request to Unity Catalog that gets a `408`, a `429`, a `5xx` or no answer is s
 
 | Situation | What Spice does |
 | --- | --- |
-| Unity Catalog cannot be reached at startup, or refuses the credentials | Tries again until the catalog loads. Each failed attempt logs `Failed to setup the catalog` with the HTTP status. `/v1/ready` returns `503` meanwhile. |
+| Unity Catalog cannot be reached at startup, or refuses the credentials | Tries again until the catalog loads. Each failed attempt logs `Failed to setup the catalog` with the HTTP status, or with the connection error when there was no answer. `/v1/ready` returns `503` meanwhile. |
 | Unity Catalog refuses to list the tables of one schema at startup | The whole catalog does not load, even if `include` does not select that schema. Spice tries again until every schema can be listed. |
 | Unity Catalog fails after the catalog loaded | The catalog keeps the tables it knows and queries on them continue, as long as the warehouse, the cluster or the storage answers. Each refresh logs `Failed to refresh catalog '<name>'`. |
 | Unity Catalog comes back | The next refresh brings the catalog up to date without restarting Spice. |
@@ -107,17 +114,19 @@ A request to Unity Catalog that gets a `408`, a `429`, a `5xx` or no answer is s
 [Task history](../../../reference/task_history.md) records each listing as `uc_list_schemas` and `uc_list_tables`, and each permission check as `uc_get_effective_permissions`:
 
 ```sql
-SELECT task, count(*) AS requests, max(execution_duration_ms) AS slowest_ms
+SELECT task, count(*) AS operations, max(execution_duration_ms) AS slowest_ms
 FROM runtime.task_history
 WHERE task LIKE 'uc_%'
 GROUP BY task;
 ```
+
+A row covers one operation, including its retries.
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Resolution |
 | --- | --- | --- |
 | The catalog does not load, and the log says `403 Forbidden` | The principal cannot list the catalog, or cannot list the tables of one of its schemas. | Grant `USE CATALOG`, and `USE SCHEMA` on the schemas it can see. |
-| A table is missing | The principal has no read privilege on it, `include` or `exclude` leaves it out, or the next refresh has not run. In `delta_lake` mode it can also be a view, a streaming table, a catalog-managed table, or a table outside object storage. | Look in the log for a warning that names the table, then check the grants and the patterns. |
+| A table is missing | The principal has no read privilege on it, `include` or `exclude` leaves it out, Spice could not read its schema, or the next refresh has not run. In `delta_lake` mode it can also be a view, a streaming table, a catalog-managed table, or a table outside object storage. | Look in the log for a warning that names the table or its storage location, such as `Couldn't get table provider`. A table that the patterns leave out, or a view in `delta_lake` mode, logs no warning. Then check the grants and the patterns. |
 | `User-to-machine (U2M) authentication requires 'mode'` | The catalog signs users in, and its mode is `spark_connect`, the default. | Set `mode` to `sql_warehouse` or `delta_lake`. |
 | Queries on a loaded catalog fail | The warehouse or cluster is stopped, or refused a statement. | Check its state in Databricks. After a `401`, `403` or `404`, fix the cause and restart Spice. |
