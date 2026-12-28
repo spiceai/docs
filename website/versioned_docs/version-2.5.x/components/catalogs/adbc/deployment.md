@@ -85,7 +85,7 @@ What a call costs depends on the driver. On a database that bills or limits meta
 
 | Situation | What Spice does |
 | --- | --- |
-| The database is unreachable at startup | Retries until the catalog loads. Each failed attempt logs an error, sets `catalog_load_state` to `3` (Error) and adds one to `catalog_load_errors`. `/v1/ready` returns `503` until the catalog loads. |
+| The database is unreachable at startup | Retries until the catalog loads. Each failed attempt logs an error. `/v1/ready` returns `503` until the catalog loads, and `catalog_load_state` stays at `0` (Initializing). |
 | The database refuses connections after the catalog loaded | The catalog keeps the tables it knows. A query on them fails with the driver's error. Each refresh logs an error that starts with `Failed to refresh catalog`. |
 | The database stops answering, but its connections stay open | Queries that already have a connection wait until the database answers. The others fail after 30 seconds. |
 | The database comes back | Queries work again without restarting Spice, once the driver reconnects. With the Flight SQL driver this took about 10 seconds. Schema changes made during the outage appear at the next refresh. |
@@ -115,4 +115,4 @@ Queries are recorded as `sql_query` in [task history](../../../reference/task_hi
 | `min_idle must be no larger than max_size` | `connection_pool_min_idle` is larger than `connection_pool_size`. | Lower the first or raise the second, and restart Spice. |
 | A new table does not appear | The next refresh has not run, or `include` does not match it. Patterns are case-sensitive. | Wait a minute, then check the patterns. |
 | A listed table cannot be queried, and the database says that it does not exist | The database has no schemas, or the table belongs to a schema with a similar name. | See [Limitations](./index.md#limitations). |
-| A join of two catalog tables is slow | Spice reads both tables and joins the rows itself. | Filter both tables, accelerate them, or define them as ADBC [datasets](../../data-connectors/adbc#query-pushdown). |
+| A join of two catalog tables is slow | Spice reads both tables and joins the rows itself. | Filter both tables, accelerate them, or define them as ADBC [datasets](../../data-connectors/adbc.md#query-pushdown). |

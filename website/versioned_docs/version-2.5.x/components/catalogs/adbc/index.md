@@ -17,7 +17,7 @@ For production use, see the [Deployment Guide](./deployment.md).
 
 ## Prerequisites
 
-An ADBC-compatible driver must be installed on the system where Spice runs. See the [ADBC Data Connector](../../data-connectors/adbc#prerequisites) for driver installation instructions.
+An ADBC-compatible driver must be installed on the system where Spice runs. See the [ADBC Data Connector](../../data-connectors/adbc.md#prerequisites) for driver installation instructions.
 
 ### BigQuery driver
 
@@ -40,7 +40,7 @@ sudo install -D -m 0755 libadbc_driver_bigquery.so /opt/adbc/libadbc_driver_bigq
 
 Then set `adbc_driver_path` to the library, as the BigQuery examples on this page do, so Spice loads this build rather than a driver installed by name.
 
-The BigQuery [ADBC data connector](../../data-connectors/adbc) does not set this option and works with either driver build.
+The BigQuery [ADBC data connector](../../data-connectors/adbc.md) does not set this option and works with either driver build.
 
 ## Configuration
 
@@ -131,7 +131,7 @@ catalogs:
 - Schema and table names keep the case the driver reports, and `include` patterns are case-sensitive.
 - `adbc_uri` cannot name an in-memory database (`:memory:`, or a URI that contains `mode=memory`). Each pooled connection would open its own empty database, so the catalog fails to load with an error that says so. Use a file-based or network URI.
 - A table whose schema Spice cannot read is skipped, and a warning, `Failed to create table provider for ADBC table, skipping`, is logged with the schema and table in its `schema` and `table` fields. The catalog's other tables still register.
-- Column types and the pushdown of filters, projections, limits, aggregations and sorts are those of the [ADBC Data Connector](../../data-connectors/adbc), and its limitations apply to catalog tables too. Joins are the exception: Spice reads each catalog table from the source and joins the rows itself. To have the source run a join, define its tables as ADBC [datasets](../../data-connectors/adbc#query-pushdown).
-- Tables of a database without schemas, such as SQLite, are listed under a schema with an empty name but cannot be queried. A query fails with `no such table`. Define them as ADBC [datasets](../../data-connectors/adbc) instead.
+- Column types and the pushdown of filters, projections, limits, aggregations and sorts are those of the [ADBC Data Connector](../../data-connectors/adbc.md), and its limitations apply to catalog tables too. Joins are the exception: Spice reads each catalog table from the source and joins the rows itself. To have the source run a join, define its tables as ADBC [datasets](../../data-connectors/adbc.md#query-pushdown).
+- Tables of a database without schemas, such as SQLite, are listed under a schema with an empty name but cannot be queried. A query fails with `no such table`. Define them as ADBC [datasets](../../data-connectors/adbc.md) instead.
 - A schema whose name contains `_` or `%` can also list the tables of other schemas, because ADBC drivers read a schema name as a `LIKE` pattern. For example, `a_b` also lists the tables of `axb`. Querying such an entry fails, or Spice logs a warning at each refresh that the table could not be loaded. Leave the entries out with `exclude`.
 - `connection_pool_min_idle` must not exceed `connection_pool_size`. The catalog fails to load otherwise.

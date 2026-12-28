@@ -115,4 +115,4 @@ Queries are recorded as `sql_query` in [task history](../../../reference/task_hi
 | `min_idle must be no larger than max_size` | `connection_pool_min_idle` is larger than `connection_pool_size`. | Lower the first or raise the second, and restart Spice. |
 | A new table does not appear | The next refresh has not run, or `include` does not match it. Patterns are case-sensitive. | Wait a minute, then check the patterns. |
 | A listed table cannot be queried, and the database says that it does not exist | The database has no schemas, or the table belongs to a schema with a similar name. | See [Limitations](./index.md#limitations). |
-| A join of two catalog tables is slow | Spice reads both tables and joins the rows itself. | Filter both tables, accelerate them, or define them as ADBC [datasets](../../data-connectors/adbc#query-pushdown). |
+| A join of two catalog tables is slow | Spice reads both tables and joins the rows itself. | Filter both tables, accelerate them, or define them as ADBC [datasets](../../data-connectors/adbc.md#query-pushdown). |
