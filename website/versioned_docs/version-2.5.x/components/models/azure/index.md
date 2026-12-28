@@ -53,7 +53,7 @@ For running Azure OpenAI models in production, see the [Deployment Guide](./depl
 
 ## Workload Identity Federation
 
-An Azure OpenAI model can authenticate with [Microsoft Entra workload identity federation](https://learn.microsoft.com/entra/workload-id/workload-identity-federation) instead of an API key or an Entra token. Spice exchanges the identity token that the platform gives the workload, such as a GitHub Actions OIDC token or a Kubernetes service account token, for a Microsoft Entra access token, and exchanges again before each access token expires, so no Azure OpenAI API key or Entra token is stored with Spice. The same parameters apply to `/v1/chat/completions`, `/v1/responses`, and [Azure OpenAI embedding models](../../embeddings/azure.md).
+An Azure OpenAI model can authenticate with [Microsoft Entra workload identity federation](https://learn.microsoft.com/entra/workload-id/workload-identity-federation) instead of an API key or an Entra token. Spice exchanges the identity token that the platform gives the workload, such as a GitHub Actions OIDC token or a Kubernetes service account token, for a Microsoft Entra access token, and exchanges again before each access token expires, so no Azure OpenAI API key or Entra token is stored with Spice. The same parameters apply to `/v1/chat/completions`, `/v1/responses`, and [Azure OpenAI embedding models](../../embeddings/azure/index.md).
 
 Workload identity federation for Azure OpenAI models is new in v2.5.0. v2.4.1 and earlier do not have these parameters.
 
