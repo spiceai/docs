@@ -71,7 +71,7 @@ Spice does not read Azure's `Retry-After` header.
 
 When an embedding model loads, Spice embeds the text `health` once, which Azure bills. It checks the credential, the deployment, the API version, and the network path. `/v1/ready` returns `503` until every embedding model has loaded. Spice retries a failed load in the background, so a cause fixed in Azure needs no restart.
 
-A failure in Azure after the model has loaded does not change readiness. Queries that need a new embedding fail until Azure recovers, and an accelerated dataset serves the rows of its last successful refresh. Alert on `embeddings_failures` to detect it.
+A failure in Azure after the model has loaded does not change readiness. Queries that need a new embedding fail until Azure recovers, and an accelerated dataset serves the rows of its last successful refresh. Alert on `embeddings_failures` to detect it, and on failed SQL queries when they call `embed()`: the embedding metrics do not count its requests.
 
 ## Sizing
 
@@ -89,6 +89,8 @@ A failure in Azure after the model has loaded does not change readiness. Queries
 | `embeddings_load_state` | Gauge | Load state: `1` is ready, `3` is error. |
 
 Each metric carries a `model` label with the embedding model's name. [Task history](../../../reference/task_history.md) records each request as a `text_embed` task, with the error of a failed one.
+
+The metrics and the `text_embed` tasks cover `/v1/embeddings` requests, dataset columns, and searches. They leave out the requests that the SQL `embed()` function makes. The query that calls `embed()` is recorded as a `sql_query` task, with the error when the call fails, and Azure's own metrics count its requests.
 
 ## Troubleshooting
 
