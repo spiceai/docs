@@ -160,7 +160,7 @@ For a SQLite database, two types differ from the table, because a SQLite column 
 
 :::note[Changed column types]
 
-In v2.5.0-rc.1 and earlier, unsigned integers, `SQL_FLOAT` with a precision of 24 or less, `SQL_BINARY`, and the SQLite types above were read into types that cannot hold every value, so some values were wrong or failed the query. For example, a PostgreSQL `double precision` was read as `Float32`, and `4294967295` in a MariaDB `INT UNSIGNED` as `-1`. An [accelerated](../../../features/data-acceleration/index.md) dataset keeps the wrong values that an earlier version stored until those rows are read from the database again.
+In v2.5.0-rc.1 and earlier, unsigned `SQL_SMALLINT`, `SQL_INTEGER`, and `SQL_BIGINT` columns, `SQL_FLOAT` with a precision of 24 or less, `SQL_BINARY`, and the SQLite types above were read into types that cannot hold every value, so some values were wrong or failed the query. For example, a PostgreSQL `double precision` was read as `Float32`, and `4294967295` in a MariaDB `INT UNSIGNED` as `-1`. An [accelerated](../../../features/data-acceleration/index.md) dataset keeps the wrong values that an earlier version stored until those rows are read from the database again.
 
 :::
 
