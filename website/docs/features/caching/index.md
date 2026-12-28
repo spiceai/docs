@@ -237,7 +237,7 @@ The cache is dropped wholesale — every entry, not only the affected ones — w
 - a dataset or a view is registered, updated, or removed;
 - a spicepod hot reload changes the set of registered [`functions`](../../reference/spicepod/functions.md);
 - a spicepod hot reload replaces a [`catalog`](../../reference/spicepod/catalogs.md) — one whose declaration changed, or one whose name a provider is already registered under. Re-registering a catalog builds a fresh provider under the same name, and a plan holds the table source it was planned against;
-- a periodic [Unity Catalog](../../components/catalogs/unity-catalog/index.md) or [Databricks](../../components/catalogs/databricks.md) catalog refresh replaces or removes a table;
+- a periodic [catalog](../../components/catalogs/index.md) refresh finds that a table is gone, or that its columns or keys changed. A refresh that only adds tables, or finds nothing changed, keeps the cache;
 - an accelerated table's schema evolves, in place or by recreation.
 
 A reload that adds a catalog name nothing was registered under invalidates nothing — no cached plan can have resolved a table in it — and a reload that changes no catalog leaves the cache intact.

@@ -108,7 +108,7 @@ Spice also opens a new connection for each of the first two kinds, and sends sho
 
 `include` lowers the number of `SHOW COLUMNS` statements. To avoid the statements for databases the catalog does not need, do not grant the account access to them.
 
-When a table's columns change, a query that Spice ran before the change can keep its earlier plan for up to an hour after the refresh, so `SELECT *` leaves out a new column without an error. A query with different text sees the change. Restart Spice after a schema change that repeated queries must see at once.
+When a table's columns change, or a table is dropped, every query sees the change after the next refresh, including one that Spice ran before it. No restart is needed.
 
 ### Long Queries
 
