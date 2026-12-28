@@ -302,6 +302,8 @@ catalogs:
 
 ## Limitations
 
+- Databricks has announced that it will reject Unity Catalog API requests that do not ask for [paginated results](https://docs.databricks.com/aws/en/data-governance/unity-catalog/paginate-legacy-list-apis), and gives no date. This version of Spice sends such requests to list schemas and tables. Once Databricks rejects them, the catalog cannot load, and a catalog that is already loaded stops picking up changes.
+
 - Databricks catalog connector (mode: delta_lake) does not support reading Delta tables with the `V2Checkpoint` feature enabled. To use the Databricks catalog connector (mode: delta_lake) with such tables, drop the `V2Checkpoint` feature by executing the following command:
 
   ```sql
