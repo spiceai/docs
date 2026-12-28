@@ -54,10 +54,10 @@ Databricks limits [requests and tokens for each model](https://docs.databricks.c
 
 | Requests | At once | Requests a minute | Change it with |
 | --- | --- | --- | --- |
-| `/v1/chat/completions` | No limit in Spice | No limit in Spice | Limit requests in the client |
+| Chat requests from clients, such as `/v1/chat/completions` | No limit in Spice | No limit in Spice | Limit requests in the client |
 | [`ai` SQL function](../../../reference/sql/ai.md) and [decisions](../../../features/large-language-models/decisions.md) | 10 | 500 | `max_concurrency`, `requests_per_minute_limit` |
 
-A request over a Spice limit waits for its turn. The limits apply to each model in each runtime, so models and replicas that share a workspace can together exceed its quota.
+A request over a Spice limit waits for its turn. With `tools`, a row of `ai` can send several requests to Databricks, and the limits count them as one. The limits apply to each model in each runtime, so models and replicas that share a workspace can together exceed its quota.
 
 Spice does not retry a chat request that Databricks refuses. Retry from the client, with a backoff.
 
@@ -73,7 +73,7 @@ A failure in Databricks after the model has loaded does not change readiness. Re
 
 - **CPU and memory**: the runtime forwards requests and holds no model weights. Size it for the datasets and queries it serves.
 - **Timeouts and response size**: see [Hosted Model Endpoint Timeouts and Response Limits](../index.md#hosted-model-endpoint-timeouts-and-response-limits).
-- **SQL over many rows**: `ai` sends one request for each row. At 500 requests a minute, 6,000 rows take about 11 minutes after the first 500. Set `requests_per_minute_limit` to what the workspace allows.
+- **SQL over many rows**: `ai` sends one request for each row, and more for a model with `tools`. At 500 requests a minute, 6,000 rows take about 11 minutes after the first 500. Set `requests_per_minute_limit` to what the workspace allows.
 - **Tools**: Databricks accepts at most [32 functions in a request](https://docs.databricks.com/aws/en/machine-learning/model-serving/function-calling). The tools Spice adds with `tools` count toward them.
 
 ## Monitoring
