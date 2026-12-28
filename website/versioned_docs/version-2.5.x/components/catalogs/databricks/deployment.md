@@ -51,7 +51,7 @@ Do not rely on this check as access control:
 - The answer can include privileges of other principals.
 - A table that is already registered is not checked again, so revoking a grant does not remove it.
 - In `sql_warehouse` and `spark_connect` mode, Databricks still checks each query. In `delta_lake` mode without credential vending it does not: a query reads the files with the storage credentials in the Spicepod. Limit those credentials to the data the catalog should expose. After you revoke a grant, revoke the storage access too, and restart Spice.
-- With credential vending, Spice reads a table with the storage credentials in the Spicepod if Unity Catalog refuses to vend when the table is opened. To make a refusal final, configure no storage credentials.
+- With credential vending, if Unity Catalog refuses to vend when a table is opened, Spice reads the table with any other storage credentials it has: those in the Spicepod or, for S3, those of its environment, such as an IAM role. To make a refusal final, give the Spice host no other access to the storage.
 
 ### Spicepod
 
@@ -96,7 +96,7 @@ A request to Unity Catalog that gets a `408`, a `429`, a `5xx` or no answer is s
 | --- | --- |
 | Unity Catalog cannot be reached at startup, or refuses the credentials | Tries again until the catalog loads. Each failed attempt logs `Failed to setup the catalog` with the HTTP status, or with the connection error when there was no answer. `/v1/ready` returns `503` meanwhile. |
 | Unity Catalog refuses to list the tables of one schema at startup | The whole catalog does not load, even if `include` does not select that schema. Spice tries again until every schema can be listed. |
-| Unity Catalog fails after the catalog loaded | The catalog keeps the tables it knows and queries on them continue, as long as the warehouse, the cluster or the storage answers. Each refresh logs `Failed to refresh catalog '<name>'`. |
+| Unity Catalog fails after the catalog loaded | The catalog keeps the tables it knows and queries on them continue, as long as the warehouse, the cluster or the storage answers. With credential vending, a query fails once a table's vended credentials need renewal, because Unity Catalog issues the new ones. Each refresh logs `Failed to refresh catalog '<name>'`. |
 | Unity Catalog comes back | The next refresh brings the catalog up to date without restarting Spice. |
 | A SQL warehouse refuses a statement with `401`, `403` or `404` | Spice stops sending statements to it until Spice restarts, unless `disable_on_permanent_error` is `false`. See [Permanent-Disable Behavior](../../data-connectors/databricks/deployment.md#permanent-disable-behavior). |
 
