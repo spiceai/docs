@@ -61,5 +61,5 @@ For chat models served the same way, see [Spice Cloud Platform models](../models
 
 ## Limitations
 
-- **Requests are limited per model.** Spice sends at most 4 `/v1/embeddings` requests at a time, and 500 a minute, to the endpoint for each model, and further requests wait. No parameter changes these limits.
+- **Requests are limited per model.** Spice sends at most 4 `/v1/embeddings` requests at a time to the endpoint for each model. It sends the first 500 without a pause, then about 500 a minute, and further requests wait. No parameter changes these limits.
 - **A text that the endpoint's provider refuses is retried for about 4 minutes.** A Spice runtime answers HTTP 500 for a text its model's provider refuses, such as one longer than the model's context window, so a query, a search, or a dataset refresh that embeds the text through this source waits through every retry before it fails.

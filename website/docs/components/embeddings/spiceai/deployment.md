@@ -43,7 +43,7 @@ Spice sends the key in the `X-API-Key` header of every request. Load it from a [
 
 ## Request Limits and Retries
 
-Each `spice.ai` embedding model sends at most 4 requests at once, and 500 a minute, to its endpoint. Further requests wait in the runtime for their turn. These limits are not configurable, and each runtime applies its own, so size the endpoint for the number of runtimes that share it. Spice splits the texts of a dataset column into requests of at most 256 texts and about 512 KiB.
+Each `spice.ai` embedding model sends at most 4 requests at once to its endpoint. It can send 500 in a burst, and then about 500 a minute; an idle model regains its burst at the same rate. A busy minute can therefore bring close to 1,000 requests from one model. Further requests wait in the runtime for their turn. These limits are not configurable, and each model in each runtime has its own, so size the endpoint for all the models and runtimes that share it. Spice splits the texts of a dataset column into requests of at most 256 texts and about 512 KiB.
 
 What happens when the endpoint refuses a request depends on what sent it:
 
@@ -95,6 +95,6 @@ An endpoint that fails after the model has loaded does not change readiness. Que
 | --- | --- | --- |
 | The model does not load: ``Missing `spiceai_api_key` `` | The endpoint is the Spice.ai Cloud Platform, and `spiceai_api_key` is not set. | Set `spiceai_api_key`. |
 | `/v1/ready` returns `503` for minutes, and the log repeats `failed deserialization of: Unauthorized` or `failed deserialization of: model not found`, or nothing | The endpoint is unreachable, rejects the key, or does not serve the model in `from`. | Send the request in [Loading and Readiness](#loading-and-readiness). For a Spice runtime, `from` must name an embedding model in its Spicepod. |
-| Latency rises under load, and the endpoint is not busy | More than 4 requests at once, or 500 a minute, are waiting in the runtime. | Send several texts in one `/v1/embeddings` request, or add runtime replicas. |
+| Latency rises under load, and the endpoint is not busy | Requests are waiting in the runtime for one of the 4 places, or for the rate of 500 a minute. | Send several texts in one `/v1/embeddings` request, or add runtime replicas. |
 | A query or refresh waits for about 4 minutes and then fails | The endpoint refuses the text, or is throttled or down for longer than that. | Read the reason in the error. Enable chunking for long texts. |
 | `/v1/embeddings` returns `500` with `rate limit` in the message | The provider behind the endpoint is throttling. | Retry from the client with a backoff, or raise the provider's limit. |
