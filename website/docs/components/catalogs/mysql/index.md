@@ -62,6 +62,13 @@ Connection can be configured using a connection string or individual parameters.
 | `mysql_db`          | The MySQL database name.                                                                       |
 | `mysql_user`        | The MySQL username for authentication.                                                         |
 | `mysql_pass`        | The MySQL password for authentication.                                                         |
+
+### TLS
+
+The following parameters apply with either the connection string or the individual parameters. TLS settings in the connection string itself are not used.
+
+| Parameter Name      | Description                                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
 | `mysql_sslmode`     | The SSL mode for the connection (`disabled`, `required`, or `preferred`). Default: `required`. |
 | `mysql_sslrootcert` | Path to the SSL root certificate file.                                                         |
 
