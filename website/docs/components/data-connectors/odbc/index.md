@@ -166,7 +166,7 @@ An [acceleration](../../../features/data-acceleration/index.md) that an earlier 
 
 The correction below drops every stored row and loads the dataset from the database again. Rows that the database no longer holds, or that `refresh_sql` or `refresh_data_window` leaves out, are lost. Use it only when a new load returns every row to keep. Otherwise, such as for a `refresh_mode: append` dataset that keeps rows deleted from the database, export those rows and back up the acceleration first. To check, see [whether an acceleration can be rebuilt](../../data-accelerators/cayenne/migration.md#step-1-check-whether-the-acceleration-can-be-rebuilt).
 
-For each dataset with an affected column, set [`mode: file_update`](../../../reference/spicepod/datasets.md#accelerationmode) and leave `on_schema_change` unset. The rebuild happens at the next start:
+For each dataset with an affected column, set [`mode: file_update`](../../../reference/spicepod/datasets.md#accelerationmode) and `refresh_mode: full`, and leave `on_schema_change` unset. The rebuild happens at the next start. A dataset that uses `refresh_mode: append` can return to it after that load; without `refresh_mode: full`, a SQLite `DATETIME` or `TIMESTAMP` column is not rebuilt.
 
 ```yaml
 datasets:
