@@ -34,6 +34,17 @@ hf://datasets/<owner>/<dataset>[@<revision>][/<path>]
 | `<revision>` | Optional. A branch, tag or commit; defaults to `main`. A revision containing `/` is percent-encoded (`@refs%2Fconvert%2Fparquet`), except the Hub's own `refs/convert/<name>` and `refs/pr/<number>`. `@~parquet` reads `refs/convert/parquet`. |
 | `<path>`     | Optional. A file, a folder (ending in `/`, or the whole repository), or a glob such as `data/train-*.parquet`.                                                                                                                               |
 
+:::warning[A glob can read the wrong files]
+
+A glob does not yet select the files DuckDB and `HfFileSystem` select for it, and a query gives no error when they differ:
+
+- `*` and `?` also match `/`, so `data/*.parquet` reads the files in every subfolder of `data/` too, such as `data/old/a.parquet`.
+- A folder or file whose name holds `=` is left out of the match. `lang=*/a.parquet` matches no file, and `*/a.parquet` skips `lang=en/a.parquet`.
+
+Where a dataset has subfolders or names that hold `=`, name a folder or a single file in `from` instead of a glob. To see which files a dataset reads, enable its `_location` metadata column and query `SELECT DISTINCT _location`.
+
+:::
+
 ### Examples
 
 ```yaml
