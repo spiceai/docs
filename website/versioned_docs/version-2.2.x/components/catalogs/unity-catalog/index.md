@@ -101,6 +101,8 @@ One of the following auth values must be provided for Azure Blob:
 
 ## Limitations
 
+- The catalog registers only the first page of schemas, and of tables in each schema, that the Unity Catalog server returns. An open-source Unity Catalog server returns at most 100 a page, so schemas and tables after the hundredth, in name order, are missing, and the log has no warning. A query on one fails with `table '<name>' not found`. A Databricks workspace returns them all. To read a missing table, use the [Delta Lake Data Connector](../../data-connectors/delta-lake/index.md) with the table's storage location.
+
 - Unity Catalog does not support reading Delta tables with the `V2Checkpoint` feature enabled. To use the Unity Catalog connector with such tables, drop the `V2Checkpoint` feature by executing the following command:
 
   ```sql
