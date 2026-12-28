@@ -50,8 +50,8 @@ Do not rely on this check as access control:
 
 - The answer can include privileges of other principals.
 - A table that is already registered is not checked again, so revoking a grant does not remove it.
-- In `sql_warehouse` and `spark_connect` mode, Databricks still checks each query. In `delta_lake` mode without credential vending it does not: a query reads the files with the storage credentials in the Spicepod. Limit those credentials to the data the catalog should expose. After you revoke a grant, revoke the storage access too, and restart Spice.
-- With credential vending, if Unity Catalog refuses to vend when a table is opened, Spice reads the table with any other storage credentials it has: those in the Spicepod or, for S3, those of its environment, such as an IAM role. To make a refusal final, give the Spice host no other access to the storage.
+- In `sql_warehouse` and `spark_connect` mode, Databricks still checks each query. In `delta_lake` mode without credential vending it does not: a query reads the files with the storage credentials in the Spicepod, or those of its environment. Limit those credentials to the data the catalog should expose. After you revoke a grant, revoke the storage access too, and restart Spice.
+- With credential vending, if Unity Catalog refuses to vend when a table is opened, Spice reads the table with any other storage credentials it has: those in the Spicepod, or those of its environment, such as an IAM role or a managed identity. To make a refusal final, give the Spice host no other access to the storage.
 
 ### Spicepod
 
