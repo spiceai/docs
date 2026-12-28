@@ -68,8 +68,8 @@ models:
 ## Limitations
 
 - **Answers in content parts are not read.** Databricks can return `content` as a [list of parts](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/api-reference) instead of a string, as it does for Claude with thinking. Spice then fails the request with `invalid type: sequence, expected a string`. A model that answers its load check this way does not load.
-- **Streamed tokens are counted more than once.** Databricks can report the tokens used so far in every chunk of a stream. Spice adds these numbers up, so the `usage` of a streamed answer, `llm_prompt_tokens_total` and `llm_completion_tokens_total` are too high. Each such chunk also adds one to `llm_requests`. Answers that are not streamed are counted correctly.
-- **A refusal loses its HTTP status.** When Databricks refuses a chat request, for example with `429 Too Many Requests`, the client receives `500`. The log has Databricks' message, after `failed to deserialize api response`.
+- **Streamed tokens are counted more than once.** Databricks can report the tokens used so far in every chunk of a stream. Spice adds these numbers up in `llm_prompt_tokens_total` and `llm_completion_tokens_total`, so both are too high, and each such chunk adds one to `llm_requests`. For a model without `tools`, the `usage` in the last chunk is correct. For a model with `tools`, Spice adds up the `usage` it returns too. Answers that are not streamed are counted correctly.
+- **A refusal loses its HTTP status.** When Databricks refuses a chat request, for example with `429 Too Many Requests`, the client receives `500` and a message that Spice could not read the response. The log has Databricks' message, after `failed to deserialize api response`.
 
 For production use, see the [Deployment Guide](./deployment.md).
 
