@@ -53,7 +53,14 @@ Keep credentials in a [secret store](../../secret-stores/index.md), including a 
 
 Encryption is a setting of the driver, not of Spice. Set it in `adbc_uri` or `adbc_driver_options`, and check the driver's default.
 
-Spice uses the credentials it had when the catalog loaded. To rotate them, update the secret and restart the Spice instances one at a time, waiting for each to return `200` from `/v1/ready`, before you revoke the old ones.
+Spice uses the credentials it had when the catalog loaded. To rotate them while the old ones still work:
+
+1. Update the secret, and restart one Spice instance.
+2. Wait until its `catalog_load_state{catalog="<name>"}` is `1` (Ready), and run a query on a table of the catalog.
+3. Repeat for each instance, one at a time.
+4. Revoke the old credentials.
+
+Do not rely on `/v1/ready` alone. With [`runtime.ready_state: on_registration`](../../../reference/spicepod/runtime.md), it returns `200` before the catalog has loaded.
 
 ## Capacity & Sizing
 
@@ -91,7 +98,7 @@ What a call costs depends on the driver. On a database that bills or limits meta
 
 | Situation | What Spice does |
 | --- | --- |
-| The database is unreachable at startup | Retries until the catalog loads. Each failed attempt logs an error. `/v1/ready` returns `503` until the catalog loads, and `catalog_load_state` stays at `0` (Initializing). |
+| The database is unreachable at startup | Retries until the catalog loads. Each failed attempt logs an error. `/v1/ready` returns `503` until the catalog loads, unless `runtime.ready_state` is `on_registration`, and `catalog_load_state` stays at `0` (Initializing). |
 | The database refuses connections after the catalog loaded | The catalog keeps the tables it knows, because it cannot list new ones. A query on them fails with the driver's error. Each refresh logs an error that starts with `Failed to refresh catalog`. |
 | The database lists a table at a refresh, but its columns cannot be read | The table leaves the catalog, and queries on it fail with `not found`, until a later refresh can read it. The refresh counts as successful, so the only sign is a warning for each table: `Failed to create table provider for ADBC table, skipping`, with the table in its `table` field. This can happen when the database goes away in the middle of a refresh. |
 | The database stops answering, but its connections stay open | Queries that already have a connection wait until the database answers, even past `runtime.query.timeout`. The others fail after 30 seconds, or sooner with that timeout. |
