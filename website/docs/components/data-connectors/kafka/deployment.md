@@ -36,11 +36,10 @@ Each dataset's account needs these [Kafka permissions](https://kafka.apache.org/
 | Resource | Operation | Used for |
 | -------- | --------- | -------- |
 | The topic | `Read` | Listing the topic's partitions and reading its messages. |
-| Groups whose name starts with `spice-schema-sample-` | `Read` | Reading the first messages to infer the schema, when the dataset has no stored data. |
-| Groups whose name starts with `spice.ai-<dataset>-` | `Read` | Reading the topic, when `kafka_consumer_group_id` is not set. Spice names the group `spice.ai-<dataset>-<uuid>`. |
-| The group in `kafka_consumer_group_id` | `Read` | Reading the topic, when it is set. |
+| Groups whose name starts with `spice.ai-<dataset>-` | `Read` | Reading the topic, and its first messages to infer the schema, when `kafka_consumer_group_id` is not set. Spice names the group `spice.ai-<dataset>-<uuid>`. |
+| The group in `kafka_consumer_group_id` | `Read` | Reading the topic, and its first messages to infer the schema, when it is set. |
 
-The first group is needed even when `kafka_consumer_group_id` is set. Without it, the dataset does not load and reports `GroupAuthorizationFailed`.
+Schema inference reads the topic's partitions directly and joins no group, but the broker still checks the account's permission on the group it names. In v2.5.0-rc.1 and earlier, schema inference names a group that starts with `spice-schema-sample-`, so the account also needs `Read` on groups with that prefix, even when `kafka_consumer_group_id` is set. Without it, the dataset does not load and reports `GroupAuthorizationFailed`.
 
 ```shell
 kafka-acls.sh --bootstrap-server broker1.example.com:9093 --command-config admin.properties \
@@ -48,10 +47,10 @@ kafka-acls.sh --bootstrap-server broker1.example.com:9093 --command-config admin
 
 kafka-acls.sh --bootstrap-server broker1.example.com:9093 --command-config admin.properties \
   --add --allow-principal User:spice_reader --operation Read \
-  --group spice.ai-orders- --group spice-schema-sample- --resource-pattern-type prefixed
+  --group spice.ai-orders- --resource-pattern-type prefixed
 ```
 
-In the second command, `orders` is the dataset name. If you set `kafka_consumer_group_id`, grant that one group instead, with a third command and `--resource-pattern-type literal`.
+In the second command, `orders` is the dataset name. If you set `kafka_consumer_group_id`, grant that one group instead, with `--resource-pattern-type literal`. On v2.5.0-rc.1 and earlier, also grant the `spice-schema-sample-` prefix by adding `--group spice-schema-sample-` to a command with `--resource-pattern-type prefixed`.
 
 ### Spicepod
 
@@ -110,7 +109,7 @@ Recreating deletes every row the dataset holds, then loads only the messages the
 
 ## Restarts
 
-With `mode: file`, a restarted Spice instance resumes after the last offset it stored. If Spice stops abruptly between writing rows and storing their offset, it reads those messages again and can add their rows twice. A restarted instance becomes ready about 45 seconds after it starts, because the brokers hold the topic's partitions for the stopped consumer until its session times out. `/v1/ready` returns `503` until then. A dataset with no stored data does not wait.
+With `mode: file`, a restarted Spice instance resumes after the last offset it stored. If Spice stops abruptly between writing rows and storing their offset, it reads those messages again and can add their rows twice. When Spice shuts down, each dataset's consumer leaves its group after the dataset's last writes are stored and their offsets committed, so the brokers give its partitions to the restarted instance without waiting for its session to time out. After an abrupt stop, the consumer does not leave its group, and a restarted instance becomes ready about 45 seconds after it starts, because the brokers hold the topic's partitions for the stopped consumer until its session times out. `/v1/ready` returns `503` until then. A dataset with no stored data does not wait. In v2.5.0-rc.1 and earlier, a consumer does not leave its group when Spice shuts down, so every restart waits about 45 seconds.
 
 Allow for this in deployments:
 
@@ -165,8 +164,8 @@ Enable the [component metrics](../../../features/observability/component_metrics
 | Symptom | Likely cause | Resolution |
 | ------- | ------------ | ---------- |
 | `TopicAuthorizationFailed` | The account cannot read the topic. | Grant `Read` on the topic. See [Kafka Permissions](#kafka-permissions). |
-| `GroupAuthorizationFailed` | The account cannot use the consumer group, or the group Spice samples with. | Add the group permissions in [Kafka Permissions](#kafka-permissions). |
-| Startup takes about 45 seconds | The dataset resumes in the consumer group of the instance that stopped. | Expected. See [Restarts](#restarts). |
+| `GroupAuthorizationFailed` | The account cannot use the consumer group, or, on v2.5.0-rc.1 and earlier, the group Spice samples with. | Add the group permissions in [Kafka Permissions](#kafka-permissions). |
+| Startup takes about 45 seconds | The dataset resumes in the consumer group of an instance that stopped abruptly, or of any stopped instance on v2.5.0-rc.1 and earlier. | Expected. See [Restarts](#restarts). |
 | Rows are missing and the log contains `Offset out of range` | Messages expired while Spice was down. | Raise the topic's retention. See [Message Retention](#message-retention). |
 | Rows are missing with no error | Another dataset or instance uses the same `kafka_consumer_group_id`. | Give each one its own group. See [Topology](#topology), then [Recreating the Acceleration](#recreating-the-acceleration) to load the missing rows. |
 | The dataset is in `Error` after `Changes stream error` | A message could not be read. | See [Messages Spice Cannot Read](#messages-spice-cannot-read). |

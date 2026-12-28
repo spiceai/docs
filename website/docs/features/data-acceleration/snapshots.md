@@ -169,6 +169,14 @@ Four metrics report the tiers, each with a `tier` label (`hot` for memory, `warm
 | `cayenne_capacity_bytes` | Bytes the warm tier may hold now (`tier="warm"`): its size, or less while its volume is short of free space; `0` for a warm tier that holds nothing. |
 | `cayenne_tier_errors`    | Warm tier errors by `operation`: `read`, `fill`, `evict`, or `read_timeout` for a block not read from disk within 1 second. Each such read is served from the object store and still succeeds. Published only while the warm tier holds data. |
 
+When other data fills the warm tier's volume, the warm tier gives up space to keep its reserve free, down to holding nothing, and queries read what it no longer holds from the object store, which is slower. Spice checks the volume every 5 seconds and logs a `WARN` line when the warm tier's room falls below its size, again when it falls under half of its size, and again when it reaches nothing. Each line names the directory, the room left, the volume's free space, and the reserve:
+
+```text
+The Cayenne warm tier now uses up to 717 MiB at '/data/warm', below its 1.0 GiB size: other data fills its volume, which has 4.2 GiB free, and the warm tier leaves 4.0 GiB free there. Queries read what it does not hold from the object store. Free space on that volume, or point `runtime.params.cayenne_warm_tier_path` at a disk with room. See: https://spiceai.org/docs/components/data-accelerators/cayenne
+```
+
+Once the full size has been available for five minutes, Spice logs an `INFO` line that says the warm tier uses up to its full size again; only after that line can the `WARN` lines repeat. To fix a shrinking warm tier, free space on the volume or set `cayenne_warm_tier_path` to a folder on a disk with room. `cayenne_capacity_bytes` reports the same room as a metric. v2.5.0-rc.1 and earlier log none of these lines.
+
 This warm tier is not the warm tier of the [cold object-store tier](../../components/data-accelerators/cayenne/index.md#cold-object-store-tier), which is the table's own Vortex files on local disk. See [spiceai/spiceai#15971](https://github.com/spiceai/spiceai/issues/15971) for the work that remains.
 
 ### What happens to existing snapshots
