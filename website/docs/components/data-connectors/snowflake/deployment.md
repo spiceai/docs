@@ -110,7 +110,7 @@ Writes are SQL statements, not bulk loads: there is no `PUT` or `COPY INTO` path
   - `Snowflake connectivity validation failed` (`WARN`): the load-time `SELECT 1` failed. The dataset fails to load.
   - `Snowflake connection pool created` (`INFO`): the dataset signed in and set its session time zone.
   - `Unrecognized Snowflake data type '<type>', defaulting to Utf8` (`WARN`): a column of an unknown type is read as a string.
-  - `Failed to create table provider for Snowflake table, skipping` (`WARN`, catalogs): one catalog table was not registered and will not be queryable.
+  - `Snowflake catalog '<catalog>' failed to load table '<schema>.<table>'` (`WARN`, catalogs): the table is absent from the catalog until a later refresh loads it. The line gives the cause.
 
 ## Troubleshooting
 

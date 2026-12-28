@@ -48,7 +48,7 @@ When an Anthropic model returns thinking, Spice returns its text in `reasoning_c
 
 ## Parallel Tool Calls
 
-`parallel_tool_calls` defaults to `true`, as it does for OpenAI models, so an Anthropic model can call more than one tool in a single response. Set `parallel_tool_calls: false` in the request, or as the `anthropic_parallel_tool_calls` [parameter override](../../../features/large-language-models/parameter_overrides.md), to ask for at most one tool call per response. Spice sends it to Anthropic as `disable_parallel_tool_use: true` on the request's `tool_choice`. `parallel_tool_calls` has no effect on a request that offers no tools or sets `tool_choice` to `none`, because Spice sends no `tool_choice` for it.
+`parallel_tool_calls` defaults to `true`, as it does for OpenAI models, so an Anthropic model can call more than one tool in a single response. Set `parallel_tool_calls: false` in the request, or as the `anthropic_parallel_tool_calls` [parameter override](../../../features/large-language-models/parameter_overrides.md), to ask for at most one tool call per response. Spice sends it to Anthropic as `disable_parallel_tool_use: true` on the request's `tool_choice`. `parallel_tool_calls` has no effect on a request that offers no tools, because Spice sends no `tool_choice` for it, or on one that sets `tool_choice` to `none`, which Spice sends to Anthropic as `none` so that the model calls no tool.
 
 :::note
 
@@ -135,7 +135,6 @@ See [Anthropic Model Names](https://platform.claude.com/docs/en/about-claude/mod
 ## Limitations
 
 - **Chat Completions accepts text content only.** A `user` message part of type `image_url`, `input_audio`, or `file` fails with HTTP `400` and `invalid args: Image URL not supported`, `invalid args: Input Audio not supported`, or `invalid args: File content not supported`. To send images or documents, use [`POST /v1/messages`](../../../features/large-language-models/messages.md), which forwards the request's content blocks to Anthropic as sent.
-- **`tool_choice: "none"` does not prevent tool calls.** Spice sends the request's tools to Anthropic without a `tool_choice`, and Anthropic's default for a request that offers tools is `auto`, so the model can still return tool calls. This applies to streamed and non-streamed requests. To get a response without tool calls, leave `tools` out of the request, or use [`POST /v1/messages`](../../../features/large-language-models/messages.md) with `"tool_choice": {"type": "none"}`, which Spice forwards as sent.
 - **`response_format: {"type": "json_object"}` is ignored.** Spice sends the request without an output format and logs `Anthropic does not support arbitrary JSON object response format` on the runtime, so the response is not constrained to JSON. Use `{"type": "json_schema", ...}` instead: Spice sends its `schema` to Anthropic as a JSON schema output format.
 - **Some OpenAI request fields are not sent.** `n`, `seed`, `frequency_penalty`, `presence_penalty`, and `logit_bias` have no Anthropic equivalent. Spice drops them without an error, and a response always has one choice, whatever `n` asks for.
 - **`reasoning_effort` is sent as Anthropic's `effort` in three levels.** `minimal` and `low` are sent as `low`, `medium` as `medium`, and `high` and `xhigh` as `high`. `none` sends no effort.
