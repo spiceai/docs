@@ -67,7 +67,7 @@ embeddings:
 
 ## Limitations
 
-- **At most 150 texts in a request.** Databricks refuses a request with more than 150 texts for the embedding models it hosts, with `Input embeddings size is too large, exceeding 150 limit`. Spice sends the texts of a whole batch of rows, up to 8,192, in one request, so a dataset with more than 150 rows to embed does not load. There is no workaround in Spice.
+- **At most 150 texts in a request.** Databricks refuses a request with more than 150 texts for the embedding models it hosts, with `Input embeddings size is too large, exceeding 150 limit`. Spice embeds a dataset one batch of rows at a time, and sends all of a batch's texts in one request. A batch holds up to 8,192 rows by default, and [chunking](../../../features/search/index.md) turns one row into several texts. When a batch has more than 150 texts, the dataset does not load. No parameter of the embedding model splits the request.
 - **Refused requests are not retried.** When Databricks answers `429 Too Many Requests` or `503`, the query or refresh that sent the request fails. A refresh then starts again from its first row.
 - **Errors from Databricks are quoted inside a decoding error.** The log says `failed to deserialize api response`, followed by the response. The reason is the `message` in it.
 

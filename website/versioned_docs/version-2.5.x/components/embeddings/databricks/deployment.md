@@ -46,9 +46,9 @@ Vectors from different models, or of different sizes, cannot be compared. Changi
 
 ## Request Limits
 
-:::warning[A dataset with more than 150 rows to embed does not load]
+:::warning[A dataset with more than 150 texts in a batch of rows does not load]
 
-Databricks refuses a request with more than 150 texts for the embedding models it hosts, and Spice does not split a larger batch of rows. Before using the provider for a dataset column, read its [limitations](./index.md#limitations).
+Databricks refuses a request with more than 150 texts for the embedding models it hosts, and Spice sends all the texts of a batch of rows, or their chunks, in one request. Before using the provider for a dataset column, read its [limitations](./index.md#limitations).
 
 :::
 
@@ -70,7 +70,7 @@ A failure in Databricks after the model has loaded does not change readiness. Qu
 
 - **CPU and memory**: the runtime forwards requests and holds no model weights. Size it for the datasets and queries it serves.
 - **Storage**: a vector of 1024 dimensions, the size `databricks-gte-large-en` returns, takes 4 KiB for each embedded text or chunk, before compression.
-- **Long texts**: Spice does not shorten a text that is longer than the model's context window. Enable [chunking](../../../features/search/index.md) for columns with long texts.
+- **Long texts**: Spice does not shorten a text that is longer than the model's context window. Enable [chunking](../../../features/search/index.md) for columns with long texts. Each chunk counts toward the 150 texts of a request.
 
 ## Monitoring
 
@@ -83,7 +83,7 @@ A failure in Databricks after the model has loaded does not change readiness. Qu
 
 [Task history](../../../reference/task_history.md) records each request as a `text_embed` task, with the error of a failed one.
 
-A query that calls `embed()` is recorded in neither place.
+A query that calls `embed()` adds nothing to these metrics and no `text_embed` task. Its own `sql_query` task has the error when it fails.
 
 ## Troubleshooting
 
