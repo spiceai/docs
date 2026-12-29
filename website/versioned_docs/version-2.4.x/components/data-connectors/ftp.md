@@ -245,6 +245,7 @@ datasets:
 
 ## Limitations
 
+- **Two datasets on one FTP server can return each other's rows.** This happens to `ftp://` datasets that have the same host in `from` but a different `ftp_port` or `ftp_user`, when a query joins them or two queries run at the same time. No error is returned. Give each dataset a host name of its own, such as two DNS names for one server. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
 - **FTP has no encryption.** `ftp://` datasets connect in plain text. FTPS (FTP over TLS) is not supported. Use SFTP when credentials or data cross an untrusted network.
 - **FTP uses passive mode only.** Spice opens each data connection to the server in passive mode (`PASV`). Active mode is not supported, so the server and any firewall between it and Spice must accept passive data connections from Spice.
 - **FTP servers must support `SIZE` and `MDTM`.** Spice reads each file's size and modification time with these commands. A server that rejects them for a file cannot serve that file.
