@@ -74,7 +74,7 @@ Queries and acceleration refreshes on Spark datasets are recorded in [task histo
 
 ## Known Limitations
 
-- **Answers in large messages fail.** Spice reads messages of up to 4 MiB from Spark, and a query or refresh with a larger one fails with `decoded message length too large`. Spark puts up to 10,000 rows of a partition in one message, so rows of about 420 bytes or more can be enough. To avoid it, start the Spark Connect server with [`spark.connect.grpc.arrow.maxBatchSize`](https://spark.apache.org/docs/latest/configuration.html#spark-connect) set to `4m`, which makes Spark send smaller messages. Its default is 128 MiB since Spark 4.0. A single row larger than 4 MiB still fails.
+- **Answers in large messages fail.** Spice reads messages of up to 4 MiB from Spark, and a query or refresh with a larger one fails with `decoded message length too large`. Spark puts up to 10,000 rows of a partition in one message, so rows of about 420 bytes or more can be enough. When no row is larger than about 1 MiB, avoid it by starting the Spark Connect server with [`spark.connect.grpc.arrow.maxBatchSize`](https://spark.apache.org/docs/latest/configuration.html#spark-connect) set to `4m`, which makes Spark send smaller messages. Its default is 128 MiB since Spark 4.0. Larger rows can still fail with this setting, because Spark can add one more row to a message that is almost full. A row larger than 4 MiB always fails.
 - **Queries can hang while the server does not answer.** Many queries waiting on such a server can stop every other query, including queries on other datasets, and they may not recover when the server does. `/health` still reports success. Set a timeout in the client, and restart Spice if queries keep timing out.
 - **The answer is not streamed.** See [Capacity and Sizing](#capacity-and-sizing).
 - **Only bearer tokens are supported.** The connector has no client certificates and no Kerberos.
@@ -89,5 +89,5 @@ The connector's page lists its other [limitations](./index.md#limitations), incl
 | `No authentication token provided` | The server requires a token and `spark_remote` has none. | Add `token`. See [Authentication and Secrets](#authentication-and-secrets). |
 | `[TABLE_OR_VIEW_NOT_FOUND]` | The table does not exist, or its name differs in case. | Check the name in `from`. Quote each part that has uppercase letters. |
 | `table ... not found` in a query | The dataset did not load. | Read the log for the reason. Spice keeps trying. |
-| `decoded message length too large` | A message from Spark is larger than 4 MiB. | Set `spark.connect.grpc.arrow.maxBatchSize=4m` on the Spark Connect server. See [Known Limitations](#known-limitations). |
+| `decoded message length too large` | A message from Spark is larger than 4 MiB. | Set `spark.connect.grpc.arrow.maxBatchSize=4m` on the Spark Connect server, if no row is larger than about 1 MiB. See [Known Limitations](#known-limitations). |
 | `transport error` in a query | Spark stopped, or cannot be reached. | Start Spark. Spice does not need a restart. |

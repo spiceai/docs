@@ -188,7 +188,7 @@ The table shows how Spice reads each Spark type:
 
 - The Spark connector does not yet support streaming query results from Spark.
 
-- A query fails when Spark answers with a message larger than 4 MiB, which rows of about 420 bytes can reach. A server setting avoids it for all but very large rows. See [Known Limitations](./deployment.md#known-limitations).
+- A query fails when Spark answers with a message larger than 4 MiB, which rows of about 420 bytes can reach. A server setting avoids it when no row is larger than about 1 MiB. See [Known Limitations](./deployment.md#known-limitations).
 
 - Spice-specific functions, such as the [JSON functions](../../../reference/sql/json.md) and user-defined functions, are evaluated in Spice, not sent to Spark. For a query such as `WHERE json_get_str(doc, 'id') = 'a'`, Spark still reads the table, and Spice applies the filter. See [Federation and Pushdown](../../../reference/sql/json.md#federation-and-pushdown).
 
