@@ -17,6 +17,8 @@ This guide covers running the [Debezium Data Connector](./index.md) in productio
 
 Each dataset follows one topic, which holds the changes of one source table. Each dataset has its own Kafka consumer, reads every partition of its topic, and keeps its own copy of the table. Several Spice instances can follow the same topic: each one reads all of it, so the brokers send the data once per dataset per instance.
 
+This guide is about instances that each keep their own acceleration. Instances that [share one](../../../features/data-acceleration/snapshots.md#share-an-acceleration-between-instances) through `runtime.state.location` also share its consumer group and stored offsets: give them the same dataset definition.
+
 :::warning[Do not share a consumer group]
 
 Kafka divides a topic's partitions among the members of a consumer group. When two datasets, or two Spice instances, use the same `kafka_consumer_group_id`, each one receives only part of the changes. One can then report `Ready` and return a table with rows missing, without an error, while the other never becomes ready.
@@ -146,8 +148,6 @@ Correct the cause first, such as a column declared with the wrong type, then [re
 ### Rebuilding a Dataset
 
 Rebuild a dataset when it has missed a change. Load it from a new topic that holds a complete snapshot of the source table. The old topic can repeat the problem: it still holds the event that Spice could not read, and if that event was a delete, the deleted row comes back.
-
-These steps are for a dataset without [acceleration snapshots](../../../features/data-acceleration/snapshots.md). With snapshots enabled, Spice can restore the old rows and the old topic's position from a snapshot. In that case, use steps 1 and 2 to load a dataset under a new name, and keep that one instead of the original.
 
 1. Set up a second Debezium connector for the table that takes a full snapshot into a new topic. It must share nothing with the first one: give it its own name, `topic.prefix` and stored offsets. On PostgreSQL, also give it its own `slot.name` and `publication.name`. With a shared publication, the second connector can stop the first one from receiving its other tables. On MySQL, give it its own `database.server.id`. See Debezium's documentation for your database, such as [several PostgreSQL connectors](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-connector-configuring-multiple-connectors).
 2. Add a second dataset with another name that reads the new topic, and set no `kafka_consumer_group_id`. Check that its status is `Ready` and that its rows match the source table, then remove it.
