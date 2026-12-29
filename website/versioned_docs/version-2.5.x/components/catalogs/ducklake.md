@@ -180,6 +180,10 @@ INSERT INTO my_lakehouse.main.customers (id, name, email)
 VALUES (1, 'Acme Corp', 'info@acme.com');
 ```
 
+:::warning[Wait for a refresh after a table is recreated]
+If another client drops a table and creates it again with its columns in another order, an `INSERT` through Spice stores values in the wrong columns, without an error, until the catalog's next refresh. The refresh runs every minute. Stop writes to the table before recreating it, and resume them after the refresh.
+:::
+
 :::danger[Give a local metadata file one writer]
 When the metadata is a local file, write to the lake through this catalog only. A second catalog or a [dataset](../data-connectors/ducklake/index.md) that also writes to the file corrupts it. See the [Deployment Guide](../data-connectors/ducklake/deployment.md#choose-a-metadata-database).
 :::
