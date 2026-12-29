@@ -75,6 +75,7 @@ What happens to a dataset depends on the failure and on acceleration:
 In tests against Samba 4.23, a dataset that was not accelerated still failed every query a minute after the server closed its connections. Meanwhile `GET /v1/ready` answered `200`, so a readiness probe does not catch it. Restarting Spice fixed it. The accelerated dataset next to it kept answering, and its next refresh loaded a file added in between.
 
 - **Accelerate every dataset of a share.** One dataset that is not accelerated can break the connections that other such datasets use.
+- **Keep `on_zero_results` at its default, `return_empty`.** With [`use_source`](../../../features/data-acceleration/data-refresh.md#behavior-on-zero-results), a query that finds no rows in the acceleration reads from the server, and fails as a dataset that is not accelerated does.
 - **Check freshness.** While refreshes fail, an accelerated dataset answers with old rows. Alert on refresh failures.
 - **Changing files.** Write a new file outside the dataset's path, and then move it into place, so that a refresh does not read half of it.
 
