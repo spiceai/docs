@@ -34,7 +34,7 @@ On startup, Spice subscribes to the configured Debezium-managed Kafka topic usin
 - A running **Debezium connector** publishing change events to a **Kafka topic** for the source table.
 - A reachable Kafka cluster (one or more `bootstrap.servers`).
 - A [Spice Cayenne](../../components/data-accelerators/cayenne/index.md) acceleration. Cayenne is the only acceleration engine.
-- Debezium messages that carry a Kafka message key. Cayenne applies updates and deletes by key, so a dataset whose topic has keyless messages fails to load. See [Kafka message keys](../../components/data-connectors/debezium.md#kafka-message-keys).
+- Debezium messages that carry a Kafka message key. Cayenne applies updates and deletes by key, so a dataset whose topic has keyless messages fails to load. See [Kafka message keys](../../components/data-connectors/debezium/index.md#kafka-message-keys).
 
 ## Minimal configuration
 
@@ -78,7 +78,7 @@ datasets:
       refresh_mode: changes
 ```
 
-The full set of `kafka_*` parameters is documented in the [Debezium connector reference](../../components/data-connectors/debezium.md#params).
+The full set of `kafka_*` parameters is documented in the [Debezium connector reference](../../components/data-connectors/debezium/index.md#params).
 
 ## Consumer-group management
 
@@ -89,7 +89,7 @@ The connector manages Kafka consumer groups so offsets persist across restarts:
 
 To recover from a deliberate consumer-group change, reset the acceleration data so Spice starts fresh.
 
-See the full description in the [Debezium connector reference](../../components/data-connectors/debezium.md#consumer-group-management).
+See the full description in the [Debezium connector reference](../../components/data-connectors/debezium/index.md#consumer-group-management).
 
 ## Schema evolution
 
@@ -121,7 +121,7 @@ The connector exposes the following [component metrics](../observability/compone
 | `records_consumed_total` | Counter | Total number of records (messages) consumed from Kafka topics                        |
 | `records_lag`            | Gauge   | Total consumer lag across all topic partitions (number of messages not yet consumed) |
 
-These metrics are opt-in; see the [Debezium connector reference](../../components/data-connectors/debezium.md#metrics) for an example `metrics:` block.
+These metrics are opt-in; see the [Debezium connector reference](../../components/data-connectors/debezium/index.md#metrics) for an example `metrics:` block.
 
 ## Limitations
 
@@ -131,7 +131,7 @@ These metrics are opt-in; see the [Debezium connector reference](../../component
 
 ## See also
 
-- [Debezium Data Connector](../../components/data-connectors/debezium.md) — complete parameter reference.
+- [Debezium Data Connector](../../components/data-connectors/debezium/index.md) — complete parameter reference.
 - [Streaming changes in real-time with Debezium CDC](https://github.com/spiceai/cookbook/tree/trunk/cdc-debezium#readme) — cookbook recipe.
 - [Streaming changes with Debezium and SASL/SCRAM authentication](https://github.com/spiceai/cookbook/tree/trunk/cdc-debezium/sasl-scram#readme) — authenticated-Kafka recipe.
 - [`refresh_mode: changes`](../data-acceleration/refresh-modes/changes.md) — refresh-mode reference.

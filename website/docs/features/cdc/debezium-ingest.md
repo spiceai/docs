@@ -133,7 +133,7 @@ Spice stores a value only when it has a JSON type that its declared column is re
 | `numeric(p, s)` | A number, or a decimal as Debezium encodes it: a base64 string (`decimal.handling.mode=precise`), or an object with `scale` and `value`. |
 | `date` | An integer count of days since 1970-01-01, as Debezium's `io.debezium.time.Date` is. |
 | `time` | An integer count of microseconds since midnight, or a string such as `02:12:51.219026Z`. |
-| `timestamp`, `timestamptz` | An ISO 8601 string or an integer. See [Timestamp Columns](../../components/data-connectors/debezium.md#timestamp-columns). |
+| `timestamp`, `timestamptz` | An ISO 8601 string or an integer. See [Timestamp Columns](../../components/data-connectors/debezium/index.md#timestamp-columns). |
 | `bytea` | A base64 string. |
 | `T[]` | An array. Each element is a value of `T` or `null`. |
 

@@ -8,7 +8,7 @@ tags:
   - component-metrics
 ---
 
-[Debezium](https://debezium.io/) is an open-source platform that enables [Change Data Capture (CDC)](../../features/cdc) for efficient real-time updates of locally accelerated datasets. Spice supports connecting to a Kafka topic managed by Debezium to keep datasets up-to-date with the source data.
+[Debezium](https://debezium.io/) is an open-source platform that enables [Change Data Capture (CDC)](../../../features/cdc/index.md) for efficient real-time updates of locally accelerated datasets. Spice supports connecting to a Kafka topic managed by Debezium to keep datasets up-to-date with the source data.
 
 ```yaml
 datasets:
@@ -44,12 +44,14 @@ Upon startup, Spice subscribes to the specified Debezium-managed Kafka topic usi
 
 When its changes stream starts, Spice reads the newest offset of each partition of the topic, and reports the dataset ready only after it has applied every change event up to those offsets. After a restart with a persistent acceleration, the first query after the dataset is ready therefore returns each row's state as of the latest change event on the topic when Spice started, not an older version. Change events produced after the stream starts do not delay readiness. Until the broker returns those offsets, Spice retries with backoff and the dataset stays not ready. A change event that fails to convert counts as applied: Spice reports it as an error rather than waiting for it.
 
+For running this connector in production, see the [Deployment Guide](./deployment.md).
+
 ## Change Events That Fail to Decode
 
 Spice decodes each change event in a batch read from Kafka on its own. When an event cannot be decoded, for example because it is missing a required field, Spice skips that event and applies the other events of the batch in order. Each skipped event:
 
 - Logs an error that names the dataset, the Kafka topic, partition, and offset, and the kind of decode error. The log does not include the row or its field values.
-- Increments the `dataset_acceleration_cdc_decode_errors` counter, labeled by `dataset`. See [Observability](../../features/observability/index.md).
+- Increments the `dataset_acceleration_cdc_decode_errors` counter, labeled by `dataset`. See [Observability](../../../features/observability/index.md).
 - Sets the dataset's status to `Error`. The status stays `Error` while later events apply, because the acceleration is missing the skipped change, and returns to `Ready` only after a full refresh or an acceleration snapshot load succeeds, or after the runtime restarts.
 
 An event that does not carry a required column, such as an event written before the source table gained a `NOT NULL DEFAULT` column, takes the default that the dataset's Debezium schema declares for the column. A missing nullable column is `NULL`, and a missing required column without a declared default fails to decode.
@@ -60,7 +62,7 @@ An event also fails to decode when it carries a value that its column cannot hol
 Failed to decode a change event for dataset 'orders' from Kafka topic 'dbserver1.public.orders' partition 0 offset 42, so that event was skipped and the dataset is Error until a full refresh or restart. Cause: column_type_mismatch: column 'amount' is declared `Float64`, but a change event carries a string for it. See: https://spiceai.org/docs/components/data-connectors/debezium
 ```
 
-[Column types and JSON values](../../features/cdc/debezium-ingest.md#column-types-and-json-values) lists the JSON value each column type is read from. In v2.4 and earlier, Spice stored `NULL` for such a value and applied the event.
+[Column types and JSON values](../../../features/cdc/debezium-ingest.md#column-types-and-json-values) lists the JSON value each column type is read from. In v2.4 and earlier, Spice stored `NULL` for such a value and applied the event.
 
 A float column reads the strings `"NaN"`, `"Infinity"`, and `"-Infinity"`, which is how Kafka Connect's JSON converter writes a float that is not finite, as those values, unless the event's schema gives the source field another Kafka Connect type, such as `string` or `bytes`. A delete is applied by the topic's key, and Spice skips a delete whose `before` carries `null` for a key column (cause `delete_key_not_carried`). Spice reads the rest of `before` too, as it reads the row of any other event, and skips a delete with a value that its column cannot hold. A delete never goes by its key alone: `before` disagrees with the schema Spice holds only when the source table has changed since Spice read it, and the key may have changed with it. A skipped delete is reported like any other skipped event, as described above.
 
@@ -108,7 +110,7 @@ SELECT COUNT(*) FROM cool_dataset;
 +----------+
 ```
 
-The dataset name cannot be a [reserved keyword](../../reference/spicepod/keywords).
+The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords.md).
 
 ### `params`
 
@@ -134,7 +136,7 @@ The dataset name cannot be a [reserved keyword](../../reference/spicepod/keyword
 
 ### `metrics`
 
-The connector supports the following optional [component metrics](../../features/observability/component_metrics):
+The connector supports the following optional [component metrics](../../../features/observability/component_metrics.md):
 
 | Metric Name              | Type    | Description                                                                          |
 | ------------------------ | ------- | ------------------------------------------------------------------------------------ |
@@ -161,7 +163,7 @@ datasets:
 
 :::warning
 
-Using the Debezium connector **requires** [acceleration](../data-accelerators/) to be enabled.
+Using the Debezium connector **requires** [acceleration](../../data-accelerators/index.md) to be enabled.
 
 :::
 
@@ -170,7 +172,7 @@ The following settings are required:
 | Parameter Name | Description                                                                                                                                                                                                                                                                                                                                                |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`      | Required. Must be set to `true` to enable acceleration.                                                                                                                                                                                                                                                                                                    |
-| `engine`       | Required. The acceleration engine to use. Possible valid values: <ul><li>`cayenne`: Use [Spice Cayenne](../data-accelerators/cayenne) as the acceleration engine.</li></ul> |
+| `engine`       | Required. The acceleration engine to use. Possible valid values: <ul><li>`cayenne`: Use [Spice Cayenne](../../data-accelerators/cayenne/index.md) as the acceleration engine.</li></ul> |
 | `refresh_mode` | Optional. The refresh mode to use. If specified, this must be set to `changes`. Any other value is an error.                                                                                                                                                                                                                                               |
 | `mode`         | Optional. The persistence mode to use. When using the `cayenne` engine, it is recommended to set this to `file` to persist the data across restarts. Spice also persists metadata about the dataset, so it can resume from the last known state of the dataset instead of re-fetching the entire dataset.                                     |
 
@@ -234,7 +236,7 @@ Any field other than `id`, `status`, and `data_json` is folded into `data_json` 
 ## Limitations
 
 - **Kafka and JSON only.** `debezium_transport` accepts only `kafka`, and `debezium_message_format` accepts only `json`. Avro messages and schema registries are not supported. A dataset that sets another value fails to load.
-- **An acceleration holds only what the topic still holds.** When an acceleration starts from empty state, Spice reads the topic from its oldest retained offset. That happens on a dataset's first load, after its acceleration data is removed, and on every restart when the acceleration is not persisted (`mode: file`). Rows whose change events Kafka has already deleted under the topic's retention policy are missing from the acceleration. Before an acceleration starts from empty state, make sure the topic still holds each row's latest change, for example by enabling log compaction on the topic or by having Debezium take a new snapshot of the table.
+- **An acceleration holds only what the topic still holds.** When an acceleration starts from empty state, Spice reads the topic from its oldest retained offset. That happens on a dataset's first load, after its acceleration data is removed, and on every restart when the acceleration is not persisted (`mode: file`). Rows whose change events Kafka has already deleted under the topic's retention policy are missing from the acceleration. Before an acceleration starts from empty state, make sure the topic still holds each row's latest change, for example by having Debezium take a new snapshot of the table. Log compaction also keeps the latest change of each row, but a dataset that falls behind on a compacted topic can miss deletes. See [Compacted Topics](./deployment.md#compacted-topics).
 - **The topic of a persisted acceleration cannot change.** One dataset reads one topic. When `from` names a different topic than the one a persisted acceleration was built from, the dataset fails to load with `The topic has changed from <old> to <new>`. Rename the dataset, or remove its acceleration data so it starts from empty state.
 - **Some field types fail the whole dataset.** When a column's type comes from the change events' schema, a field of Kafka Connect type `int8` or `map`, or of type `struct` other than `io.debezium.data.VariableScaleDecimal` (such as Debezium's geometry types), fails the dataset with `Debezium field type <type> not supported yet`. The column is not skipped. Exclude the column in the Debezium connector, for example with `column.exclude.list`.
 - **Some field types fail each change event that carries them.** The dataset loads, but each change event that carries one of these values fails to decode and is skipped, as [Change Events That Fail to Decode](#change-events-that-fail-to-decode) describes:
@@ -247,7 +249,7 @@ Any field other than `id`, `status`, and `data_json` is folded into `data_json` 
 
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
 
 ## Cookbook
 
