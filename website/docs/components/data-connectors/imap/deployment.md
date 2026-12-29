@@ -79,7 +79,7 @@ Each query on a dataset that is not accelerated, and each refresh, opens one con
 
 ## Capacity & Sizing
 
-- **Memory.** A refresh holds everything it downloads in memory, attachments included, although `content` leaves attachments out. In a test, the first load of 150 messages with 300 MB of encoded attachments took Spice to 1.3 GB at its peak. Plan for four to five times the size of the mail that one refresh reads, and use `append` refreshes for a large mailbox.
+- **Memory.** A refresh holds everything it downloads in memory, attachments included. In a test, the first load of 150 messages with 300 MB of encoded attachments took Spice to 1.3 GB at its peak. Plan for four to five times the size of the mail that one refresh reads, and use `append` refreshes for a large mailbox.
 - **Datasets that are not accelerated.** A query reads only the message headers, but of every message in the folder unless it filters on `date`. See [Query performance](./index.md#query-performance).
 - **Folders.** One dataset reads one folder. Move the messages that Spice needs to a folder of their own with a rule on the mail server, and set `imap_mailbox` to it.
 
@@ -95,7 +95,7 @@ The connector registers no metrics of its own. Monitor:
 
 - **One message can stop the whole dataset from loading.** This happens when a message has no `Date` header, or is addressed to a group, such as `To: undisclosed-recipients:;`. Move such messages out of the folder.
 - **Dates.** A `Date` header that holds no date, such as `yesterday`, is read as 1970-01-01. One that leaves out the seconds is read with a wrong time.
-- **Attachments** are downloaded, but cannot be queried.
+- **Attachments** are downloaded, but have no columns of their own. The text of an attached `text/plain` file can take the place of the message in `content`, when the message itself is only HTML or when the file comes before it.
 
 ## Troubleshooting
 

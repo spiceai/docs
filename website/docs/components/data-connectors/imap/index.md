@@ -29,7 +29,7 @@ datasets:
 | `reply_to`    | `List<Utf8>` | Yes      | The email address(es) to which replies should be sent.                           |
 | `message_id`  | `Utf8`       | Yes      | A unique identifier for the email message.                                       |
 | `in_reply_to` | `Utf8`       | Yes      | The `message_id` of the email this message is replying to, if applicable.        |
-| `content`     | `Utf8`       | Yes      | The decoded text of the message, without headers and attachments. The column exists only when acceleration is enabled. |
+| `content`     | `Utf8`       | Yes      | The decoded text of the message. The column exists only when acceleration is enabled. See [Retrieving email body contents](#retrieving-email-body-contents). |
 
 A MIME-encoded header value, such as a `subject` with non-ASCII characters, is returned as it was sent, without decoding.
 
@@ -56,7 +56,8 @@ With an acceleration enabled, the `content` field holds the text of the message,
 
 :::warning[Limitations]
 
-- Email attachments cannot be queried. The `content` field leaves them out.
+- Email attachments have no columns of their own.
+- The text of an attached `text/plain` file can take the place of the message in `content`. This happens when the message itself is only HTML, or when the file comes before it.
 
 :::
 
