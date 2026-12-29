@@ -251,4 +251,5 @@ datasets:
 
 ## Cookbook
 
-A copy-pasteable example Spicepod is in the runtime repo at [`examples/cosmosdb-connector/`](https://github.com/spiceai/spiceai/tree/trunk/examples/cosmosdb-connector).
+- The [Azure Cosmos DB recipe](https://github.com/spiceai/cookbook/blob/trunk/cosmosdb/README.md) runs Microsoft's Cosmos DB emulator in Docker, so it needs no Azure account. It queries nested documents, joins two containers, and keeps a refreshed local copy of one.
+- An example Spicepod for your own account is in the runtime repo at [`examples/cosmosdb-connector/`](https://github.com/spiceai/spiceai/tree/trunk/examples/cosmosdb-connector).
