@@ -273,7 +273,7 @@ For detailed information, refer to the [secret stores documentation](../../secre
 
 The SMB connector is read-only. Write operations such as `put`, `delete`, and `copy` are not supported.
 
-Only username/password authentication is supported. Kerberos is not available, and a user name with a domain is refused.
+Only username/password authentication is supported. Kerberos is not available, and a `DOMAIN\user` name is refused.
 
 SMB encryption is not supported. A dataset does not load when the server or the share requires encryption, and fails with `invalid SMB2 header`. [Azure Files requires encryption](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-planning#encryption-in-transit) for storage accounts created in the Azure portal, unless the setting was changed. Without encryption, anyone who can read the network traffic can read the data, so connect over a private network or a VPN.
 

@@ -33,7 +33,7 @@ datasets:
 ## Authentication & Secrets
 
 - The connector logs in with NTLMv2, a user name and a password. A server that accepts only Kerberos refuses it.
-- Use an account that the server accepts by its name alone. A name with a domain, such as `DOMAIN\user`, is refused. See [Domain Accounts](./index.md#domain-accounts).
+- Use an account that the server accepts by its name alone. A `DOMAIN\user` name is refused. See [Domain Accounts](./index.md#domain-accounts).
 - Create a user for Spice that can only read, and only the folders in `from`. Give that user read access to every file and folder below them.
 - Keep the user name and password in a [secret store](../../secret-stores/index.md).
 
@@ -106,7 +106,7 @@ The connector's page lists its other [limitations](./index.md#limitations).
 | `early eof`, `Broken pipe` or `Connection reset by peer` on every query | The server closed the connections. | Restart Spice, and accelerate the dataset. |
 | `invalid SMB2 message length`, `SMB2 response signature verification failed` or `invalid create response` | An earlier query on the same share stopped early or failed, and left the connection unusable. | Restart Spice, and accelerate the datasets of the share. |
 | `invalid SMB2 header` | The server or the share requires encryption. | Not supported. See [Encryption & Network](#encryption--network). |
-| `authentication failed: status=0xC000006D` | The user name or password is wrong, or the user name holds a domain. | Check the secret, and use the name without a domain. |
+| `authentication failed: status=0xC000006D` | The user name or password is wrong, or the name has the form `DOMAIN\user`. | Check the secret, and use the name without a domain. |
 | `negotiate failed: status=0xC00000BB` | The server does not accept SMB 3.1.1. | Enable SMB 3.1.1 on the server. |
 | `access denied` | The user cannot list a folder or read a file under `from`. | Give the user read access to all of it, or narrow `from`. |
 | `SMB server read timed out; connection poisoned` | The server did not answer within `client_timeout`. | Check the server's load, then raise `client_timeout`. |
