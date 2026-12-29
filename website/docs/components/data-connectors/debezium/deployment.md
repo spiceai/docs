@@ -147,11 +147,12 @@ Correct the cause first, such as a column declared with the wrong type, then [re
 
 Rebuild a dataset when it has missed a change. Load it from a new topic that holds a complete snapshot of the source table. The old topic can repeat the problem: it still holds the event that Spice could not read, and if that event was a delete, the deleted row comes back.
 
-1. Set up a second Debezium connector for the table that takes a full snapshot into a new topic. Give it its own name, `topic.prefix` and stored offsets, and what your database needs for a second reader: on PostgreSQL its own replication slot (`slot.name`), on MySQL its own `database.server.id`.
+1. Set up a second Debezium connector for the table that takes a full snapshot into a new topic. It must share nothing with the first one: give it its own name, `topic.prefix` and stored offsets. On PostgreSQL, also give it its own `slot.name` and `publication.name`. With a shared publication, the second connector can stop the first one from receiving its other tables. On MySQL, give it its own `database.server.id`. See Debezium's documentation for your database, such as [several PostgreSQL connectors](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-connector-configuring-multiple-connectors).
 2. Add a second dataset with another name that reads the new topic, and set no `kafka_consumer_group_id`. Check that its status is `Ready` and that its rows match the source table, then remove it.
 3. In the original dataset, set `from` to the new topic, remove or change `kafka_consumer_group_id`, and set [`mode: file_create`](../../../reference/spicepod/datasets.md#accelerationmode). Restart Spice. It deletes the stored rows and loads the new topic from its first message.
 4. When the dataset is `Ready`, set `mode: file` again. With `file_create`, every restart rebuilds the dataset.
-5. When no dataset reads the old topic, remove the first connector. On PostgreSQL, also drop its replication slot, because an unused slot keeps the server from deleting old WAL files.
+
+Leave the first connector running while anything still reads one of its topics. One connector often serves several tables, and their datasets stay `Ready` when it stops.
 
 ## Monitoring
 
