@@ -6,7 +6,7 @@ description: 'SMB Data Connector Documentation'
 
 SMB (Server Message Block) is a network file sharing protocol that provides shared access to files, printers, and serial ports. It is commonly used in Windows environments for network shares but is also supported on Linux (via Samba) and macOS.
 
-The SMB Data Connector enables federated SQL query across [supported file formats](../data-connectors#file-formats) stored on SMB/CIFS network shares. It requires the SMB 3.1.1 dialect — the only protocol version the connector negotiates — and is compatible with Windows Server 2016+ and Samba 4.x file shares, NAS devices (Synology, QNAP, etc.) configured for SMB 3.1.1, and Azure Files.
+The SMB Data Connector enables federated SQL query across [supported file formats](../data-connectors#file-formats) stored on SMB/CIFS network shares. It requires the SMB 3.1.1 dialect — the only protocol version the connector negotiates — and is compatible with Windows Server 2016+ and Samba 4.x file shares, and NAS devices (Synology, QNAP, etc.) configured for SMB 3.1.1. It does not support SMB encryption, so it cannot read a share that requires it. See [Limitations](#limitations).
 
 ## Quickstart
 
@@ -77,7 +77,7 @@ The dataset name used as the table name in SQL queries. Cannot be a [reserved ke
 
 ### Basic Connection
 
-Connect to a Windows file share with domain credentials:
+Connect to a Windows file share:
 
 ```yaml
 datasets:
@@ -89,9 +89,9 @@ datasets:
       smb_pass: ${secrets:smb_pass}
 ```
 
-### Domain Authentication
+### Domain Accounts
 
-For Windows domain environments, include the domain in the username:
+The connector cannot send a domain with the user name. It sends the whole value of `smb_user` as the name, so a server refuses `DOMAIN\user` with `authentication failed: status=0xC000006D`. Use an account that the server accepts by its name alone, such as a local account on the file server:
 
 ```yaml
 datasets:
@@ -100,11 +100,9 @@ datasets:
     params:
       file_format: csv
       csv_has_header: true
-      smb_user: DOMAIN\username
+      smb_user: ${secrets:smb_user}
       smb_pass: ${secrets:smb_pass}
 ```
-
-The domain can be specified as `DOMAIN\user` or `user@domain`.
 
 ### Reading a Single File
 
@@ -265,7 +263,9 @@ For detailed information, refer to the [secret stores documentation](../secret-s
 
 The SMB connector is read-only. Write operations such as `put`, `delete`, and `copy` are not supported.
 
-Only username/password authentication is supported. Kerberos and NTLM ticket-based authentication are not available.
+Only username/password authentication is supported. Kerberos is not available, and a user name with a domain is refused.
+
+SMB encryption is not supported. A dataset does not load when the server or the share requires encryption, and fails with `invalid SMB2 header`. [Azure Files requires encryption](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-planning#encryption-in-transit) for storage accounts created in the Azure portal, unless the setting was changed. Without encryption, anyone who can read the network traffic can read the data, so connect over a private network or a VPN.
 
 Direct network access to the SMB server is required; proxy connections are not supported. The firewall must permit SMB traffic (port 445 by default).
 
@@ -286,7 +286,7 @@ Verify network connectivity to the server and check that firewall rules permit p
 
 Common causes of authentication failures:
 
-- **Domain not specified**: For domain-joined servers, include the domain: `DOMAIN\username` or `username@domain`
+- **Domain in the username**: The connector cannot send a domain. Use an account that the server accepts by its name alone
 - **Incorrect credentials**: Verify username and password are correctly stored in your secret store
 - **Permission denied**: Ensure the user has read access to the share and files
 - **Account locked**: Check if the SMB account is not locked on the server
