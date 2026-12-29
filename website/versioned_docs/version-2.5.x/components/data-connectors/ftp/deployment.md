@@ -52,6 +52,8 @@ OpenSSH refuses new connections at random once 10 are waiting to log in, which i
 MaxStartups 100:30:200
 ```
 
+A higher limit also lets more strangers try to log in at once, so on a server that the internet can reach, first restrict its SSH port to known addresses.
+
 Check the server's other limits too, such as sessions per user, connections per IP address, and tools that block an address after many logins.
 
 ## Timeouts
