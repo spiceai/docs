@@ -45,6 +45,8 @@ Returns
 ]
 ````
 
+For authentication, acceleration, throttling, sizing, and troubleshooting in production, see the [Deployment Guide](./deployment.md).
+
 The SharePoint connector supports two `from:` URL styles:
 
 - **Metadata listing** (`sharepoint:…` — single colon): one row per drive item with optional file content. Best for browsing folders of PDFs, PPTX, DOCX, etc. as document tables.
@@ -59,7 +61,7 @@ The SharePoint connector supports two `from:` URL styles:
 | `sharepoint_client_id`          | Conditional    | The client ID of the Azure AD (Entra) application. Required for every flow except `sharepoint_bearer_token`.                                                                                                                                                      |
 | `sharepoint_tenant_id`          | Conditional    | The tenant ID of the Azure AD (Entra) application. Required for every flow except `sharepoint_bearer_token`.                                                                                                                                                      |
 | `sharepoint_client_secret`      | Conditional    | The client secret of the Azure AD (Entra) application. Required for client-credentials, authorization-code, and refresh-token flows.                                                                                                                              |
-| `sharepoint_bearer_token`       | Conditional    | A pre-acquired bearer access token. Generally obtained via `spice login sharepoint` (see [docs](../../cli/reference/login)).                                                                                                                                      |
+| `sharepoint_bearer_token`       | Conditional    | A pre-acquired bearer access token. Generally obtained via `spice login sharepoint` (see [docs](../../../cli/reference/login.md)).                                                                                                                                      |
 | `sharepoint_auth_code`          | Conditional    | OAuth2 authorization code (`auth_code` flow). Requires `sharepoint_client_secret` and `sharepoint_redirect_uri`.                                                                                                                                                  |
 | `sharepoint_refresh_token`      | Conditional    | OAuth2 refresh token. Requires `sharepoint_client_secret`.                                                                                                                                                                                                        |
 | `sharepoint_device_code`        | Conditional    | A pre-acquired OAuth2 device code (`device_code` flow).                                                                                                                                                                                                           |
@@ -73,7 +75,7 @@ The SharePoint connector supports two `from:` URL styles:
 Exactly one of `sharepoint_client_secret` (alone, for client-credentials), `sharepoint_bearer_token`, `sharepoint_auth_code` (with `sharepoint_client_secret` + `sharepoint_redirect_uri`), `sharepoint_refresh_token` (with `sharepoint_client_secret`), `sharepoint_device_code`, or `sharepoint_saml_assertion` must be supplied. Combining unrelated auth credentials is rejected at startup.
 :::
 
-When using the `sharepoint://` URL scheme, the standard listing-table parameters (`file_format`, `csv_has_header`, `csv_delimiter`, `json_pointer`, `hive_partitioning_enabled`, etc.) all apply — see [File Formats](./#file-formats) and the [Object Store File Formats](./#object-store-file-formats) reference for the full list.
+When using the `sharepoint://` URL scheme, the standard listing-table parameters (`file_format`, `csv_has_header`, `csv_delimiter`, `json_pointer`, `hive_partitioning_enabled`, etc.) all apply — see [File Formats](../index.md#file-formats) and the [Object Store File Formats](../index.md#object-store-file-formats) reference for the full list.
 
 ### `from` formats
 
@@ -237,6 +239,10 @@ TO 'sharepoint://me/Documents/Q2-report.pdf'
 
 :::warning[Limitations]
 - The `sharepoint:` (metadata-listing) syntax cannot create a dataset from a single file (e.g. an Excel spreadsheet) — datasets must be created from a folder of documents. Use the `sharepoint://` object-store syntax for single-file workflows.
+- With the `sharepoint://` syntax, a query on a CSV dataset fails with `changed during scan; retry`, although the file did not change. Parquet and JSON files are not affected. To read a CSV file, convert it to one of those formats.
+- An accelerated dataset with the `sharepoint://` syntax never loads: each refresh fails with `No object store available for`. An accelerated view over such a dataset fails in the same way. Query the dataset without acceleration, or use the `sharepoint:` syntax, which can be accelerated.
+- With the `sharepoint://` syntax, a dataset of text or document files, such as `.txt`, `.md`, `.pdf` or `.docx`, does not load, and neither does a dataset with `has_metadata_table: true`. Both fail with `Invalid file extension`. Use the `sharepoint:` syntax, which supports both.
+- `sharepoint://` datasets that share a drive form (`me`, `drives`, `sites`, `users`, or `groups`) must use the same credentials. Spice usually refuses the second configuration with `already registered under`, but when both datasets load at the same moment, one can read files with the other's account, without an error. For datasets with different accounts, use the `sharepoint:` syntax, or run a separate Spice instance for each account.
 - When a connection to Microsoft Graph fails while Spice opens or downloads a file (for example, during a network outage, or when a firewall blocks `graph.microsoft.com`), the request never finishes: a `sharepoint://` dataset on a single file does not load, and a query that reads files does not return. Each such request keeps one CPU core busy until Spice restarts, and no error is logged. Listing a folder is not affected: it returns an error, and can be tried again.
 - With the `sharepoint:` syntax and no document format (see `file_format`), when Microsoft Graph refuses to return a file (for example, because the application cannot read it, or the request is throttled), the `content` column holds the text of Microsoft Graph's error message instead of the file, and the query succeeds. To find rows that probably hold an error message, run `SELECT name FROM my_dataset WHERE regexp_like(content, '^\s*\{\s*"error"\s*:')`. With a document format such as `docx`, the query can fail with a document parsing error that does not name the cause.
 - `drive:<name>`, `group:<name>`, and `site:<name>` search only the first page of names that Microsoft Graph returns, so a name on a later page is reported as not found. When several drives, groups, or sites have the same name, Spice uses one of them. Use `driveId:`, `groupId:`, or `siteId:` to select an exact one.
@@ -246,7 +252,7 @@ TO 'sharepoint://me/Documents/Q2-report.pdf'
 
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
 
 ## Cookbook
 
