@@ -132,7 +132,7 @@ Kafka keeps the order of messages only within a partition, and [adding partition
 
 :::
 
-While the broker is down, Debezium cannot publish either. It keeps its place in the source database's log and continues from there once it runs again. Debezium Server can stop when a broker is away for long, so run it under a supervisor that restarts it, with its offsets on storage that survives the restart.
+While the broker is down, Debezium cannot publish either. It keeps its place in the source database's log and continues from there once it runs again, if the database still has that part of the log. Keep the log, such as the MySQL binlog, for longer than the longest outage. If Debezium loses its place, a new snapshot into the same topic is not enough, because it does not report the rows deleted in between: [rebuild the dataset](#rebuilding-a-dataset). Debezium Server can stop when a broker is away for long, so run it under a supervisor that restarts it, with its offsets on storage that survives the restart.
 
 ### Changes Spice Cannot Read
 
