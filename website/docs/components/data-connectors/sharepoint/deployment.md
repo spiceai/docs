@@ -22,7 +22,7 @@ The two `from:` styles behave differently in production:
 | One row is                      | A file or folder                      | A record inside a file                             |
 | Subfolders                      | Not read; each is one row             | Read                                               |
 | Acceleration                    | Supported                             | [Does not load](#known-limitations)                |
-| File formats                    | Any, as text in `content`             | Parquet and JSON. [CSV fails](#known-limitations)  |
+| File formats                    | Any, as text in `content`             | [Parquet and JSON only](#known-limitations)        |
 | Datasets with different accounts | Each uses its own                    | [One per drive form](#one-account-per-drive-form)  |
 
 ## Authentication & Secrets
@@ -109,6 +109,7 @@ The connector registers no metrics of its own. Monitor:
 
 - **CSV files cannot be read with `sharepoint://`.** Every query fails with `changed during scan; retry`, although the file did not change. Parquet and JSON files are not affected. To read a CSV file until this is fixed, convert it to one of those formats.
 - **An accelerated `sharepoint://` dataset never loads.** Each refresh fails with `No object store available for`. An accelerated view over a `sharepoint://` dataset fails in the same way. Query the dataset without acceleration.
+- **Text and document files cannot be read with `sharepoint://`**, and `has_metadata_table: true` keeps any `sharepoint://` dataset from loading. Both fail with `Invalid file extension`. The `sharepoint:` syntax supports both.
 - **Two accounts on one drive form** can be mixed up. See [One Account Per Drive Form](#one-account-per-drive-form).
 - **A connection that fails can leave a request waiting forever**, for example when a firewall blocks `graph.microsoft.com`.
 
@@ -124,6 +125,7 @@ The connector's page describes this and its other [limitations](./index.md#readw
 | `accessDenied` | A permission is missing, or an administrator has not consented to it. | See [Required Microsoft Graph permissions](./index.md#required-microsoft-graph-permissions). |
 | `TooManyRequests` | Microsoft Graph is throttling the application. | Accelerate `sharepoint:` datasets, and refresh less often. |
 | `changed during scan; retry` on every query | A CSV file read with `sharepoint://`. | See [Known Limitations](#known-limitations). |
+| `Invalid file extension` | A text or document file, or `has_metadata_table: true`, with `sharepoint://`. | Use the `sharepoint:` syntax. |
 | `No object store available for` | Acceleration of a `sharepoint://` dataset. | See [Known Limitations](#known-limitations). |
 | `already registered under 'sharepoint://…'` | Two `sharepoint://` datasets on one drive form have different settings. | See [One Account Per Drive Form](#one-account-per-drive-form). |
 | `content` holds `{"error": …}` | Microsoft Graph refused a download. | See [Throttling & Outages](#throttling--outages). |
