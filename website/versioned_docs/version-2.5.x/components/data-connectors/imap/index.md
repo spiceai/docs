@@ -29,9 +29,9 @@ datasets:
 | `reply_to`    | `List<Utf8>` | Yes      | The email address(es) to which replies should be sent.                           |
 | `message_id`  | `Utf8`       | Yes      | A unique identifier for the email message.                                       |
 | `in_reply_to` | `Utf8`       | Yes      | The `message_id` of the email this message is replying to, if applicable.        |
-| `content`     | `Utf8`       | Yes      | The raw email body of this message. Not retrieved when acceleration is disabled. |
+| `content`     | `Utf8`       | Yes      | The decoded text of the message. The column exists only when acceleration is enabled. See [Retrieving email body contents](#retrieving-email-body-contents). |
 
-If a MIME-encoded value is retrieved for a field, it is not decoded and the MIME-encoded value is returned in SQL queries.
+A MIME-encoded header value, such as a `subject` with non-ASCII characters, is returned as it was sent, without decoding.
 
 Most fields are optional, and depend on the implementation of the specific IMAP server being connected to. For example, the IMAP RFC specifies the `message_id` field SHOULD be supplied but the field is an optional field.
 
@@ -52,11 +52,12 @@ datasets:
       enabled: true
 ```
 
-With an acceleration enabled, the `content` field will be populated with the complete email body including headers, without any decoding applied. This field could be used for post-processing the email, like retrieving custom header values or decoding MIME-encoded content.
+With an acceleration enabled, the `content` field holds the text of the message, with its transfer encoding (base64 or quoted-printable) and character set decoded. In a message with several parts, it is the first `text/plain` part, or the first `text/html` part when there is no plain text. Custom headers cannot be queried.
 
 :::warning[Limitations]
 
-- Email attachments are currently not parsed from the email body into separate dataset fields. To read email attachments, parse the multipart encodings from the `content` field.
+- Email attachments have no columns of their own.
+- The text of an attached `text/plain` file can take the place of the message in `content`. This happens when the message itself is only HTML, or when the file comes before it.
 
 :::
 
@@ -69,7 +70,7 @@ Filters on the `date` column are pushed down to the IMAP server as a `SEARCH` co
 - **Server-side matching is a superset.** IMAP `SEARCH` compares the calendar day of the `Date:` header, disregarding time and timezone ([RFC 3501 §6.4.4](https://www.rfc-editor.org/rfc/rfc3501#section-6.4.4)), so each bound is widened by a day and Spice re-applies the predicate exactly on the returned rows. Results are identical to an unpushed scan; only the bytes transferred change.
 - **Very large match sets fall back to a full fetch.** When the set of matching messages is too large to express compactly as an IMAP identifier set, the connector fetches the whole mailbox instead. The filters are applied above the scan either way, so results are unaffected.
 
-To make an [acceleration](../../features/data-acceleration/) refresh incremental rather than re-reading the mailbox each cycle, set `time_column: date` so that `refresh_mode: append` and [`refresh_data_window`](../../reference/spicepod/datasets#accelerationrefresh_data_window) generate a `date` predicate for the connector to push down:
+To make an [acceleration](../../../features/data-acceleration/index.md) refresh incremental rather than re-reading the mailbox each cycle, set `time_column: date` so that `refresh_mode: append` and [`refresh_data_window`](../../../reference/spicepod/datasets.md#accelerationrefresh_data_window) generate a `date` predicate for the connector to push down:
 
 ```yaml
 datasets:
@@ -83,7 +84,10 @@ datasets:
       enabled: true
       refresh_mode: append
       refresh_check_interval: 10m
+      refresh_append_overlap: 7d
 ```
+
+The `date` column holds the time that the sender wrote in the message, so a message can arrive after another one that has a later date. An `append` refresh loads such a message only when it is within [`refresh_append_overlap`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap).
 
 Scans also only request the raw message body when it is needed to populate `content` — that is, when acceleration is enabled (see [Retrieving email body contents](#retrieving-email-body-contents)). A dataset without acceleration transfers envelopes only, and never the MIME parts and attachments of every message. Every body section is requested with `.PEEK`, so querying a dataset never marks messages as read (`\Seen`) on the server.
 
@@ -118,7 +122,7 @@ SELECT COUNT(*) FROM emails;
 +----------+
 ```
 
-The dataset name cannot be a [reserved keyword](../../reference/spicepod/keywords).
+The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords.md).
 
 ### `params`
 
@@ -131,7 +135,7 @@ The IMAP connector supports the following connection and authentication paramete
 | `imap_host`     | The host or IP address of the IMAP server to connect to. Required unless the address in `from` ends in `@gmail.com` or `@outlook.com`. Other domains, including custom domains hosted by Google or Microsoft, need it. |
 | `imap_port`     | Optional. The port of the IMAP server to connect to. Defaults to `993`.                                                                         |
 | `imap_mailbox`  | Optional. The mailbox to read mail from. Defaults to `INBOX`, the standard email inbox.                                      |
-| `imap_ssl_mode` | Optional. The IMAP SSL mode to use. Defaults to `auto`, permitted values of `tls`, `starttls`, `disabled` or `auto`.          |
+| `imap_ssl_mode` | Optional. The IMAP SSL mode to use: `tls`, `starttls`, `disabled` or `auto`, the default. On a port other than `993`, `auto` sends the password in plain text when the server does not offer `STARTTLS`, so set `tls` or `starttls`. |
 
 ## Examples
 
@@ -146,9 +150,13 @@ datasets:
       imap_password: ${ secrets:IMAP_PASSWORD }
 ```
 
+## Deployment
+
+For authentication, encryption, refreshes, recovery and sizing in production, see the [Deployment Guide](./deployment.md).
+
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
 
 ## Cookbook
 

@@ -599,7 +599,7 @@ each full-refresh event is a rebuild; the preceding log gives its reason.
 | Schema registry required | Yes (Avro/Protobuf)                             | No — schema derived from Postgres catalog |
 | Latency                  | Kafka-bound (~100 ms+)                          | Commit-driven, typically &lt;100 ms   |
 
-For greenfield Postgres → Spice CDC, prefer native WAL streaming. If Kafka is already deployed for other reasons, the [Debezium](../../components/data-connectors/debezium) path continues to work.
+For greenfield Postgres → Spice CDC, prefer native WAL streaming. If Kafka is already deployed for other reasons, the [Debezium](../../components/data-connectors/debezium/index.md) path continues to work.
 
 ## See also
 

@@ -180,6 +180,10 @@ INSERT INTO my_lakehouse.main.customers (id, name, email)
 VALUES (1, 'Acme Corp', 'info@acme.com');
 ```
 
+:::warning[Wait for a refresh after a table is recreated]
+If another client drops a table and creates it again with its columns in another order, an `INSERT` through Spice stores values in the wrong columns, without an error, until the catalog's next refresh. The refresh runs every minute. Stop writes to the table before recreating it, and resume them after the refresh.
+:::
+
 A second catalog or a [dataset](../data-connectors/ducklake/index.md) can write to the same lake. When the metadata is a local file, they share one DuckDB database and must agree on some settings. See [Share a Local Metadata File](../data-connectors/ducklake/deployment.md#share-a-local-metadata-file).
 
 ### Create and drop tables

@@ -118,6 +118,7 @@ The table maps DuckLake column types to the [Arrow data types](https://arrow.apa
 
 - **`HUGEINT` and `UHUGEINT`**: a value with more than 38 digits is returned as a different number, without an error. Store such values as `VARCHAR`.
 - **`TIMETZ`**: the offset is dropped, so `12:00:00+02` and `12:00:00+00` both read as `12:00:00`. Use `TIMESTAMPTZ`, or store the offset in a column of its own.
+- **`TIMESTAMP_NS`**: the column is read exactly, but a filter on it with a `TIMESTAMP '...'` literal, and an append refresh that uses it as `time_column`, compare microseconds. They can return the wrong rows or miss a new one. Write the literal as a plain string, and set [`refresh_append_overlap: 1s`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap).
 
 :::
 
@@ -172,6 +173,10 @@ datasets:
 ```sql
 INSERT INTO customer (c_custkey, c_name) VALUES (1, 'Acme Corp');
 ```
+
+:::warning[Restart Spice after a table is recreated]
+If another client drops a table and creates it again with its columns in another order, an `INSERT` through Spice stores values in the wrong columns, without an error, even when the statement names its columns. Restart Spice before writing to that table again.
+:::
 
 :::danger[Give a local metadata file one writer]
 When `ducklake_connection_string` is a local file, set `access: read_write` on only one dataset of the lake, or write through one [catalog](../../catalogs/ducklake.md) instead. Two connectors that write to the same local metadata file corrupt it. See the [Deployment Guide](./deployment.md#choose-a-metadata-database).

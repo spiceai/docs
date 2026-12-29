@@ -133,7 +133,7 @@ Spice stores a value only when it has a JSON type that its declared column is re
 | `numeric(p, s)` | A number, or a decimal as Debezium encodes it: a base64 string (`decimal.handling.mode=precise`), or an object with `scale` and `value`. |
 | `date` | An integer count of days since 1970-01-01, as Debezium's `io.debezium.time.Date` is. |
 | `time` | An integer count of microseconds since midnight, or a string such as `02:12:51.219026Z`. |
-| `timestamp`, `timestamptz` | An ISO 8601 string or an integer. See [Timestamp Columns](../../components/data-connectors/debezium.md#timestamp-columns). |
+| `timestamp`, `timestamptz` | An ISO 8601 string or an integer. See [Timestamp Columns](../../components/data-connectors/debezium/index.md#timestamp-columns). |
 | `bytea` | A base64 string. |
 | `T[]` | An array. Each element is a value of `T` or `null`. |
 
@@ -234,6 +234,7 @@ Prefer a native path when one exists. Use push ingest for Oracle, SQL Server, Db
 
 ## Limitations
 
+- **An update can replace a long PostgreSQL value with a placeholder.** By default, PostgreSQL does not send Debezium a long value (usually over 2 kB) that an update leaves unchanged. Debezium sends the text `__debezium_unavailable_value` in its place, and Spice stores that text over the real value in a `utf8` column. The request returns `200 OK`, and nothing is logged. To prevent this, run `ALTER TABLE <table> REPLICA IDENTITY FULL` on each captured table before you start Debezium. To repair rows that already hold the placeholder, run it, then update each of those rows in PostgreSQL. See [Toasted values](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-toasted-values) in the Debezium documentation.
 - **Events that change no row are refused.** Schema change, heartbeat, and transaction events, and a request with only message events, get `400 Bad Request`, and Debezium Server stops after five refusals. Turn them off as described in [Events Without a Row](./debezium-ingest-deployment.md#events-without-a-row).
 - **Two kinds of event stop the dataset until Spice restarts.** A create or update whose `after` has `null` for a primary key column, or leaves the column out, gets `400 Bad Request`. So does an Avro message event (`op: m`). Every later push to the dataset then gets `404 Not Found`. Use only columns that are never `NULL` in `primary_key`, and do not send message events as Avro.
 - **Only the first event of an Avro body is applied.** A request with two Avro events returns `200 OK` with `applied: 1`, and the second is lost. Send one Avro event in each request.

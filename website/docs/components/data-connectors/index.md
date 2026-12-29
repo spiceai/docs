@@ -97,7 +97,7 @@ Supported Data Connectors include:
 [cosmosdb]: ./cosmosdb/index.md
 [huggingface]: ./huggingface/index.md
 [gitrepo]: ./git/index.md
-[debezium]: ./debezium.md
+[debezium]: ./debezium/index.md
 [cdc]: ../../features/cdc/debezium-ingest.md
 
 ## File Formats

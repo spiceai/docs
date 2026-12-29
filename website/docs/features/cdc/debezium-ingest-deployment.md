@@ -157,6 +157,7 @@ Queries return no rows, then part of them, until the snapshot is complete. Do no
 | `401 Unauthorized`, `403 Forbidden` | No key, a read-only key, or `runtime.auth` is not configured. | See [Authentication & Secrets](#authentication--secrets). |
 | `413 Payload Too Large` | The request is over the size limit. | See [Sizing](#sizing). |
 | `431 Request Header Fields Too Large` | Debezium Server 3.2 or 3.3. | Use another version. See [Versions](#versions). |
+| A `utf8` column holds `__debezium_unavailable_value` | The PostgreSQL table does not have `REPLICA IDENTITY FULL`. | Set it, then update the affected rows in PostgreSQL. See [Limitations](./debezium-ingest.md#limitations). |
 | Rows deleted at the source remain | Debezium took a new snapshot after losing its offsets, or skipped a `TRUNCATE`. | [Reset the dataset](#resetting-a-dataset). |
 
 For other limits, see [Limitations](./debezium-ingest.md#limitations).

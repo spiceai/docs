@@ -141,7 +141,7 @@ Appending modified files is only supported for datasets that support setting the
 
 ### Changes (CDC)
 
-Datasets configured with acceleration `refresh_mode: changes` requires a [Change Data Capture (CDC)](../cdc) supported data connector. Initial CDC support in Spice is supported by the [Debezium data connector](../../components/data-connectors/debezium).
+Datasets configured with acceleration `refresh_mode: changes` requires a [Change Data Capture (CDC)](../cdc) supported data connector. Initial CDC support in Spice is supported by the [Debezium data connector](../../components/data-connectors/debezium/index.md).
 
 ### Caching
 

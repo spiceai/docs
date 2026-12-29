@@ -150,6 +150,8 @@ SELECT * FROM read_json('todos.json');
   - Unsupported:
     - `SELECT MAP(['key1', 'key2', 'key3'], [10, 20, 30])`
 - The DuckDB connector does not support `Decimal256` (76 digits), as it exceeds DuckDB's maximum Decimal width of 38 digits.
+- A `TIMESTAMP '...'` literal is compared with a `TIMESTAMP_NS` column in microseconds: its last three digits are dropped, so a filter with `=`, `<>`, `>=`, or `IN` can return the wrong rows, without an error. Write the value as a plain string, which is compared exactly: `WHERE ts = '2026-03-01 10:00:00.123456001'`.
+- With `refresh_mode: append` and a `TIMESTAMP_NS` `time_column`, a new row in the same microsecond as the newest accelerated row is never loaded. Set [`refresh_append_overlap: 1s`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap) to load it.
 
 :::
 
