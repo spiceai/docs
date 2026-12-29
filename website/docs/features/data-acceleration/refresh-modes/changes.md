@@ -61,4 +61,4 @@ Schema changes on the source are not applied silently. See [`on_schema_change`](
 ## Related Topics
 
 - [Change Data Capture](../../cdc)
-- [Debezium Data Connector](../../../components/data-connectors/debezium)
+- [Debezium Data Connector](../../../components/data-connectors/debezium/index.md)

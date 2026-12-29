@@ -1,0 +1,158 @@
+---
+title: 'Debezium Data Connector Deployment Guide'
+sidebar_label: 'Deployment Guide'
+description: 'Operating guide for the Debezium data connector in production: Kafka permissions, consumer groups, restarts, message retention, outages, schema changes, and monitoring.'
+sidebar_position: 10
+pagination_prev: null
+pagination_next: null
+tags:
+  - data-connectors
+  - debezium
+  - observability
+---
+
+This guide covers running the [Debezium Data Connector](./index.md) in production: the Kafka permissions it needs, how consumer groups behave with several datasets or instances, what happens during restarts and outages, and what to monitor. It is about the `debezium:` connector, which reads change events from Kafka. For Debezium Server posting change events to Spice over HTTP, see [Debezium push ingest](../../../features/cdc/debezium-ingest.md).
+
+## Topology
+
+Each dataset follows one topic, which holds the changes of one source table. Each dataset has its own Kafka consumer, reads every partition of its topic, and keeps its own copy of the table. Several Spice instances can follow the same topic: each one reads all of it, so the brokers send the data once per dataset per instance.
+
+:::warning[Do not share a consumer group]
+
+Kafka divides a topic's partitions among the members of a consumer group. When two datasets, or two Spice instances, use the same `kafka_consumer_group_id`, each one receives only part of the changes. One can then report `Ready` and return a table with rows missing, without an error, while the other never becomes ready.
+
+Leave `kafka_consumer_group_id` unset, so that Spice generates a different group for each dataset and instance. If your brokers require fixed names, give every dataset on every instance its own.
+
+:::
+
+Use `mode: file` for the acceleration, on storage that survives a restart. Spice then stores the offset of the last change it applied in each partition beside the rows, and resumes from there. With `mode: memory`, every restart reads the topic again from its oldest message.
+
+## Authentication & Secrets
+
+### Kafka Permissions
+
+Spice only reads from Kafka. Each dataset's account needs these [Kafka permissions](https://kafka.apache.org/documentation/#security_authz):
+
+| Resource | Operation | Used for |
+| -------- | --------- | -------- |
+| The topic | `Read` | Listing the topic's partitions and reading its change events. |
+| Groups whose name starts with `spice.ai-<dataset>-` | `Read` | Reading the topic when `kafka_consumer_group_id` is not set. Spice names the group `spice.ai-<dataset>-<uuid>`. |
+| The group in `kafka_consumer_group_id` | `Read` | Reading the topic when it is set. |
+
+```shell
+kafka-acls.sh --bootstrap-server broker1.example.com:9093 --command-config admin.properties \
+  --add --allow-principal User:spice_reader --operation Read --topic dbserver1.public.orders
+
+kafka-acls.sh --bootstrap-server broker1.example.com:9093 --command-config admin.properties \
+  --add --allow-principal User:spice_reader --operation Read \
+  --group spice.ai-orders- --resource-pattern-type prefixed
+```
+
+In the second command, `orders` is the dataset name. If you set `kafka_consumer_group_id`, grant that one group instead, with `--resource-pattern-type literal`.
+
+### Spicepod
+
+```yaml
+datasets:
+  - from: debezium:dbserver1.public.orders
+    name: orders
+    params:
+      kafka_bootstrap_servers: broker1.example.com:9093,broker2.example.com:9093
+      kafka_security_protocol: sasl_ssl
+      kafka_sasl_mechanism: SCRAM-SHA-512
+      kafka_sasl_username: ${secrets:KAFKA_USERNAME}
+      kafka_sasl_password: ${secrets:KAFKA_PASSWORD}
+      kafka_ssl_ca_location: /etc/spice/certs/kafka-ca.pem
+    metrics:
+      - name: records_lag
+      - name: records_consumed_total
+      - name: bytes_consumed_total
+    acceleration:
+      enabled: true
+      engine: cayenne
+      mode: file
+      refresh_mode: changes
+```
+
+Keep the user name and password in a [secret store](../../secret-stores/index.md). Use `sasl_ssl`, the default, or `ssl` in production, and leave `kafka_enable_ssl_certificate_verification` on.
+
+## Preparing the Source
+
+- **Give every message a key.** Spice applies updates and deletes by the Kafka message key. Give the source table a primary key, or set `message.key.columns` in the Debezium connector. See [Kafka message keys](./index.md#kafka-message-keys).
+- **On PostgreSQL, set `REPLICA IDENTITY FULL`** on each table, so that a delete carries the whole old row. Spice reads that row as well as the key, and skips a delete whose row it cannot read. See [Change Events That Fail to Decode](./index.md#change-events-that-fail-to-decode).
+- **Send the schema with each event.** Spice reads column types from it. Debezium's JSON converter does this unless `value.converter.schemas.enable` is `false`.
+- **Tombstones are fine.** Debezium follows each delete with a message that has a key and no value. Spice skips it.
+
+## Restarts
+
+With `mode: file`, a restarted instance resumes after the last offset it stored, and `/v1/ready` returns `503` until the dataset holds every change that was on the topic when it started.
+
+- **After a normal shutdown**, each dataset leaves its consumer group as Spice stops, so the restarted instance is ready as soon as it has caught up.
+- **After an abrupt stop**, such as a crash or `SIGKILL`, the brokers hold the topic's partitions for the stopped instance until its session times out. The restarted instance is ready about 45 seconds after it starts.
+
+Plan deployments for this:
+
+- Run at least two instances and replace them one at a time, waiting for `/v1/ready` to return `200`.
+- Give startup probes more than a minute.
+
+### Message Retention
+
+A Debezium topic holds changes, not the table. Spice needs every change since the offset it stored, or, for a dataset with no stored data, enough of the topic to rebuild the table.
+
+Set the topic's retention to longer than the longest time Spice can be down, plus the time it needs to catch up.
+
+:::warning
+
+If changes expire before Spice reads them, the dataset is wrong and does not say so. It continues at the oldest change the topic still holds and reports `Ready`. Rows inserted or updated by the expired changes are missing or out of date, and rows they deleted are still there. The only sign is a line in the log that contains `offset reset` and `Offset out of range`. Alert on it, and [rebuild the dataset](#rebuilding-a-dataset).
+
+:::
+
+## Outages and Recovery
+
+| Situation | What Spice does |
+| --------- | --------------- |
+| The brokers are unreachable when Spice restarts with stored rows | `/v1/ready` returns `503`. Spice retries, and becomes ready with the current rows once the brokers are back, without a restart. |
+| The brokers are unreachable after the dataset has loaded | Queries keep returning the rows already loaded, `/v1/ready` returns `200`, and the dataset stays `Ready`. Spice logs `All Kafka brokers are down for dataset '<name>'` and retries. |
+| The brokers come back | Spice resumes at the next change and applies each one once, without a restart. |
+| Partitions are added to the topic | Spice finds them within about 5 minutes and reads each from its first change. |
+
+While the broker is down, Debezium cannot publish either. It keeps its place in the source database's log and continues from there once it runs again. Debezium Server can stop when a broker is away for long, so run it under a supervisor that restarts it, with its offsets on storage that survives the restart.
+
+### Changes Spice Cannot Read
+
+Spice skips a change event it cannot decode and applies the ones around it. The dataset's status becomes `Error` with the cause, and `/v1/ready` keeps returning `200`. After a restart the dataset reports `Ready` again, although the change is still missing, so record the error before you restart, then [rebuild the dataset](#rebuilding-a-dataset). See [Change Events That Fail to Decode](./index.md#change-events-that-fail-to-decode).
+
+### Rebuilding a Dataset
+
+Rebuild a dataset when it has missed a change. Its rows are deleted and loaded again from the topic, so first make sure that the topic still holds the latest change of every row. The sure way is to have Debezium take a new snapshot of the table.
+
+1. Try it first with a second dataset that has another name, reads the same topic, and sets no `kafka_consumer_group_id`. Compare its rows with the source table, then remove it.
+2. Set [`mode: file_create`](../../../reference/spicepod/datasets.md#accelerationmode) and restart Spice. It reads the topic from its oldest message.
+3. When the dataset is ready, set `mode: file` again. With `file_create`, every restart rebuilds the dataset.
+
+## Monitoring
+
+Enable the [component metrics](../../../features/observability/component_metrics.md) as shown in [Spicepod](#spicepod).
+
+| Signal | Alert when |
+| ------ | ---------- |
+| `records_lag` | It keeps rising. Spice is reading more slowly than Debezium writes. |
+| `records_consumed_total` | It stops rising while the source table changes. |
+| `dataset_acceleration_cdc_decode_errors` | It rises. A change was skipped. |
+| Dataset `status` from `GET /v1/datasets?status=true` | It is `Error`. |
+| `All Kafka brokers are down for dataset` in the log | It repeats for longer than a broker restart takes. |
+| `offset reset` in the log | It appears. Changes expired before Spice read them. |
+
+Monitor Debezium too. When it stops, the topic goes quiet and Spice has nothing to report: the dataset stays `Ready` with rows that no longer change.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Resolution |
+| ------- | ------------ | ---------- |
+| `GroupAuthorizationFailed` | The account cannot use the consumer group. | Grant `Read` on the group. See [Kafka Permissions](#kafka-permissions). |
+| `No message received from Kafka topic`, although the topic holds messages | The account cannot read the topic. The message does not say so. | Grant `Read` on the topic. See [Kafka Permissions](#kafka-permissions). |
+| `No message received from Kafka topic`, and the topic is empty or does not exist | Debezium has not written to the topic yet, and the dataset declares no `columns`. | Start Debezium first, or declare `columns` with types and `acceleration.primary_key`. |
+| `carry no Kafka message key` | The source table has no primary key. | See [Kafka message keys](./index.md#kafka-message-keys). |
+| Rows are missing with no error | Another dataset or instance uses the same `kafka_consumer_group_id`. | Give each one its own group. See [Topology](#topology), then [rebuild the dataset](#rebuilding-a-dataset). |
+| `belongs to a different Kafka consumer group` | `kafka_consumer_group_id` changed after the dataset was first loaded. | Set the earlier group again, or [rebuild the dataset](#rebuilding-a-dataset). |
+| `The topic has changed from` | `from` names another topic than the one the stored rows came from. | Rename the dataset, or [rebuild it](#rebuilding-a-dataset). |
