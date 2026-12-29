@@ -275,7 +275,7 @@ The SMB connector is read-only. Write operations such as `put`, `delete`, and `c
 
 Only username/password authentication is supported. Kerberos is not available, and a `DOMAIN\user` name is refused.
 
-SMB encryption is not supported. A dataset does not load when the server or the share requires encryption, and fails with `invalid SMB2 header`. [Azure Files requires encryption](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-planning#encryption-in-transit) for storage accounts created in the Azure portal, unless the setting was changed. Without encryption, anyone who can read the network traffic can read the data, so connect over a private network or a VPN.
+SMB encryption is not supported. A dataset does not load when the server or the share requires encryption, and fails with `invalid SMB2 header`. [Azure Files](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-planning#encryption-in-transit) requires it by default, so it is not supported with its default settings. Without encryption, anyone who can read the network traffic can read the data, so connect over a private network or a VPN.
 
 A dataset that is not [accelerated](../../../features/data-acceleration/index.md) stops answering when the server closes its connections, for example when it restarts, and keeps failing until Spice restarts. Accelerate SMB datasets in production.
 

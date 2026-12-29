@@ -39,17 +39,20 @@ datasets:
 
 ## Encryption & Network
 
-The connector signs its messages, so a changed message is refused. It does not encrypt them: anyone who can read the network traffic can read the data.
+The connector signs its messages, so a changed message is refused. It does not encrypt them: anyone who can read the network traffic can read the data, and can try to guess the password from a login they recorded.
 
 - Connect to the server over a private network or a VPN.
-- A server or share that requires SMB encryption does not work. In Samba, `smb encrypt = desired` is refused as well as `required`.
-- [Azure Files requires encryption](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-planning#encryption-in-transit) for storage accounts created in the Azure portal, unless the setting was changed.
+- Use a long, random password that is used nowhere else.
+- A server or share that requires SMB encryption does not work. In Samba, `smb encrypt = desired` is refused as well as `required`. Do not lower a server's encryption setting for Spice. Use another connector, or a separate share with data that may cross your network unencrypted.
+- [Azure Files](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-planning#encryption-in-transit) requires encryption by default, so it is not supported with its default settings.
 - The server must accept SMB 3.1.1. The connector offers no older version.
-- Open TCP port 445, or the port set in `from` or `smb_port`, from Spice to the server.
+- Open TCP port 445, or the port set in `from` or `smb_port`, from Spice's address only. Never expose it to the internet.
 
 ## Connections
 
-Spice opens four connections to the server for each share, with a login on each, and keeps them open. Datasets with the same server, port, user and password share the connections of a share. More queries do not open more connections: in a test, 40 queries at once on one of two shares kept the total at eight.
+For queries on datasets that are not accelerated, Spice opens four connections to the server for each share, with a login on each, and keeps them open. Datasets with the same server, port, user and password share the connections of a share. More queries do not open more connections: in a test, 40 queries at once on one of two shares kept the total at eight.
+
+Each refresh of an accelerated dataset opens four connections of its own. To size the server's session limit, count four for each share that is queried directly, and four for each refresh that can run at the same time.
 
 Each connection carries one request at a time, so a slow server makes queries on the same share wait for each other.
 
