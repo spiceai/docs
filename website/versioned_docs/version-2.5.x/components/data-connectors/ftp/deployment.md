@@ -96,6 +96,7 @@ The connector registers no metrics of its own. Monitor:
 
 ## Known Limitations
 
+- **Two datasets on one FTP or SFTP server can return each other's rows.** Datasets whose `from` has the same scheme and host, but whose port or user parameters differ (`ftp_port` and `ftp_user`, or `sftp_port` and `sftp_user`), share one connection. A query that joins them, or two queries at the same time, can read both from the same server and with the same user. No error is returned. Give each dataset a host name of its own, such as two DNS names for one server. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
 - **SFTP leaves out symbolic links without a warning.** Compare the row count with the server's files when you first load a dataset.
 - **A directory that cannot be listed has a different effect for each protocol.** An SFTP dataset does not load. An FTP dataset loads without that directory's files, and Spice logs `Failed to list directory`.
 - **Files that change during a query.** A query can open the same file more than once, and Spice does not check that it is still the same file. Do not replace a file that a query or refresh can read, even with a rename. Give each new file a name that was not used before, write it outside the dataset's path, and then move it into place. Delete an old file only when no query or refresh is reading it.
