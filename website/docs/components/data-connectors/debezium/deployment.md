@@ -81,19 +81,19 @@ Keep the user name and password in a [secret store](../../secret-stores/index.md
 - **Give every message a key.** Spice applies updates and deletes by the Kafka message key. Give the source table a primary key, or set `message.key.columns` in the Debezium connector. See [Kafka message keys](./index.md#kafka-message-keys).
 - **On PostgreSQL, set `REPLICA IDENTITY FULL`** on each table, so that a delete carries the whole old row. Spice reads that row as well as the key, and skips a delete whose row it cannot read. See [Change Events That Fail to Decode](./index.md#change-events-that-fail-to-decode).
 - **Send the schema with each event.** Spice reads column types from it. Debezium's JSON converter does this unless `value.converter.schemas.enable` is `false`.
-- **Tombstones are fine.** Debezium follows each delete with a message that has a key and no value. Spice skips it.
+- **Keep the delete events.** Debezium sends a delete as two messages: an event that carries the old row, then a [tombstone](https://kafka.apache.org/documentation/#compaction), which has a key and no value. Spice applies the event and skips the tombstone. See [Compacted Topics](#compacted-topics).
 
 ## Restarts
 
 With `mode: file`, a restarted instance resumes after the last offset it stored, and `/v1/ready` returns `503` until the dataset holds every change that was on the topic when it started.
 
 - **After a normal shutdown**, each dataset leaves its consumer group as Spice stops, so the restarted instance is ready as soon as it has caught up.
-- **After an abrupt stop**, such as a crash or `SIGKILL`, the brokers hold the topic's partitions for the stopped instance until its session times out. The restarted instance is ready about 45 seconds after it starts.
+- **After an abrupt stop**, such as a crash or `SIGKILL`, the brokers hold the topic's partitions for the stopped instance until its session times out, about 45 seconds. Only then does the restarted instance start to catch up.
 
 Plan deployments for this:
 
 - Run at least two instances and replace them one at a time, waiting for `/v1/ready` to return `200`.
-- Give startup probes more than a minute.
+- Give startup probes a minute, plus the time Spice needs to read the changes made while it was down.
 
 ### Message Retention
 
@@ -107,28 +107,44 @@ If changes expire before Spice reads them, the dataset is wrong and does not say
 
 :::
 
+### Compacted Topics
+
+:::warning
+
+On a topic with `cleanup.policy=compact`, a dataset that was behind can keep rows that the source table deleted, with no error and nothing in the log. Compaction removes the event of a delete and leaves its tombstone. An instance that had already stored the row, and reads the topic after that, skips the tombstone, so the row stays.
+
+:::
+
+Set the topic's `min.compaction.lag.ms` to longer than the longest time Spice can be down, plus the time it needs to catch up. Kafka then keeps each delete event for at least that long. If Spice was down for longer, [rebuild the dataset](#rebuilding-a-dataset).
+
 ## Outages and Recovery
 
 | Situation | What Spice does |
 | --------- | --------------- |
 | The brokers are unreachable when Spice restarts with stored rows | `/v1/ready` returns `503`. Spice retries, and becomes ready with the current rows once the brokers are back, without a restart. |
 | The brokers are unreachable after the dataset has loaded | Queries keep returning the rows already loaded, `/v1/ready` returns `200`, and the dataset stays `Ready`. Spice logs `All Kafka brokers are down for dataset '<name>'` and retries. |
-| The brokers come back | Spice resumes at the next change and applies each one once, without a restart. |
+| The brokers come back | Spice resumes after the last change it stored and catches up, without a restart. |
 | Partitions are added to the topic | Spice finds them within about 5 minutes and reads each from its first change. |
 
 While the broker is down, Debezium cannot publish either. It keeps its place in the source database's log and continues from there once it runs again. Debezium Server can stop when a broker is away for long, so run it under a supervisor that restarts it, with its offsets on storage that survives the restart.
 
 ### Changes Spice Cannot Read
 
-Spice skips a change event it cannot decode and applies the ones around it. The dataset's status becomes `Error` with the cause, and `/v1/ready` keeps returning `200`. After a restart the dataset reports `Ready` again, although the change is still missing, so record the error before you restart, then [rebuild the dataset](#rebuilding-a-dataset). See [Change Events That Fail to Decode](./index.md#change-events-that-fail-to-decode).
+Spice skips a change event it cannot decode and applies the ones around it. The dataset's status becomes `Error` with the cause, and queries keep working without that change. See [Change Events That Fail to Decode](./index.md#change-events-that-fail-to-decode).
+
+- **When the dataset had already loaded**, `/v1/ready` keeps returning `200`. After a restart the dataset reports `Ready` again, although the change is still missing, so record the error before you restart.
+- **When the event is read during the first load**, or while a dataset is rebuilt, `/v1/ready` returns `503`.
+
+Correct the cause first, such as a column declared with the wrong type, then [rebuild the dataset](#rebuilding-a-dataset).
 
 ### Rebuilding a Dataset
 
-Rebuild a dataset when it has missed a change. Its rows are deleted and loaded again from the topic, so first make sure that the topic still holds the latest change of every row. The sure way is to have Debezium take a new snapshot of the table.
+Rebuild a dataset when it has missed a change. Load it from a new topic that holds a complete snapshot of the source table. The old topic can repeat the problem: it still holds the event that Spice could not read, and if that event was a delete, the deleted row comes back.
 
-1. Try it first with a second dataset that has another name, reads the same topic, and sets no `kafka_consumer_group_id`. Compare its rows with the source table, then remove it.
-2. Set [`mode: file_create`](../../../reference/spicepod/datasets.md#accelerationmode) and restart Spice. It reads the topic from its oldest message.
-3. When the dataset is ready, set `mode: file` again. With `file_create`, every restart rebuilds the dataset.
+1. Set up a second Debezium connector for the table with another `topic.prefix`, so that it takes a full snapshot into a new topic.
+2. Add a second dataset with another name that reads the new topic, and set no `kafka_consumer_group_id`. Check that its status is `Ready` and that its rows match the source table, then remove it.
+3. In the original dataset, set `from` to the new topic, remove or change `kafka_consumer_group_id`, and set [`mode: file_create`](../../../reference/spicepod/datasets.md#accelerationmode). Restart Spice. It deletes the stored rows and loads the new topic from its first message.
+4. When the dataset is `Ready`, set `mode: file` again. With `file_create`, every restart rebuilds the dataset.
 
 ## Monitoring
 
