@@ -74,13 +74,17 @@ Microsoft Graph [limits requests](https://learn.microsoft.com/en-us/graph/thrott
 | Microsoft Graph answers `503` when Spice starts | The dataset loads once Microsoft Graph works again. | The same. `/v1/ready` returns `503` until the first load succeeds. |
 | The server accepts the request and never answers | The query waits without a time limit. Other queries and `/health` are not affected. | Queries keep answering, but the refresh waits, and no later refresh starts until the connection closes. |
 
-To detect stored error messages after a refresh, count them:
+To find stored error messages after a refresh:
 
 ```sql
 SELECT name FROM reports WHERE regexp_like(content, '^\s*\{\s*"error"\s*:');
 ```
 
-The next successful refresh replaces them.
+With `refresh_mode: full`, the next refresh whose downloads succeed replaces them. With `refresh_mode: append`, they stay until the file changes, because the refresh skips files with an unchanged `last_modified_at`. Run a full refresh once to replace them:
+
+```shell
+spice refresh reports --refresh-mode full
+```
 
 ## Capacity & Sizing
 
