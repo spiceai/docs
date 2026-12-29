@@ -37,12 +37,12 @@ datasets:
 
 ## Server Connection Limits
 
-Spice opens a new connection, with a new login, for each listing and each read. It does not reuse or pool connections, and has no setting that limits them. One query that reads two CSV files in two directories opens:
+Spice opens a new connection, with a new login, for each listing and each read, and has no setting that limits them. For FTP, it also keeps up to four connections to look up file sizes and times. When all four are in use, other reads wait for one. One query that reads two CSV files in two directories opens:
 
 | Protocol | Connections | Used for |
 | -------- | ----------- | -------- |
 | SFTP | 5 | 1 to list the directories, 4 to read the files |
-| FTP | 6 | 1 for each of the 2 directories, 4 to read the files |
+| FTP | 6 or more | 1 for each of the 2 directories, 4 to read the files, and any that look up file details |
 
 Queries that run at the same time add up. In a test, 40 such queries at once had 32 to 42 SFTP connections open together.
 
@@ -58,9 +58,20 @@ Check the server's other limits too, such as sessions per user, connections per 
 
 ## Timeouts
 
-`client_timeout` defaults to `20s`. It limits a connection attempt from start to end. For SFTP, it also limits each later wait for the server, such as opening a file. Such a wait can happen more than once in a query, so a query can take longer than `client_timeout` to fail.
+`client_timeout` defaults to `20s`. It limits a connection attempt from start to end, including the login. What happens when the server stops answering after the login depends on the protocol:
 
-When a server accepts connections and does not answer, a query on it fails after `client_timeout`. Queries on other datasets are not affected.
+- **SFTP.** `client_timeout` also limits each later wait for the server, such as opening a file. Such a wait can happen more than once in a query, so a query can take longer than `client_timeout` to fail.
+- **FTP.** Nothing in the connector limits the wait. A query can wait for as long as the connection stays open.
+
+Set [`runtime.query.timeout`](../../../reference/spicepod/runtime.md#runtimequerytimeout) to end such queries. It applies to every query, so choose a value above your longest one:
+
+```yaml
+runtime:
+  query:
+    timeout: 5m
+```
+
+Queries on other datasets are answered while a server does not respond.
 
 ## Failures & Recovery
 
@@ -97,6 +108,7 @@ The connector's page lists its other [limitations](./index.md#limitations).
 | ------- | ------------ | ---------- |
 | `Failed getting banner` | The server closed the connection before the login, usually because too many were open. | Raise `MaxStartups`, or accelerate the dataset. |
 | `Timed out waiting on socket` | The server did not answer within `client_timeout`. | Check the server's load, then raise `client_timeout`. |
+| An FTP query does not finish | The server stopped answering after the login. | Set `runtime.query.timeout`, and check the server. |
 | `Authentication failed (username/password)` | The user name or password is wrong, or the server does not accept password logins. | Check the secret, and `PasswordAuthentication` on the server. |
 | `[SFTP(3)] permission denied` | The user cannot list a directory or read a file under `from`. | Give the user read access to all of it, or narrow `from`. |
 | `connecting to <host>:<port> failed: Connection refused` | The server is down, or the port is wrong. | Check the server, and `sftp_port`. |
