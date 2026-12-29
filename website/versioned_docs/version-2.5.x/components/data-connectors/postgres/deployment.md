@@ -55,7 +55,7 @@ The connector maintains a per-dataset connection pool:
 
 When `pg_connection_pool_min_idle` exceeds `connection_pool_size`, the pool silently caps idle connections at the pool size.
 
-A query that finds every connection in use waits up to 30 seconds for one, then fails with `Timed out in bb8`. With the default of 5, five long queries are enough to make a sixth wait.
+A query waits up to 30 seconds for a connection, then fails with `Timed out in bb8`. With the default of 5, five long queries are enough to make a sixth wait. The same error appears when PostgreSQL stops answering.
 
 Size the pool to match concurrent query and refresh load for the dataset. The server's `max_connections` (default 100) is a shared budget across Spice datasets, other clients, and server-side background workers — plan accordingly, or front Postgres with PgBouncer.
 
@@ -128,7 +128,7 @@ PostgreSQL operations participate in Spice [task history](../../../reference/tas
 | `FATAL: password authentication failed`      | Incorrect credentials.                                               | Verify credentials via the secret store; test with `psql` using the same credentials.              |
 | `FATAL: too many clients already`            | Pool size + other clients exceeds server `max_connections`.          | Reduce `connection_pool_size` or raise `max_connections` / front the server with PgBouncer.        |
 | Idle connections never exceed `connection_pool_size` despite a higher `pg_connection_pool_min_idle` | The pool silently caps `min_idle` at the pool size. | Set `pg_connection_pool_min_idle` to `connection_pool_size` or lower for clarity.                   |
-| `PostgreSQL connection failed. Timed out in bb8` | Every connection of the pool was in use for 30 seconds. | Set `connection_pool_size` to at least the number of queries that run at the same time, or shorten the slow queries. |
+| `PostgreSQL connection failed. Timed out in bb8` | No connection was ready within 30 seconds: PostgreSQL cannot be reached, or every connection of the pool was in use. | First check that PostgreSQL answers, for example with `psql`. If it does, set `connection_pool_size` to at least the number of queries that run at the same time, or shorten the slow queries. |
 | Sustained `active_wait_requests > 0`         | Pool saturation.                                                     | Increase `connection_pool_size` or reduce concurrent refreshes.                                    |
 | `certificate verify failed`                  | `pg_sslmode: verify-ca` / `verify-full` with wrong CA or hostname.   | Verify `pg_sslrootcert` matches the server's issuing CA; with `verify-full` ensure hostname matches SAN. |
 | Sessions lingering with the default app name | Multiple Spice instances share the same version-based name.          | The `application_name` is auto-set to the Spice.ai version and is not currently configurable.      |
