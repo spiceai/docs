@@ -71,7 +71,7 @@ There are no parameters for the options other than `connection_timeout`; set the
 
 ```yaml
 params:
-  clickhouse_connection_string: tcp://spice_reader:${secrets:CLICKHOUSE_PASS}@clickhouse.example.com:9440/sales?pool_max=5&pool_min=1&retry_timeout=1s
+  clickhouse_connection_string: tcp://spice_reader:${secrets:CLICKHOUSE_PASS}@clickhouse.example.com:9440/sales?pool_max=50&pool_min=5&retry_timeout=1s
 ```
 
 ### When ClickHouse Is Unavailable
@@ -86,7 +86,8 @@ Lower `connection_timeout` and `retry_timeout` for queries to fail sooner. There
 
 ## Capacity and Sizing
 
-- **Connections.** Every dataset has its own pool of up to 20 connections, so Spice can open up to 20 times the number of ClickHouse datasets. Compare that with the server's `max_connections` and `max_concurrent_queries`, and lower `pool_max` if needed.
+- **Connections.** Every dataset has its own pool of up to 20 connections, so Spice can open up to 20 times the number of ClickHouse datasets. Compare that with the server's `max_connections` and `max_concurrent_queries`.
+- **Concurrent queries.** Set `pool_max` above the number of reads of one dataset that can run at the same time, and never to `1`. A query that uses a dataset twice, as in a self-join, can read it twice. With fewer connections, queries can stop answering, see [Known Limitations](#known-limitations). [Acceleration](../../../features/data-acceleration/index.md) avoids the limit for frequent queries.
 - **Pushdown.** ClickHouse evaluates the parts of a query for which it returns the same answer as Spice. The rest runs in Spice on the rows ClickHouse sends. Run `EXPLAIN` on frequent queries to see the SQL that ClickHouse receives, and see [Limitations](./index.md#limitations) for what stays in Spice.
 - **Memory.** Results are streamed in blocks, so a large scan is not held in memory by the connector.
 - **Acceleration.** Use [data acceleration](../../../features/data-acceleration/index.md) for repeated queries and to keep answering while ClickHouse is down.
@@ -105,6 +106,7 @@ Queries and acceleration refreshes on ClickHouse datasets are recorded in [task 
 
 ## Known Limitations
 
+- **Queries can hang when more of them run at once than `pool_max` allows.** A query holds one connection while it waits for a second. When waiting queries hold the whole pool, none of them gets its second connection, also when ClickHouse is healthy. With the default of 20 connections, 64 clients that queried one dataset at the same time left queries unanswered; 8 clients did not. With `pool_max=1`, no query is answered.
 - **Queries can hang while the server does not answer.** When several queries wait for a connection to a server that accepts connections but does not answer, one of them returns an error and others can wait far longer than the settings above say. Set a timeout in the client. A query that waits alone is not affected.
 - **Some characters in `clickhouse_pass` are not supported.** See [Authentication and Secrets](#authentication-and-secrets).
 - **Pool and retry settings need a connection string.** Only the connection timeout has a parameter of its own.
@@ -116,6 +118,7 @@ The connector's page lists its other [limitations](./index.md#limitations).
 
 | Symptom | Likely cause | Resolution |
 | ------- | ------------ | ---------- |
+| Queries on a ClickHouse dataset do not return under load | More of them run at once than `pool_max` allows. | Raise `pool_max`. See [Known Limitations](#known-limitations). |
 | `Cannot connect to the dataset ... Ensure that the host and port are correctly configured` | The server is down, or the host or port is wrong. | Check the address. Use the native protocol's port, `9440` with TLS or `9000` without, not the HTTP port. |
 | `invalid port number` | The password has a character that `clickhouse_pass` does not support. | Percent-encode it in a connection string. See [Authentication and Secrets](#authentication-and-secrets). |
 | `Authentication failed` | The username or password is wrong, or the password has a `%`. | Check the credentials, and see [Authentication and Secrets](#authentication-and-secrets). |
