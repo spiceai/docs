@@ -6,6 +6,8 @@ description: 'ClickHouse Data Connector Documentation'
 
 ClickHouse is a fast, open-source columnar database management system designed for online analytical processing (OLAP) and real-time analytics. This connector enables federated SQL queries from a ClickHouse server.
 
+For production use, see the [Deployment Guide](./deployment.md).
+
 ```yaml
 datasets:
   - from: clickhouse:my.dataset
@@ -21,7 +23,7 @@ The `from` field for the ClickHouse connector takes the form of `from:db.dataset
 The `clickhouse_db` parameter is required when not using `clickhouse_connection_string`. When using a connection string without a database path, it defaults to the `default` database.
 
 :::info
-Unquoted identifiers are normalized to lowercase. To reference a table or database with mixed-case characters, wrap each case-sensitive part in double quotes: `clickhouse:my_db."MixedCaseTable"`. See [Identifier Case Sensitivity](./index.md#identifier-case-sensitivity-and-quoting).
+Unquoted identifiers are normalized to lowercase. To reference a table or database with mixed-case characters, wrap each case-sensitive part in double quotes: `clickhouse:my_db."MixedCaseTable"`. See [Identifier Case Sensitivity](../index.md#identifier-case-sensitivity-and-quoting).
 :::
 
 ### `name`
@@ -46,7 +48,7 @@ SELECT COUNT(*) FROM cool_dataset;
 +----------+
 ```
 
-The dataset name cannot be a [reserved keyword](../../reference/spicepod/keywords) or any of the following keywords that are reserved by ClickHouse:
+The dataset name cannot be a [reserved keyword](../../../reference/spicepod/keywords) or any of the following keywords that are reserved by ClickHouse:
 
 - `PREWHERE`
 - `SETTINGS`
@@ -152,8 +154,10 @@ datasets:
   - from: clickhouse:my.dataset
     name: my_dataset
     params:
-      clickhouse_connection_string: tcp://my_user:${secrets:my_clickhouse_pass}@localhost:9000/my_database?connection_timeout=10000ms&secure=true
+      clickhouse_connection_string: tcp://my_user:${secrets:my_clickhouse_pass}@localhost:9000/my_database?connection_timeout=10000ms
 ```
+
+The `secure` option of a connection string has no effect: set `clickhouse_secure`, which defaults to `true`.
 
 ## Limitations
 
@@ -179,7 +183,7 @@ datasets:
 
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores/#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/#using-secrets).
 
 ## Cookbook
 
