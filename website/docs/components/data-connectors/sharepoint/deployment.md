@@ -61,7 +61,7 @@ datasets:
 
 Each refresh downloads every file in the folder again, one after another, also when nothing has changed. This includes `refresh_mode: append` with `time_column: last_modified_at`: only the new and changed files are stored, but all of them are downloaded. Choose `refresh_check_interval` with that in mind.
 
-An `append` refresh also keeps the rows of files that were deleted in SharePoint. A `full` refresh, the default, removes them.
+An `append` refresh adds a second row for a file that has changed, unless the acceleration sets `primary_key: id` with `on_conflict: { id: upsert }`, which replaces the row. It also keeps the rows of files that were deleted in SharePoint. A `full` refresh, the default, does neither.
 
 ## Throttling & Outages
 
@@ -80,7 +80,7 @@ To find stored error messages after a refresh:
 SELECT name FROM reports WHERE regexp_like(content, '^\s*\{\s*"error"\s*:');
 ```
 
-With `refresh_mode: full`, the next refresh whose downloads succeed replaces them. With `refresh_mode: append`, they stay until the file changes, because the refresh skips files with an unchanged `last_modified_at`. Run a full refresh once to replace them:
+With `refresh_mode: full`, the next refresh whose downloads succeed replaces them. With `refresh_mode: append`, they stay, because the refresh skips files with an unchanged `last_modified_at`. Run a full refresh once to replace them:
 
 ```shell
 spice refresh reports --refresh-mode full
