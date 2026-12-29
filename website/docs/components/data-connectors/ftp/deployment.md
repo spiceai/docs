@@ -87,7 +87,7 @@ The connector registers no metrics of its own. Monitor:
 
 - **SFTP leaves out symbolic links without a warning.** Compare the row count with the server's files when you first load a dataset.
 - **A directory that cannot be listed has a different effect for each protocol.** An SFTP dataset does not load. An FTP dataset loads without that directory's files, and Spice logs `Failed to list directory`.
-- **Files that change during a query.** A query can open the same file more than once, and Spice does not check that it is still the same file. Write a new file under a temporary name outside the dataset's path, then rename it into place.
+- **Files that change during a query.** A query can open the same file more than once, and Spice does not check that it is still the same file. Do not replace a file that a query or refresh can read, even with a rename. Give each new file a name that was not used before, write it outside the dataset's path, and then move it into place. Delete an old file only when no query or refresh is reading it.
 
 The connector's page lists its other [limitations](./index.md#limitations).
 
