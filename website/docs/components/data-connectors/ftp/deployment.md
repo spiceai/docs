@@ -63,7 +63,7 @@ Check the server's other limits too, such as sessions per user, connections per 
 - **SFTP.** `client_timeout` also limits each later wait for the server, such as opening a file. Such a wait can happen more than once in a query, so a query can take longer than `client_timeout` to fail.
 - **FTP.** Nothing in the connector limits the wait. A query can wait for as long as the connection stays open.
 
-Set [`runtime.query.timeout`](../../../reference/spicepod/runtime.md#runtimequerytimeout) to end such queries. It applies to every query, so choose a value above your longest one:
+Set [`runtime.query.timeout`](../../../reference/spicepod/runtime.md#runtimequerytimeout) to end such queries. It applies to every client query, so choose a value above your longest one. It does not apply to refreshes, so watch the age of an accelerated FTP dataset's last refresh:
 
 ```yaml
 runtime:
