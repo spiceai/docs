@@ -29,9 +29,9 @@ datasets:
 | `reply_to`    | `List<Utf8>` | Yes      | The email address(es) to which replies should be sent.                           |
 | `message_id`  | `Utf8`       | Yes      | A unique identifier for the email message.                                       |
 | `in_reply_to` | `Utf8`       | Yes      | The `message_id` of the email this message is replying to, if applicable.        |
-| `content`     | `Utf8`       | Yes      | The raw email body of this message. Not retrieved when acceleration is disabled. |
+| `content`     | `Utf8`       | Yes      | The decoded text of the message, without headers and attachments. The column exists only when acceleration is enabled. |
 
-If a MIME-encoded value is retrieved for a field, it is not decoded and the MIME-encoded value is returned in SQL queries.
+A MIME-encoded header value, such as a `subject` with non-ASCII characters, is returned as it was sent, without decoding.
 
 Most fields are optional, and depend on the implementation of the specific IMAP server being connected to. For example, the IMAP RFC specifies the `message_id` field SHOULD be supplied but the field is an optional field.
 
@@ -52,11 +52,11 @@ datasets:
       enabled: true
 ```
 
-With an acceleration enabled, the `content` field will be populated with the complete email body including headers, without any decoding applied. This field could be used for post-processing the email, like retrieving custom header values or decoding MIME-encoded content.
+With an acceleration enabled, the `content` field holds the text of the message, with its transfer encoding (base64 or quoted-printable) and character set decoded. In a message with several parts, it is the first `text/plain` part, or the first `text/html` part when there is no plain text. Custom headers cannot be queried.
 
 :::warning[Limitations]
 
-- Email attachments are currently not parsed from the email body into separate dataset fields. To read email attachments, parse the multipart encodings from the `content` field.
+- Email attachments cannot be queried. The `content` field leaves them out.
 
 :::
 
