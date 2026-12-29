@@ -82,7 +82,7 @@ Where:
   Currently supported data connectors:
   - [`spiceai`](../../components/data-connectors/spiceai)
   - [`dremio`](../../components/data-connectors/dremio)
-  - [`spark`](../../components/data-connectors/spark)
+  - [`spark`](../../components/data-connectors/spark/index.md)
   - [`databricks`](../../components/data-connectors/databricks)
   - [`s3`](../../components/data-connectors/s3)
   - [`postgres`](../../components/data-connectors/postgres)
