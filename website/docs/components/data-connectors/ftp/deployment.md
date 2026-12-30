@@ -42,7 +42,7 @@ Spice opens a new connection, with a new login, for each listing and each read, 
 | Protocol | Connections | Used for |
 | -------- | ----------- | -------- |
 | SFTP | 5 | 1 to list the directories, 4 to read the files |
-| FTP | 6 or more | 1 for each of the 2 directories, 4 to read the files, and any that look up file details |
+| FTP | 5 or more | 1 to list the directories, 4 to read the files, and any that look up file details |
 
 Queries that run at the same time add up. In a test, 40 such queries at once had 32 to 42 SFTP connections open together.
 
@@ -75,7 +75,8 @@ Queries on other datasets are answered while a server does not respond.
 
 ## Failures & Recovery
 
-- **No retries.** A query fails at once when the server refuses a connection. The next query opens a new connection, so queries work again as soon as the server does.
+- **No retries.** A query fails at once when the server refuses a connection. The next query opens a new connection, so queries work again as soon as the server does. The one exception is an FTP directory that cannot be listed: Spice tries it once more on a new connection.
+- **Short downloads.** A query or refresh fails when an FTP server sends less of a file than the size it gave, even when the server reports success.
 - **Startup.** Spice keeps trying to load a dataset whose server is down or refuses the login. The dataset loads once the cause is fixed, without a restart.
 - **Acceleration.** When a refresh fails, the accelerated table keeps its rows, and the next refresh tries again.
 
@@ -98,7 +99,7 @@ The connector registers no metrics of its own. Monitor:
 
 - **Two datasets on one FTP or SFTP server can return each other's rows.** Datasets whose `from` has the same scheme and host, but whose port or user parameters differ (`ftp_port` and `ftp_user`, or `sftp_port` and `sftp_user`), share one connection. A query that joins them, or two queries at the same time, can read both from the same server and with the same user. No error is returned. Give each dataset a host name of its own, such as two DNS names for one server. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
 - **SFTP leaves out symbolic links without a warning.** Compare the row count with the server's files when you first load a dataset.
-- **A directory that cannot be listed has a different effect for each protocol.** An SFTP dataset does not load. An FTP dataset loads without that directory's files, and Spice logs `Failed to list directory`.
+- **A directory that cannot be listed has a different effect for each protocol.** An SFTP dataset does not load. An FTP dataset loads without that directory's files, and Spice logs `Failed to list directory`. The same warning names an FTP link that leads nowhere, and the files beside the link still load.
 - **Files that change during a query.** A query can open the same file more than once, and Spice does not check that it is still the same file. Do not replace a file that a query or refresh can read, even with a rename. Give each new file a name that was not used before, write it outside the dataset's path, and then move it into place. Delete an old file only when no query or refresh is reading it.
 
 The connector's page lists its other [limitations](./index.md#limitations).
@@ -113,4 +114,5 @@ The connector's page lists its other [limitations](./index.md#limitations).
 | `Authentication failed (username/password)` | The user name or password is wrong, or the server does not accept password logins. | Check the secret, and `PasswordAuthentication` on the server. |
 | `[SFTP(3)] permission denied` | The user cannot list a directory or read a file under `from`. | Give the user read access to all of it, or narrow `from`. |
 | `connecting to <host>:<port> failed: Connection refused` | The server is down, or the port is wrong. | Check the server, and `sftp_port`. |
+| `got <n> of <size> bytes` | An FTP server ended a download before the end of the file. | Query again. If the error returns, check that the file is not being replaced, and look for the cause in the server's log. |
 | Fewer rows than expected | SFTP: the directory holds symbolic links. FTP: a directory could not be listed. | See [Known Limitations](#known-limitations). |
