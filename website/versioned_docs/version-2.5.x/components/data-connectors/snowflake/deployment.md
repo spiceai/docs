@@ -11,7 +11,7 @@ tags:
   - observability
 ---
 
-Production operating guide for the [Snowflake data connector](./index.md), covering deployment topology, authentication and secrets, sessions, query execution, sizing, writes, observability, and troubleshooting. The [Snowflake catalog connector](../../catalogs/snowflake.md) uses the same connection code, so the authentication, session, and sizing sections apply to it too.
+Production operating guide for the [Snowflake data connector](./index.md), covering deployment topology, authentication and secrets, sessions, query execution, sizing, writes, observability, and troubleshooting. The [Snowflake catalog connector](../../catalogs/snowflake/index.md) uses the same connection code, so the authentication, session, and sizing sections apply to it too.
 
 ## Deployment Topology
 
@@ -74,7 +74,7 @@ Then set `snowflake_role: SPICE_READER` on each dataset.
 
 ## Sessions and Connections
 
-- **One Snowflake session per dataset.** Each dataset signs in when it loads and runs all of its queries on that single session. A [catalog](../../catalogs/snowflake.md) uses one session for all of its tables. There is no pool of sessions to size.
+- **One Snowflake session per dataset.** Each dataset signs in when it loads and runs all of its queries on that single session. A [catalog](../../catalogs/snowflake/index.md) uses one session for all of its tables. There is no pool of sessions to size.
 - **Load-time check.** When a dataset loads, the connector runs `SELECT 1` and then `ALTER SESSION SET TIMEZONE = 'UTC'`. If either fails, the dataset fails to load. Wrong account, warehouse, or credential values produce the error "Verify your credentials and warehouse parameters using the SnowSQL tool".
 - **Session renewal.** The session token is renewed with the master token when it expires, and a new session is started when the master token expires, so long-running instances need no restart to keep their sessions.
 - **Federation across datasets.** Joins between Snowflake datasets are pushed down to Snowflake as one query only when the datasets share the same `snowflake_username`, `snowflake_account`, `snowflake_warehouse`, and `snowflake_role`. Datasets with different values are joined in Spice. Keep these parameters identical across datasets that are queried together.
