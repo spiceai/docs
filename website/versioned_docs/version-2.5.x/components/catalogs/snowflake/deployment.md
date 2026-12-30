@@ -39,7 +39,7 @@ GRANT ROLE spice_reader TO USER spice_service;
 
 Snowflake's `INFORMATION_SCHEMA` [lists only the objects that the current role has a privilege on](https://docs.snowflake.com/en/sql-reference/info-schema), so these grants also decide which schemas and tables the catalog discovers. To include tables created later, add `GRANT SELECT ON FUTURE TABLES IN SCHEMA`.
 
-To withdraw access to a table, remove every grant that gives it to the user's session: a parent role, or an [active secondary role](https://docs.snowflake.com/en/user-guide/security-access-control-overview), can still hold `SELECT`. Then check with a query on the table that sends the header `Cache-Control: no-cache`, because Spice can answer from its [results cache](../../../features/caching/index.md). A table that has disappeared from the catalog, or is still listed in it, is not proof either way: Snowflake shows a table's metadata to a role with any privilege on it, not only `SELECT`.
+To withdraw access to a table, remove every grant that gives it to the user's session: a role granted to the Spice role, or an [active secondary role](https://docs.snowflake.com/en/user-guide/security-access-control-overview), can still hold `SELECT`. Then check with a query on the table that sends the header `Cache-Control: no-cache`, because Spice can answer from its [results cache](../../../features/caching/index.md). A table that has disappeared from the catalog, or is still listed in it, is not proof either way: Snowflake shows a table's metadata to a role with any privilege on it, not only `SELECT`.
 
 ### Spicepod
 
