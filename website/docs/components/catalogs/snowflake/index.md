@@ -13,7 +13,9 @@ tags:
 
 Connect to a [Snowflake](https://www.snowflake.com/) database as a catalog provider for federated SQL query. The Snowflake Catalog Connector automatically discovers schemas and tables within a Snowflake database and makes them available for querying in Spice.
 
-For connecting to individual Snowflake tables, see the [Snowflake Data Connector documentation](../data-connectors/snowflake).
+For connecting to individual Snowflake tables, see the [Snowflake Data Connector documentation](../../data-connectors/snowflake/index.md).
+
+To run the catalog in production, see the [Deployment Guide](./deployment.md). Its refresh uses the warehouse about once a minute: see [Warehouse Cost](./deployment.md#warehouse-cost).
 
 ## Configuration
 
@@ -28,7 +30,7 @@ catalogs:
       snowflake_username: ${secrets:SNOWFLAKE_USERNAME}
       snowflake_password: ${secrets:SNOWFLAKE_PASSWORD}
       snowflake_warehouse: COMPUTE_WH
-      snowflake_role: ACCOUNTADMIN
+      snowflake_role: SPICE_READER
 ```
 
 ## `from`
@@ -57,7 +59,7 @@ Optional. Use the `exclude` field to omit tables that would otherwise be include
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `snowflake_account`                | The Snowflake [account identifier](https://docs.snowflake.com/en/user-guide/admin-account-identifier).   |
 | `snowflake_username`               | The Snowflake username for authentication.                                                               |
-| `snowflake_password`               | The Snowflake password for authentication. Use the [secret replacement syntax](../secret-stores).        |
+| `snowflake_password`               | The Snowflake password for authentication. Use the [secret replacement syntax](../../secret-stores/index.md).        |
 | `snowflake_warehouse`              | The Snowflake [warehouse](https://docs.snowflake.com/en/user-guide/warehouses-tasks) to use for queries. |
 | `snowflake_role`                   | The Snowflake [role](https://docs.snowflake.com/en/user-guide/security-access-control-overview) to use.  |
 | `snowflake_auth_type`              | Authentication type. Accepts `password` (or `snowflake`) and `keypair` (or `snowflake_jwt`); matched case-insensitively. Defaults to password authentication unless only key-pair credentials (`snowflake_private_key` or `snowflake_private_key_path`) are provided, in which case key-pair is selected automatically. |
@@ -99,8 +101,8 @@ catalogs:
 - Schema, table, and column names keep the case Snowflake stores them in, which is upper case for names created without quotes. `include` patterns are case-sensitive, so `MY_SCHEMA.*` matches the `MY_SCHEMA` schema and `my_schema.*` matches nothing. Names in Spice SQL are case-sensitive too, so write them in the stored case, for example `SELECT "L_ORDERKEY" FROM my_snowflake.TPCH_SF1.LINEITEM`.
 - Only base tables and views are registered: the objects whose `TABLE_TYPE` in `INFORMATION_SCHEMA.TABLES` is `BASE TABLE` or `VIEW`. Materialized views, external tables, and other table types are not registered.
 - A table whose schema Spice cannot read is skipped, and a warning that names the database, schema, and table is logged. The catalog's other tables still register.
-- Column types are mapped as the [Snowflake Data Connector](../data-connectors/snowflake) maps them, and its limitations apply to catalog tables too.
+- Column types are mapped as the [Snowflake Data Connector](../../data-connectors/snowflake/index.md) maps them, and its limitations apply to catalog tables too.
 
 ## Secrets
 
-Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../secret-stores). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../secret-stores#using-secrets).
+Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
