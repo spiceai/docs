@@ -39,7 +39,9 @@ GRANT ROLE spice_reader TO USER spice_service;
 
 Snowflake's `INFORMATION_SCHEMA` [lists only the objects that the current role has a privilege on](https://docs.snowflake.com/en/sql-reference/info-schema), so these grants also decide which schemas and tables the catalog discovers. To include tables created later, add `GRANT SELECT ON FUTURE TABLES IN SCHEMA`.
 
-To withdraw access to a table, remove every grant that gives it to the user's session: a role granted to the Spice role, or an [active secondary role](https://docs.snowflake.com/en/user-guide/security-access-control-overview), can still hold `SELECT`. Then check with a query on the table that sends the header `Cache-Control: no-cache`, because Spice can answer from its [results cache](../../../features/caching/index.md). A table that has disappeared from the catalog, or is still listed in it, is not proof either way: Snowflake shows a table's metadata to a role with any privilege on it, not only `SELECT`.
+To withdraw access to a table, remove every grant that gives it to the user's session: a role granted to the Spice role, or an [active secondary role](https://docs.snowflake.com/en/user-guide/security-access-control-overview), can still hold `SELECT`. Whether the table is still listed in the catalog proves nothing, because Snowflake shows a table's metadata to a role with any privilege on it.
+
+Spice can still answer from its [results cache](../../../features/caching/index.md) after Snowflake refuses the table, until the cached result expires. That is 1 second by default, and longer with a longer `item_ttl` or a `stale_while_revalidate_ttl`. To withdraw data at once, restart every Spice instance after the `REVOKE`.
 
 ### Spicepod
 
@@ -70,7 +72,7 @@ Spice uses the key it had when the catalog loaded. A Snowflake user can have two
 
 At the next rotation the slots swap: set `RSA_PUBLIC_KEY`, and unset `RSA_PUBLIC_KEY_2`.
 
-With a password, a wrong value can lock the user. Spice tries a failed load again until it succeeds, and Snowflake [locks a user after five failed logins in a row](https://docs.snowflake.com/en/user-guide/admin-user-management), for every client that signs in with that user and a password.
+With a password, a wrong value can lock the user. Spice tries a failed load again until it succeeds, and Snowflake [locks a user after repeated failed logins](https://docs.snowflake.com/en/user-guide/admin-user-management), five in a row unless a [password policy](https://docs.snowflake.com/en/sql-reference/sql/create-password-policy) sets another number. The lock applies to every client that signs in with that user and a password.
 
 ## Capacity & Sizing
 
@@ -100,7 +102,7 @@ Snowflake suspends a warehouse after [`AUTO_SUSPEND`](https://docs.snowflake.com
 To limit the cost:
 
 - Give the catalog a warehouse of its own, of the smallest size that serves its queries.
-- When you need only a few known tables, register them as [Snowflake datasets](../../data-connectors/snowflake/index.md) instead. Spice reads a dataset's columns when the dataset loads, not every minute.
+- When you need only a few known tables, register them as [Snowflake datasets](../../data-connectors/snowflake/index.md) instead. Spice reads a dataset's columns when the dataset loads, not every minute. Restart Spice after you remove the catalog from the Spicepod: a catalog that has loaded keeps refreshing until then.
 - Assign the warehouse a [resource monitor](https://docs.snowflake.com/en/user-guide/resource-monitors) with a suspend action. A monitor that only notifies does not stop the warehouse, and one that suspends it can still pass its quota, so set the quota below your budget. While the warehouse is suspended by a monitor, queries and refreshes that need it fail.
 
 ## Outages and Recovery
@@ -110,7 +112,7 @@ To limit the cost:
 | Snowflake cannot be reached at startup, or refuses the login | Tries again until the catalog loads. Each failed attempt logs the error. `catalog_load_state` stays at `0` (Initializing), and `catalog_load_errors` does not count these attempts. With the default `runtime.ready_state: on_load`, `/v1/ready` returns `503` until the catalog loads. |
 | The tables of one schema cannot be listed at startup | The whole catalog does not load, even if `include` selects nothing in that schema. Spice tries again until every schema can be listed. |
 | Snowflake cannot be reached, or the warehouse cannot run, after the catalog loaded | The catalog keeps the tables it knows. A query that has to read from Snowflake fails, and one that the [results cache](../../../features/caching/index.md) can answer still succeeds. A refresh that gets an error logs `Failed to refresh catalog`, and the next one starts a minute later. |
-| Snowflake accepts a request and never answers | The query or refresh waits, because Spice sets no time limit on a request. A waiting refresh logs nothing, and no other refresh starts until it ends. |
+| Snowflake accepts a request and never answers | The query or refresh waits, because the connector sets no time limit on a request. [`runtime.query.timeout`](../../../reference/spicepod/runtime.md#runtimequerytimeout) limits how long a query waits, but not a refresh. A waiting refresh logs nothing, and no other refresh starts until it ends. |
 | Snowflake becomes unreachable partway through a refresh | If a schema's tables could not be listed, the catalog stays as it was. If only a table's columns could not be read, that table leaves the catalog, with a warning that names it. It returns at the next refresh that reads it. |
 | Snowflake comes back | Queries work again without restarting Spice. Schema changes made during the outage appear at the next refresh, except in [repeated queries](#schema-changes). |
 
@@ -132,17 +134,17 @@ When a table's columns change, a query that Spice ran before the change can keep
 
 Queries are recorded as `sql_query` in [task history](../../../reference/task_history.md). Catalog refreshes are not recorded there.
 
-To see what a warehouse of the catalog's own costs, read its credits from [`WAREHOUSE_METERING_HISTORY`](https://docs.snowflake.com/en/sql-reference/account-usage/warehouse_metering_history), as a role that can read it:
+To estimate what the refresh costs, give the catalog a warehouse of its own and read the credits it used from [`WAREHOUSE_METERING_HISTORY`](https://docs.snowflake.com/en/sql-reference/account-usage/warehouse_metering_history), as a role that can read it:
 
 ```sql
-SELECT start_time, credits_used
+SELECT start_time, credits_used_compute, credits_used_cloud_services
 FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
 WHERE warehouse_name = 'SPICE_WH'
 ORDER BY start_time DESC
 LIMIT 48;
 ```
 
-Credits in hours without queries are the cost of the refresh.
+The compute credits of an hour without queries are the refresh's share. These are credits used, not billed: Snowflake adjusts cloud services credits for each day, as [`METERING_DAILY_HISTORY`](https://docs.snowflake.com/en/sql-reference/account-usage/metering_daily_history) shows.
 
 ## Troubleshooting
 
