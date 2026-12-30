@@ -211,6 +211,8 @@ datasets:
     name: raw_orders
     params:
       kafka_bootstrap_servers: broker1:9092
+      kafka_sasl_username: ${secrets:KAFKA_USERNAME}
+      kafka_sasl_password: ${secrets:KAFKA_PASSWORD}
     acceleration:
       enabled: true
       engine: cayenne
