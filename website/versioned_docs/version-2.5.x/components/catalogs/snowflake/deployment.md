@@ -37,7 +37,7 @@ GRANT SELECT ON ALL VIEWS IN SCHEMA analytics.public TO ROLE spice_reader;
 GRANT ROLE spice_reader TO USER spice_service;
 ```
 
-Snowflake's `INFORMATION_SCHEMA` [lists only the objects that the current role has a privilege on](https://docs.snowflake.com/en/sql-reference/info-schema), so these grants also decide which schemas and tables the catalog discovers. To include tables created later, add `GRANT SELECT ON FUTURE TABLES IN SCHEMA`.
+Snowflake's `INFORMATION_SCHEMA` [lists only the objects that the current role has a privilege on](https://docs.snowflake.com/en/sql-reference/info-schema), so these grants also decide which schemas and tables the catalog discovers. To include tables created later, add `GRANT SELECT ON FUTURE TABLES IN SCHEMA analytics.public TO ROLE spice_reader`.
 
 To withdraw access to a table, remove every grant that gives it to the user's session: a role granted to the Spice role, or an [active secondary role](https://docs.snowflake.com/en/user-guide/security-access-control-overview), can still hold `SELECT`. Revoke the views that show the table's rows too, because [a view does not need its reader to have access to the table](https://docs.snowflake.com/en/user-guide/views-introduction). Whether the table is still listed in the catalog proves nothing, because Snowflake shows a table's metadata to a role with any privilege on it.
 
