@@ -113,6 +113,7 @@ Chat and Responses operations emit these [task history](../../../reference/task_
 
 - **No automatic token counting for rate limiting**: The rate controller counts requests, not tokens. Token-level rate limits imposed by OpenAI (TPM) are not pre-checked; excess requests surface as 429 errors.
 - **No chat/responses application retry**: Retries for chat/responses are not implemented at the Spice layer. Pace via `max_concurrency`/`requests_per_minute_limit` to stay under rate limits.
+- **A reasoning model can decline to run a query that names a table without its catalog**: With `tools: auto`, Spice describes the `sql` tool to the model as needing the `spice` catalog in every query, although `SELECT * FROM orders` runs without it. An OpenAI reasoning model, such as `gpt-6.1-terra`, can take this as a rule. When asked to run that exact query, it sometimes answers that the tool requires a fully qualified table name, and runs nothing ([spiceai/spiceai#18514](https://github.com/spiceai/spiceai/issues/18514)). Name the table in full in the request, such as `SELECT * FROM spice.public.orders`. The model then declines less often, but still can, so check that the answer holds the query's result. A sentence in `system_prompt` that says the catalog is optional does not help.
 - **OpenAI-compatible providers vary**: Not every OpenAI-compatible provider implements every parameter (e.g., `responses_api`, `openai_reasoning_effort`). Test against your specific provider.
 
 ## Troubleshooting
