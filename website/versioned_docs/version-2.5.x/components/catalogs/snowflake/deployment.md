@@ -39,9 +39,9 @@ GRANT ROLE spice_reader TO USER spice_service;
 
 Snowflake's `INFORMATION_SCHEMA` [lists only the objects that the current role has a privilege on](https://docs.snowflake.com/en/sql-reference/info-schema), so these grants also decide which schemas and tables the catalog discovers. To include tables created later, add `GRANT SELECT ON FUTURE TABLES IN SCHEMA`.
 
-To withdraw access to a table, remove every grant that gives it to the user's session: a role granted to the Spice role, or an [active secondary role](https://docs.snowflake.com/en/user-guide/security-access-control-overview), can still hold `SELECT`. Whether the table is still listed in the catalog proves nothing, because Snowflake shows a table's metadata to a role with any privilege on it.
+To withdraw access to a table, remove every grant that gives it to the user's session: a role granted to the Spice role, or an [active secondary role](https://docs.snowflake.com/en/user-guide/security-access-control-overview), can still hold `SELECT`. Revoke the views that show the table's rows too, because [a view does not need its reader to have access to the table](https://docs.snowflake.com/en/user-guide/views-introduction). Whether the table is still listed in the catalog proves nothing, because Snowflake shows a table's metadata to a role with any privilege on it.
 
-Spice can still answer from its [results cache](../../../features/caching/index.md) after Snowflake refuses the table, until the cached result expires. That is 1 second by default, and longer with a longer `item_ttl` or a `stale_while_revalidate_ttl`. To withdraw data at once, restart every Spice instance after the `REVOKE`.
+Spice can still answer from its [results cache](../../../features/caching/index.md) after Snowflake refuses the table, until the cached result expires. That is 1 second by default, and longer with a longer `item_ttl` or a `stale_while_revalidate_ttl`. To clear cached results at once, restart every Spice instance after the `REVOKE`.
 
 ### Spicepod
 
