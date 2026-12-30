@@ -218,6 +218,18 @@ The connector supports password-based and [key-pair](https://docs.snowflake.com/
   </TabItem>
 </Tabs>
 
+:::warning
+
+A filter on a `TIMESTAMP_LTZ` column can return wrong rows, without an error, after Spice signs in to Snowflake again. Spice sets the time zone of its session to UTC only when the dataset or catalog loads. When that login has expired, by default after [four hours without a query](https://docs.snowflake.com/en/user-guide/session-policies), or when Snowflake refuses to renew it, the next query starts a new session in the user's own time zone, which is [`America/Los_Angeles` unless it was changed](https://docs.snowflake.com/en/sql-reference/parameters#timezone). A filter such as `updated_at >= TIMESTAMP '2026-01-02 00:00:00'` then compares with midnight in that time zone.
+
+To prevent this, set the time zone of the Snowflake user that Spice signs in as, and then restart Spice:
+
+```sql
+ALTER USER spice_service SET TIMEZONE = 'UTC';
+```
+
+:::
+
 ## Write Support
 
 This connector supports writing data to Snowflake tables using SQL [`INSERT INTO`](../../reference/sql/dml#insert), `UPDATE`, and `DELETE FROM` statements.
