@@ -85,7 +85,7 @@ Spice infers the columns once, from the first `schema_infer_max_records` message
 
 - A field that no sampled message has does not become a column. Spice ignores it in later messages, without an error.
 - A field that is a whole number in every sampled message becomes an `Int64` column. A later message with a fraction in that field cannot be read, and is handled as described in [Messages Spice Cannot Read](#messages-spice-cannot-read).
-- To give such a field a wider type, or to add a field that is `null` in every sampled message, declare its type in [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype), for example `Float64`.
+- To give such a field a wider type, or to add a field that is `null` in every sampled message, declare its type in [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype), for example `Float64`. Spice ignores some declared types: see [Decimals, Dates, and Timestamps](./index.md#decimals-dates-and-timestamps).
 - A field that a message leaves out, or sets to `null`, reads as `NULL`.
 - If a sampled message is not valid JSON, the dataset does not load. `batch_max_size` does not change this. Lower `schema_infer_max_records` so that the sample ends before that message. If it is the oldest message on the topic, the dataset cannot load until the message expires or is deleted from the topic.
 

@@ -171,6 +171,65 @@ The following settings are required:
 
 The Kafka connector currently supports JSON-formatted messages. Schema is automatically inferred from the first available message in the topic, and all subsequent messages are expected to follow a compatible structure.
 
+## Types
+
+Spice infers each column's Apache Arrow type from the JSON values in the first `schema_infer_max_records` messages, and keeps that type with the acceleration.
+
+| JSON value                                       | Arrow type                                      |
+| ------------------------------------------------ | ----------------------------------------------- |
+| Number with no fraction, in the 64-bit integer range | `Int64`                                     |
+| Number with a fraction                           | `Float64`                                       |
+| Whole number outside the 64-bit integer range    | `Float64`, rounded                              |
+| String, including a date, a timestamp, or a number in quotes | `Utf8`                              |
+| `true` or `false`                                | `Boolean`                                       |
+| Array                                            | `List` of the element type                      |
+| Object                                           | `Struct`, or one column per field with `flatten_json` |
+
+What the sampled messages hold decides how later messages are read:
+
+- **`null` or an empty array in every sampled message:** the column holds no value, and Spice skips each later message that has one. Raise `schema_infer_max_records` so that the sample includes a value. For a `null` field, you can instead declare the column's type.
+- **Whole numbers in every sampled message:** the column is `Int64`, and Spice skips a later message with a fraction in that field. Declare the column as `Float64` to read both.
+- **Both numbers and strings:** the column is `Utf8`, and Spice skips the messages that hold a number.
+
+[Messages Spice Cannot Read](./deployment.md#messages-spice-cannot-read) describes how Spice reports a message it skips.
+
+### Decimals, Dates, and Timestamps
+
+:::warning
+
+Spice ignores a `DECIMAL`, `DATE`, or `TIMESTAMP` type declared in [`columns[*].type`](../../../reference/spicepod/datasets.md#columnstype) for a field whose sampled values are numbers or strings, and logs no warning. The column keeps the type in the table above.
+
+Filters and sums over a `Float64` column can give different results than over a decimal. For example, `discount BETWEEN 0.06 - 0.01 AND 0.06 + 0.01` leaves out rows whose discount is `0.07`.
+
+:::
+
+Cast these columns in a [view](../../../features/views/index.md), and query the view:
+
+```yaml
+datasets:
+  - from: kafka:orders
+    name: raw_orders
+    params:
+      kafka_bootstrap_servers: broker1:9092
+      kafka_sasl_username: ${secrets:KAFKA_USERNAME}
+      kafka_sasl_password: ${secrets:KAFKA_PASSWORD}
+    acceleration:
+      enabled: true
+      engine: cayenne
+      mode: file
+      refresh_mode: append
+views:
+  - name: orders
+    sql: |
+      SELECT
+        id,
+        CAST(total AS DECIMAL(15, 2)) AS total,
+        CAST(ordered_on AS DATE) AS ordered_on
+      FROM raw_orders
+```
+
+A `Float64` holds about 15 significant digits. For values with more, have the producer send the number as a string, such as `"12345678901234567890.0123456789"`. Spice reads it as `Utf8` with every digit. In the view, cast it to a decimal wide enough for your values: `CAST(total AS DECIMAL(38, 10))` keeps that example exactly. A cast to fewer decimal places rounds the value, and a value with too many digits before the decimal point fails the query.
+
 ## Secrets
 
 Spice integrates with multiple secret stores to help manage sensitive data securely. For detailed information on supported secret stores, refer to the [secret stores documentation](../../secret-stores/index.md). Additionally, learn how to use referenced secrets in component parameters by visiting the [using referenced secrets guide](../../secret-stores/index.md#using-secrets).
