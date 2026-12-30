@@ -228,7 +228,7 @@ views:
       FROM raw_orders
 ```
 
-A `Float64` holds about 15 significant digits. For values with more, have the producer send the number as a string, such as `"12345678901234567890.0123456789"`. Spice reads it as `Utf8` with every digit, and the cast in the view is exact.
+A `Float64` holds about 15 significant digits. For values with more, have the producer send the number as a string, such as `"12345678901234567890.0123456789"`. Spice reads it as `Utf8` with every digit. In the view, cast it to a decimal wide enough for your values: `CAST(total AS DECIMAL(38, 10))` keeps that example exactly. A cast to fewer decimal places rounds the value, and a value with too many digits before the decimal point fails the query.
 
 ## Secrets
 
