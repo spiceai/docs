@@ -39,7 +39,7 @@ GRANT ROLE spice_reader TO USER spice_service;
 
 Snowflake's `INFORMATION_SCHEMA` [lists only the objects that the current role has a privilege on](https://docs.snowflake.com/en/sql-reference/info-schema), so these grants also decide which schemas and tables the catalog discovers. To include tables created later, add `GRANT SELECT ON FUTURE TABLES IN SCHEMA`.
 
-After `REVOKE`, Snowflake refuses the next query on the table, and the table leaves the catalog at the next refresh. A result that Spice has already [cached](../../../features/caching/index.md) is returned until it expires, which is after 1 second by default.
+To withdraw access to a table, remove every grant that gives it to the user's session: a parent role, or an [active secondary role](https://docs.snowflake.com/en/user-guide/security-access-control-overview), can still hold `SELECT`. Then check with a query on the table that sends the header `Cache-Control: no-cache`, because Spice can answer from its [results cache](../../../features/caching/index.md). A table that has disappeared from the catalog, or is still listed in it, is not proof either way: Snowflake shows a table's metadata to a role with any privilege on it, not only `SELECT`.
 
 ### Spicepod
 
@@ -81,11 +81,11 @@ Each instance reads the catalog again 60 seconds after the previous refresh fini
 | Statement | How many | Needs a running warehouse |
 | --- | --- | --- |
 | List the schemas, from `INFORMATION_SCHEMA.SCHEMATA` | 1 | Yes |
-| List the tables of a schema, from `INFORMATION_SCHEMA.TABLES` | One for each schema the role can see, whether or not `include` selects any of its tables | Yes |
+| List the tables of a schema, from `INFORMATION_SCHEMA.TABLES` | One for each schema the role can see except `INFORMATION_SCHEMA`, whether or not `include` selects any of its tables | Yes |
 | Read a table's columns, from `INFORMATION_SCHEMA.COLUMNS` | One for each table that `include` and `exclude` select | Yes |
 | `SHOW COLUMNS IN <table>` | One for each selected table | No |
 
-A catalog with 20 schemas and 100 selected tables runs 221 statements per refresh. Up to 10 schemas are read at once, and up to 10 tables in each, so on a large catalog these statements can queue on the warehouse together with queries.
+A catalog with 20 such schemas and 100 selected tables runs 221 statements per refresh. Up to 10 schemas are read at once, and up to 10 tables in each, so on a large catalog these statements can queue on the warehouse together with queries.
 
 To shorten a refresh, grant the role `USAGE` only on the schemas the catalog should expose, and set `include`.
 
@@ -101,7 +101,7 @@ To limit the cost:
 
 - Give the catalog a warehouse of its own, of the smallest size that serves its queries.
 - When you need only a few known tables, register them as [Snowflake datasets](../../data-connectors/snowflake/index.md) instead. Spice reads a dataset's columns when the dataset loads, not every minute.
-- Set `AUTO_RESUME = TRUE` on the warehouse, and a [resource monitor](https://docs.snowflake.com/en/user-guide/resource-monitors) as an upper limit. Once a monitor suspends the warehouse, queries and refreshes fail until it can run again.
+- Assign the warehouse a [resource monitor](https://docs.snowflake.com/en/user-guide/resource-monitors) with a suspend action. A monitor that only notifies does not stop the warehouse, and one that suspends it can still pass its quota, so set the quota below your budget. While the warehouse is suspended by a monitor, queries and refreshes that need it fail.
 
 ## Outages and Recovery
 
@@ -109,7 +109,8 @@ To limit the cost:
 | --- | --- |
 | Snowflake cannot be reached at startup, or refuses the login | Tries again until the catalog loads. Each failed attempt logs the error, sets `catalog_load_state` to `3` (Error) and adds one to `catalog_load_errors`. With the default `runtime.ready_state: on_load`, `/v1/ready` returns `503` until the catalog loads. |
 | The tables of one schema cannot be listed at startup | The whole catalog does not load, even if `include` selects nothing in that schema. Spice tries again until every schema can be listed. |
-| Snowflake cannot be reached, or the warehouse cannot run, after the catalog loaded | The catalog keeps the tables it knows. A query on them fails with the error. Each refresh that cannot list the schemas and tables logs an error that starts with `Failed to refresh catalog`. |
+| Snowflake cannot be reached, or the warehouse cannot run, after the catalog loaded | The catalog keeps the tables it knows. A query that has to read from Snowflake fails, and one that the [results cache](../../../features/caching/index.md) can answer still succeeds. A refresh that gets an error logs `Failed to refresh catalog`, and the next one starts a minute later. |
+| Snowflake accepts a request and never answers | The query or refresh waits, because Spice sets no time limit on a request. A waiting refresh logs nothing, and no other refresh starts until it ends. |
 | Snowflake becomes unreachable partway through a refresh | If a schema's tables could not be listed, the catalog stays as it was. If only a table's columns could not be read, that table leaves the catalog, with a warning that names it. It returns at the next refresh that reads it. |
 | Snowflake comes back | Queries work again without restarting Spice. Schema changes made during the outage appear at the next refresh. |
 
@@ -123,19 +124,21 @@ To limit the cost:
 | `query_failures` | Metrics endpoint | The rate rises. |
 | `Failed to refresh catalog '<name>'` | Spice logs, level `ERROR` | It repeats for more than one refresh. |
 | `Snowflake catalog '<name>' failed to load table` | Spice logs, level `WARN` | The table was in the catalog before. |
-| `Snowflake: catalog refresh complete` | Spice logs, level `INFO` | Its `duration_ms` keeps growing. |
+| `Snowflake: catalog refresh complete` | Spice logs, level `INFO` | It is missing for several minutes, which can mean a refresh that waits for an answer, or its `duration_ms` keeps growing. |
 
 Queries are recorded as `sql_query` in [task history](../../../reference/task_history.md). Catalog refreshes are not recorded there.
 
-In Snowflake, see what the catalog's own statements cost with [`QUERY_HISTORY`](https://docs.snowflake.com/en/sql-reference/account-usage/query_history), as a role that can read it:
+To see what a warehouse of the catalog's own costs, read its credits from [`WAREHOUSE_METERING_HISTORY`](https://docs.snowflake.com/en/sql-reference/account-usage/warehouse_metering_history), as a role that can read it:
 
 ```sql
-SELECT DATE_TRUNC('hour', start_time) AS hour, COUNT(*) AS statements, SUM(total_elapsed_time) / 1000 AS seconds
-FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
-WHERE user_name = 'SPICE_SERVICE' AND query_text ILIKE '%INFORMATION_SCHEMA%'
-GROUP BY hour
-ORDER BY hour DESC;
+SELECT start_time, credits_used
+FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE warehouse_name = 'SPICE_WH'
+ORDER BY start_time DESC
+LIMIT 48;
 ```
+
+Credits in hours without queries are the cost of the refresh.
 
 ## Troubleshooting
 
