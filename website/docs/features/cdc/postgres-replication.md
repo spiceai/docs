@@ -186,6 +186,8 @@ datasets:
 
 `verify-full` is the recommended production default.
 
+PostgreSQL CDC datasets using discrete connection parameters without an explicit `pg_sslmode` continue to default to `prefer` and log one deprecation warning per dataset at startup. The default becomes `verify-full` in v3.0.0. Setting `pg_sslmode: prefer` explicitly keeps today's behavior. Connection strings are unaffected; see [Connecting with `pg_connection_string`](#connecting-with-pg_connection_string).
+
 | `pg_sslmode`       | Replication transport | Cert chain verified | Hostname verified |
 |--------------------|-----------------------|:-------------------:|:-----------------:|
 | `disable`          | plaintext             | —                   | —                 |
