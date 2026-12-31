@@ -166,7 +166,7 @@ Regardless of the credential source, the IAM role or user must have appropriate 
 - **Titan models embed one input per request.** A `/v1/embeddings` request with 200 inputs sends 200 requests to Bedrock, at most `max_concurrent_invocations` (default `40`) at a time. Cohere models send up to 96 inputs per request.
 - **Some `/v1/embeddings` fields are not sent.** `dimensions` and `user` are left out without an error: the vector size comes from the model's `dimensions` parameter. `encoding_format: base64` is applied by Spice to the vectors Bedrock returns. In v2.5.0-rc.1 and earlier, `encoding_format` was ignored and vectors were always returned as a list of floats.
 - **Token arrays are sent as text.** An input given as an array of token IDs is sent as the IDs joined by spaces, such as `101 102 103`.
-- **Throttled requests are retried, then fail with HTTP `429`.** When Bedrock answers with `ThrottlingException`, Spice retries the request with increasing delays. A request that is still throttled after three to four minutes fails with HTTP `429` and `Embedding rate limit exceeded. ThrottlingException: …`. In v2.5.0-rc.1 and earlier, it failed with HTTP `500`.
+- **Throttled requests are retried, then fail with HTTP `429`.** When Bedrock answers with `ThrottlingException`, Spice retries the request up to 10 times with increasing delays, about three to four minutes in all, plus any wait for `requests_per_min_limit`, which each retry counts against. A request that is still throttled after its retries fails with HTTP `429` and `Embedding rate limit exceeded. ThrottlingException: …`. In v2.5.0-rc.1 and earlier, it failed with HTTP `500`.
 
 ## Required IAM Permissions
 

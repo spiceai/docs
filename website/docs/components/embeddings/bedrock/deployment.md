@@ -47,7 +47,7 @@ Amazon Bedrock limits [requests and tokens a minute](https://docs.aws.amazon.com
 | `max_concurrent_invocations` | `40` | Requests to Bedrock at once |
 | `requests_per_min_limit` | `1500` | Requests to Bedrock a minute |
 
-Each request counts once against `requests_per_min_limit`. Requests over a limit wait. In v2.5.0-rc.1 and earlier, each request counted twice, so the default of `1500` sent about 750 requests a minute. Set both below the AWS quota, divided by the number of runtimes that share the account:
+Each attempt counts once against `requests_per_min_limit`, so a request that Spice retries counts once for each retry. The limit refills continuously, so a burst at startup can send more than the limit in the first minute. Requests over a limit wait. In v2.5.0-rc.1 and earlier, the first attempt of each request counted twice. Set both below the AWS quota, divided by the number of runtimes that share the account:
 
 ```yaml
 embeddings:
@@ -67,7 +67,7 @@ embeddings:
 | `InternalServerException`, `ServiceUnavailableException`, `ModelNotReadyException`, or no connection | Sends the request up to 3 times, with a short delay between them |
 | Any other error | Does not retry |
 
-A request to `/v1/embeddings` that Bedrock still throttles after every retry returns HTTP `429`, and a text that is too long for the model returns HTTP `400`. Any other failure returns HTTP `500`, with Bedrock's message in the body. Read the body to tell a missing permission from an invalid input. In v2.5.0-rc.1 and earlier, every failure returned HTTP `500`.
+A request to `/v1/embeddings` that Bedrock still throttles after every retry returns HTTP `429`. An input that Spice rejects before sending it, such as a Cohere text over 2048 characters, returns HTTP `400`. Any other failure of the model, including an input that Bedrock itself rejects, returns HTTP `500`, with Bedrock's message in the body. Read the body to tell a missing permission from an invalid input. In v2.5.0-rc.1 and earlier, throttled requests and Cohere texts over the limit returned HTTP `500`.
 
 ## Loading and Readiness
 
@@ -106,4 +106,4 @@ Throttled attempts are not counted, so a rise in latency without failures can me
 | The message says `no answer from Amazon Bedrock` | Spice could not connect to Bedrock, or the connection timed out. The kind of failure follows in parentheses, such as `(timed out)`. | Check `aws_region`, DNS, and outbound HTTPS to the Bedrock Runtime endpoint. |
 | `The specified model '…' does not exist` for a model that AWS lists | The ID is an inference profile ID, such as `us.cohere.embed-v4:0`. | Use the foundation model ID. See [Limitations](./index.md#limitations). |
 | Requests take minutes, then fail with `Embedding rate limit exceeded` | The account is over its Bedrock quota. | Lower `requests_per_min_limit`, or request a higher quota. |
-| A dataset takes hours to embed | One request for each text, at most 1500 a minute by default. | Raise `requests_per_min_limit`, within the AWS quota, or use a Cohere model. |
+| A dataset takes hours to embed | One request for each Titan text, within `requests_per_min_limit` and `max_concurrent_invocations`. | Raise `requests_per_min_limit`, within the AWS quota, or use a Cohere model. |

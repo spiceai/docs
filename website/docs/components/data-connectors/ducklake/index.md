@@ -116,7 +116,7 @@ The table maps DuckLake column types to the [Arrow data types](https://arrow.apa
 
 :::warning[Values that are not read exactly]
 
-- **`HUGEINT` and `UHUGEINT`**: a query that returns a value with more than 38 digits fails with an error that names the column. Read the column with `CAST(<name> AS VARCHAR)`, or store such values as `VARCHAR`. In v2.5.0-rc.1 and earlier, such a value was returned as a different number, without an error.
+- **`HUGEINT` and `UHUGEINT`**: a query that returns a value with more than 38 digits fails with an error that names the column, and an accelerated dataset fails to load such a value. For a federated dataset, read the column with `CAST(<name> AS VARCHAR)`. Otherwise store such values as `VARCHAR`. In v2.5.0-rc.1 and earlier, such a value was returned as a different number, without an error.
 - **`TIMETZ`**: the offset is dropped, so `12:00:00+02` and `12:00:00+00` both read as `12:00:00`. Use `TIMESTAMPTZ`, or store the offset in a column of its own.
 - **`TIMESTAMP_NS`**: the column is read exactly, but a filter on it with a `TIMESTAMP '...'` literal, and an append refresh that uses it as `time_column`, compare microseconds. They can return the wrong rows or miss a new one. Write the literal as a plain string, and set [`refresh_append_overlap: 1s`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap).
 
