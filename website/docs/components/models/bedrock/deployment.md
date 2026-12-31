@@ -33,7 +33,7 @@ Allow outbound HTTPS to `bedrock-runtime.<region>.amazonaws.com`, and to AWS STS
 
 ## Rate Limits
 
-Amazon Bedrock limits [requests and tokens a minute](https://docs.aws.amazon.com/bedrock/latest/userguide/quotas.html) for each account, Region, and model. Spice limits all of its requests to each model, in each runtime, to 40 at a time and, after a burst of about 750, to about 750 a minute. These limits are fixed. A streamed request counts toward the 40 only until its answer starts, so more than 40 streams can be open at once: limit them in the application.
+Amazon Bedrock limits [requests and tokens a minute](https://docs.aws.amazon.com/bedrock/latest/userguide/quotas.html) for each account, Region, and model. Spice limits all of its requests to each model, in each runtime, to 40 at a time and to a sustained 1,500 a minute, a limit that refills continuously, so a burst after an idle period can go faster. These limits are fixed. Each attempt that Spice sends, including each retry, counts once against the per-minute limit. In v2.5.0-rc.1 and earlier, the first attempt of each request counted twice, so the limit was about 750 requests a minute. A streamed request counts toward the 40 only until its answer starts, so more than 40 streams can be open at once: limit them in the application.
 
 Within those limits, requests that SQL makes have limits of their own:
 
@@ -41,7 +41,7 @@ Within those limits, requests that SQL makes have limits of their own:
 | --- | --- | --- | --- |
 | [`ai` SQL function](../../../reference/sql/ai.md) and [decisions](../../../features/large-language-models/decisions.md) | 20 | 800 | `max_concurrency` and `requests_per_minute_limit` on the model |
 
-Raising `requests_per_minute_limit` above 750 speeds up only a query of up to about 750 rows. Requests over a limit wait. The limits count requests, not tokens, and runtimes that share an AWS account can together exceed its quota. Use a [cross-region inference profile](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html) for more throughput than one Region gives.
+Requests over a limit wait. The limits count requests, not tokens, and runtimes that share an AWS account can together exceed its quota. Use a [cross-region inference profile](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html) for more throughput than one Region gives.
 
 ## Retries and Errors
 
@@ -72,8 +72,8 @@ A failure at Bedrock after the model has loaded does not change readiness. Reque
 ## Sizing
 
 - **CPU and memory**: the runtime forwards requests and holds no model weights. Size it for the datasets and queries it serves.
-- **Chat throughput**: with 40 requests at once, a model that answers in 2 seconds serves about 20 requests a second that are not streamed, for a burst of about 750, and then about 750 a minute. Add runtimes to serve more, within the AWS quota.
-- **SQL over many rows**: `ai` sends one request for each row. At about 750 requests a minute, 6,000 rows take about 7 minutes after the first 750. For more rows, use several runtimes.
+- **Chat throughput**: requests that are not streamed are limited by the smaller of 1,500 a minute and 40 divided by the time a model takes to answer. A model that answers in 2 seconds serves about 20 requests a second, or 1,200 a minute. Add runtimes to serve more, within the AWS quota.
+- **SQL over many rows**: `ai` sends one request for each row whose prompt is not `NULL`, 20 at a time and a sustained 800 a minute by default. With one model call for each row, no tool calls, and no retries, a model that answers in 2 seconds serves about 600 rows a minute at that concurrency, so 6,000 rows take about 10 minutes. For more rows, raise `max_concurrency` and `requests_per_minute_limit`, within the model's limits of 40 and 1,500, or use several runtimes.
 
 ## Monitoring
 
@@ -94,8 +94,8 @@ Each metric carries a `model` label with the model's name. Throttled attempts ar
 | Symptom | Likely cause | Resolution |
 | --- | --- | --- |
 | The model does not load, and `/v1/ready` returns `503` | Bedrock is unreachable, or refuses the credentials, the permission, or the model ID. | Read the cause in the log, or in `error_message` from [`/v1/models?status=true`](../../../api/HTTP/get-models). |
-| The message is only `dispatch failure` | Spice could not connect to Bedrock. | Check `aws_region`, DNS, and outbound HTTPS to the Bedrock Runtime endpoint. |
+| The message says `no answer from Amazon Bedrock` | Spice could not connect to Bedrock, or the connection timed out. The kind of failure follows in parentheses, such as `(timed out)`. | Check `aws_region`, DNS, and outbound HTTPS to the Bedrock Runtime endpoint. |
 | Only streamed requests return `403` | The role lacks `bedrock:InvokeModelWithResponseStream`. | Add the permission. |
 | Loading fails with a `ValidationException` about on-demand throughput | The model is served only through an inference profile. | Use the [inference profile ID](./index.md#inference-profile-for-models-without-on-demand-throughput) in `from`. |
 | Requests take minutes, then return `429` | The account is over its Bedrock quota. | Request a higher quota, use a cross-region inference profile, or send fewer requests. |
-| `ai` over many rows is slow | Spice sends each model at most about 750 requests a minute. | Filter the rows first, or split the rows between runtimes. For slow models, raise `max_concurrency` to at most 40. |
+| `ai` over many rows is slow | `ai` sends 20 requests at a time and a sustained 800 a minute by default, and Spice sends each model 40 at a time and a sustained 1,500 a minute. | Filter the rows first, or split the rows between runtimes. For slow models, raise `max_concurrency` to at most 40. |

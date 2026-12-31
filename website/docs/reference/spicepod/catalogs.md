@@ -92,6 +92,14 @@ Optional. Specifies the access level for the catalog. Supported values are:
 - `read_write`: Enables both read and write operations. Only supported for [write-capable catalogs](../../tags/write).
 - `read_write_create`: Enables read and write operations and DDL statements such as `CREATE TABLE` and `DROP TABLE`, on the catalogs that run them. Each catalog's page lists the access levels it supports, such as [DuckLake](../../components/catalogs/ducklake.md).
 
+A catalog whose connector only reads fails to load with `read_write` or `read_write_create`. This applies to the [ADBC](../../components/catalogs/adbc/index.md), [Databricks](../../components/catalogs/databricks/index.md), [Microsoft SQL Server](../../components/catalogs/mssql/index.md), [MySQL](../../components/catalogs/mysql/index.md), [Oracle](../../components/catalogs/oracle/index.md), [PostgreSQL](../../components/catalogs/postgres/index.md), [Spice.ai](../../components/catalogs/spiceai.md), and [Unity Catalog](../../components/catalogs/unity-catalog/index.md) catalogs, and to an [Iceberg catalog](../../components/catalogs/iceberg/index.md#write-support) read from a storage location. The error names the access level and the fix:
+
+```text
+Cannot setup the catalog sales (pg) with an invalid configuration. `access: read_write` is not supported, because the `pg` catalog connector only reads. Set `access: read`. See: https://spiceai.org/docs/reference/spicepod/catalogs#access
+```
+
+In v2.5.0-rc.1 and earlier, such a catalog loaded with `read_write`.
+
 A Spicepod reload that lowers a catalog's `access` withdraws what the new level does not include at once: a change from `read_write_create` to `read_write` refuses DDL and keeps writes, and a change to `read` refuses writes and DDL. Removing the catalog from the Spicepod refuses writes and DDL, and its tables stay readable until Spice restarts. Access that a reload adds takes effect once the catalog has loaded with the new configuration. A reload does not wait for catalogs to load, so a catalog whose source does not answer does not hold back the reload's other changes or later reloads.
 
 In v2.4.3 and earlier, a reload never withdrew write access, so writes reached the catalog until Spice restarted, and a reload that added a catalog whose source did not answer never finished.
