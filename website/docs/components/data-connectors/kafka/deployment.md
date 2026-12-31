@@ -157,7 +157,7 @@ Enable the [component metrics](../../../features/observability/component_metrics
 | `All Kafka brokers are down for dataset` in the log | It repeats for longer than a broker restart takes. |
 | `offset reset` in the log | It appears. Messages expired before Spice read them. |
 
-`librdkafka: Global error: PartitionEOF` is logged at level `ERROR` each time Spice reaches the end of a partition. It is not a failure. Exclude it from alerts on error lines.
+`librdkafka: Global error: PartitionEOF` is logged at level `DEBUG` under the `rdkafka::client` target each time Spice reaches the end of a partition, for Kafka and Debezium datasets. It is not a failure. In v2.4.x and v2.5.0-rc.1 it is logged at level `ERROR`: exclude it from alerts on error lines there ([spiceai/spiceai#17552](https://github.com/spiceai/spiceai/issues/17552)).
 
 ## Troubleshooting
 
