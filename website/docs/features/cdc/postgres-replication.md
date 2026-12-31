@@ -186,6 +186,31 @@ datasets:
 
 `verify-full` is the recommended production default.
 
+Set `pg_sslmode: verify-full` to verify the server certificate and hostname for setup connections and WAL streaming. The following dataset uses Cayenne and a custom CA certificate through `pg_sslrootcert`; the host, credentials, database, and certificate path must match the PostgreSQL deployment.
+
+```yaml
+datasets:
+  - from: postgres:public.users
+    name: users
+    params:
+      pg_host: pg.internal
+      pg_port: '5432'
+      pg_user: spice
+      pg_pass: ${secrets:pg_pass}
+      pg_db: myapp
+      pg_sslmode: verify-full
+      pg_sslrootcert: /etc/ssl/pg-ca.pem
+    acceleration:
+      enabled: true
+      engine: cayenne
+      refresh_mode: changes
+      primary_key: id
+```
+
+:::note
+With discrete connection parameters and no explicit `pg_sslmode`, the `prefer` default means TLS without certificate verification for setup connections and plaintext for WAL streaming. Spice logs one deprecation warning per dataset at startup. The default changes to `verify-full` in v3.0.0. Connection strings are unaffected; see [Connecting with `pg_connection_string`](#connecting-with-pg_connection_string).
+:::
+
 | `pg_sslmode`       | Replication transport | Cert chain verified | Hostname verified |
 |--------------------|-----------------------|:-------------------:|:-----------------:|
 | `disable`          | plaintext             | —                   | —                 |
