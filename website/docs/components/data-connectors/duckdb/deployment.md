@@ -53,7 +53,7 @@ DuckDB queries participate in [task history](../../../reference/task_history) th
 
 - **Read-only via the data connector**: For a writable, Spice-managed local copy of the data, accelerate the dataset with [Spice Cayenne](../../data-accelerators/cayenne) instead.
 - **Single-writer**: A DuckDB file cannot be written by two processes concurrently. Coordinate writers out-of-band.
-- **`HUGEINT` values beyond 38 digits**: DuckDB exports `HUGEINT` as `Decimal128(38, 0)`, so a value with more than 38 digits is returned with a digit missing ([spiceai/spiceai#15869](https://github.com/spiceai/spiceai/issues/15869)).
+- **`HUGEINT` values beyond 38 digits**: DuckDB exports `HUGEINT` and `UHUGEINT` as `Decimal128(38, 0)`. A query that returns a value with more than 38 digits fails with `Column '<name>' holds an integer of more than 38 digits, the most Spice can read as a number.` Read the column as text with `CAST(<name> AS VARCHAR)`, or store it in DuckDB as `VARCHAR`. In v2.5.0-rc.1 and earlier, such a value was returned as a different number without an error ([spiceai/spiceai#15869](https://github.com/spiceai/spiceai/issues/15869)).
 - **`octet_length` on strings**: `octet_length` over a `VARCHAR` column is pushed down to DuckDB, which has no `octet_length(VARCHAR)`, so the query fails ([spiceai/spiceai#15865](https://github.com/spiceai/spiceai/issues/15865)).
 - **Version compatibility**: Spice opens DuckDB files with the DuckDB library installed on the host, which must be 1.5.2 or later (see [Requirements](./index.md#requirements)). A file must be readable by that library's version, so upgrading or downgrading the installed DuckDB can require regenerating older database files.
 

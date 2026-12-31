@@ -324,6 +324,8 @@ INSERT INTO ice.sales.transactions
 SELECT * FROM staging_transactions;
 ```
 
+Writes need an Iceberg REST catalog to commit to. A catalog read from a storage location (`file://`, `s3://`, `s3a://`, `gs://`, or `gcs://`) fails to load with `access: read_write` or `read_write_create`, and the error says to set `access: read` or use an Iceberg REST catalog. In v2.5.0-rc.1 and earlier, such a catalog loaded with `read_write`.
+
 Inserting into partitioned Iceberg tables is supported. `DELETE FROM` is supported on Iceberg v2+ tables, written as equality delete files — which constrains what a `WHERE` condition may read, see [Deleting rows](../../data-connectors/iceberg.md#deleting-rows). Federated scans and `refresh_mode: full` apply those v2 position/equality delete files on table scan; `refresh_mode: append` does not retract already-accelerated rows when delete files appear. See [Delete files on federated reads](../../data-connectors/iceberg.md#delete-files-on-federated-reads). `UPDATE` operations are not currently supported.
 
 Write operations require `s3:PutObject` on the target table's S3 prefix in addition to the read permissions listed above. When the catalog is AWS Glue, writes also require `glue:UpdateTable` on the target table, its database, and the catalog to commit the new table snapshot. See [Write IAM Permissions](#write-iam-permissions). For more details, see [Data Ingestion](../../../features/data-ingestion/index.md).

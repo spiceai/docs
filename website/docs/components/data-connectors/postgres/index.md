@@ -224,6 +224,14 @@ UPDATE events SET amount = 150.0 WHERE id = 1;
 DELETE FROM events WHERE id = 2;
 ```
 
+Spice sends PostgreSQL a value for every column of each inserted row, and does not apply PostgreSQL's column defaults. An `INSERT` that leaves out a column with a default, a `serial` or identity column, or a generated column is refused before any row is written, with an error that names the column:
+
+```text
+Failed to insert into dataset 'orders' (postgres): the INSERT gives no value for column 'created_at', and the source sets a default for it that Spice does not apply. Give 'created_at' a value in the INSERT. See: https://spiceai.org/docs/reference/sql/dml#insert
+```
+
+Give every such column a value in the `INSERT`. An explicit `NULL` is a value. A generated column accepts no value, so run an `INSERT` into a table with one on PostgreSQL itself. When Spice cannot read which columns PostgreSQL fills in, it logs a warning and refuses every `INSERT` that leaves out a column until the dataset is reloaded. This applies to federated datasets, accelerated datasets that write to PostgreSQL, and datasets on a view. In v2.5.0-rc.1 and earlier, such an `INSERT` stored `NULL` in the column left out.
+
 ### Write modes with acceleration
 
 When PostgreSQL is used as the federated source for an accelerated dataset, `acceleration.write_mode` selects how writes propagate between the local accelerator and PostgreSQL:

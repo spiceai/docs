@@ -457,6 +457,14 @@ runtime:
   shutdown_timeout: 1m
 ```
 
+After the shutdown has drained connections and closed accelerations, `spiced` waits up to about 5 more seconds for blocking work it cannot cancel, such as a DNS lookup or a read from storage that does not answer, and then exits. When that work is still running, it logs a warning:
+
+```text
+Blocking work, such as a DNS lookup or a file read, was still running after 5.0s; shutting down without waiting for it
+```
+
+Work that is cut off ends as it would after `SIGKILL`: writes that Spice acknowledged are kept. In v2.5.0-rc.1 and earlier, `spiced` waited for that work without a limit, so stopping it could take 20 seconds or more, or not finish.
+
 ## `runtime.tls`
 
 The TLS section specifies the configuration for enabling Transport Layer Security (TLS) for all endpoints exposed by the runtime. [Learn more about enabling TLS](../../api/tls).
