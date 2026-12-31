@@ -33,7 +33,7 @@ Allow outbound HTTPS to `bedrock-runtime.<region>.amazonaws.com`, and to AWS STS
 
 ## Rate Limits
 
-Amazon Bedrock limits [requests and tokens a minute](https://docs.aws.amazon.com/bedrock/latest/userguide/quotas.html) for each account, Region, and model. Spice limits all of its requests to each model, in each runtime, to 40 at a time and to 1,500 a minute, a limit that refills continuously. These limits are fixed. Each attempt, including each retry, counts once against the per-minute limit. In v2.5.0-rc.1 and earlier, the first attempt of each request counted twice, so the limit was about 750 requests a minute. A streamed request counts toward the 40 only until its answer starts, so more than 40 streams can be open at once: limit them in the application.
+Amazon Bedrock limits [requests and tokens a minute](https://docs.aws.amazon.com/bedrock/latest/userguide/quotas.html) for each account, Region, and model. Spice limits all of its requests to each model, in each runtime, to 40 at a time and to a sustained 1,500 a minute, a limit that refills continuously, so a burst after an idle period can go faster. These limits are fixed. Each attempt that Spice sends, including each retry, counts once against the per-minute limit. In v2.5.0-rc.1 and earlier, the first attempt of each request counted twice, so the limit was about 750 requests a minute. A streamed request counts toward the 40 only until its answer starts, so more than 40 streams can be open at once: limit them in the application.
 
 Within those limits, requests that SQL makes have limits of their own:
 
@@ -73,7 +73,7 @@ A failure at Bedrock after the model has loaded does not change readiness. Reque
 
 - **CPU and memory**: the runtime forwards requests and holds no model weights. Size it for the datasets and queries it serves.
 - **Chat throughput**: requests that are not streamed are limited by the smaller of 1,500 a minute and 40 divided by the time a model takes to answer. A model that answers in 2 seconds serves about 20 requests a second, or 1,200 a minute. Add runtimes to serve more, within the AWS quota.
-- **SQL over many rows**: `ai` sends one request for each row, at most 20 at a time and 800 a minute by default. A model that answers in 2 seconds serves about 600 rows a minute at that concurrency, so 6,000 rows take about 10 minutes. For more rows, raise `max_concurrency` and `requests_per_minute_limit`, within the model's limits of 40 and 1,500, or use several runtimes.
+- **SQL over many rows**: `ai` sends one request for each row whose prompt is not `NULL`, 20 at a time and a sustained 800 a minute by default. With one model call for each row, no tool calls, and no retries, a model that answers in 2 seconds serves about 600 rows a minute at that concurrency, so 6,000 rows take about 10 minutes. For more rows, raise `max_concurrency` and `requests_per_minute_limit`, within the model's limits of 40 and 1,500, or use several runtimes.
 
 ## Monitoring
 
@@ -98,4 +98,4 @@ Each metric carries a `model` label with the model's name. Throttled attempts ar
 | Only streamed requests return `403` | The role lacks `bedrock:InvokeModelWithResponseStream`. | Add the permission. |
 | Loading fails with a `ValidationException` about on-demand throughput | The model is served only through an inference profile. | Use the [inference profile ID](./index.md#inference-profile-for-models-without-on-demand-throughput) in `from`. |
 | Requests take minutes, then return `429` | The account is over its Bedrock quota. | Request a higher quota, use a cross-region inference profile, or send fewer requests. |
-| `ai` over many rows is slow | `ai` sends at most 20 requests at a time and 800 a minute by default, and Spice sends each model at most 40 at a time and 1,500 a minute. | Filter the rows first, or split the rows between runtimes. For slow models, raise `max_concurrency` to at most 40. |
+| `ai` over many rows is slow | `ai` sends 20 requests at a time and a sustained 800 a minute by default, and Spice sends each model 40 at a time and a sustained 1,500 a minute. | Filter the rows first, or split the rows between runtimes. For slow models, raise `max_concurrency` to at most 40. |

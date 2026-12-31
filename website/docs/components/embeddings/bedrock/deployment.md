@@ -47,7 +47,7 @@ Amazon Bedrock limits [requests and tokens a minute](https://docs.aws.amazon.com
 | `max_concurrent_invocations` | `40` | Requests to Bedrock at once |
 | `requests_per_min_limit` | `1500` | Requests to Bedrock a minute |
 
-Each attempt counts once against `requests_per_min_limit`, so a request that Spice retries counts once for each retry. The limit refills continuously, so a burst at startup can send more than the limit in the first minute. Requests over a limit wait. In v2.5.0-rc.1 and earlier, the first attempt of each request counted twice. Set both below the AWS quota, divided by the number of runtimes that share the account:
+Each attempt that Spice sends counts once against `requests_per_min_limit`, so a request that Spice retries counts once for each retry. The limit refills continuously, so a burst at startup can send more than the limit in the first minute. Requests over a limit wait. In v2.5.0-rc.1 and earlier, the first attempt of each request counted twice. Set both below the AWS quota, divided by the number of runtimes that share the account:
 
 ```yaml
 embeddings:
@@ -79,10 +79,12 @@ The number of requests, not of texts, decides how long a dataset takes to embed:
 
 | Model | Texts in a request | 100,000 texts with the default limits |
 | --- | --- | --- |
-| Amazon Titan and Amazon Nova | 1 | About 2 hours 15 minutes |
-| Cohere Embed | Up to 96 | About 1 minute 30 seconds |
+| Amazon Titan and Amazon Nova | 1 | 100,000 requests: about 1 hour 7 minutes at 1,500 a minute, when each request takes under 1.6 seconds |
+| Cohere Embed | Up to 96 | 1,042 requests: about 30 seconds, 40 at a time, when each request takes 1 second |
 
-- **Long texts**: Spice refuses a text of more than 2,048 bytes for a Cohere model, whatever `truncate` is set to. That is 2,048 characters of English, and fewer in languages whose characters take several bytes. Set [`chunking`](../../../reference/spicepod/datasets.md#columns-embeddings-chunking) on the column to split longer texts.
+The estimates assume no throttling or retries. When requests take longer, `max_concurrent_invocations` sets the pace instead: 40 requests at once that each take 2 seconds send about 1,200 a minute.
+
+- **Long texts**: Spice refuses a text of more than 2,048 characters for a Cohere model, whatever `truncate` is set to. Set [`chunking`](../../../reference/spicepod/datasets.md#columns-embeddings-chunking) on the column to split longer texts.
 - **CPU and memory**: the runtime holds no model weights. Size it for the vectors it stores: a vector of 1,024 dimensions takes 4 KB before compression.
 
 ## Monitoring
