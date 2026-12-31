@@ -437,9 +437,11 @@ The following `Cache-Control` directives are supported:
 | [`no-cache`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#no-cache)             | Skips the cache for the current request but caches the results for future requests.                                                                                                                                                                |
 | [`min-fresh`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#min-fresh)           | Specifies the minimum time (in seconds) that a cached response must remain fresh. For example, `min-fresh=60` serves a cached SQL result only while its age is less than `item_ttl` minus 60 seconds. A `min-fresh` request is never served a stale entry and never starts a background revalidation; when no entry qualifies, the query runs. |
 | [`max-stale`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#max-stale)           | Indicates the client will accept a stale response. An optional value in seconds specifies the maximum staleness accepted. For example, `max-stale=30` accepts responses stale for up to 30 seconds. It can only narrow what the cache serves: an entry older than `item_ttl + stale_while_revalidate_ttl` is never served, so with `stale_while_revalidate_ttl` unset, `max-stale` cannot return an entry past `item_ttl`. A stale entry served this way returns `STALE` and starts a background revalidation. |
-| [`only-if-cached`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#only-if-cached) | Returns only cached responses. On a SQL query whose result is not cached, the query is not run: the HTTP API returns `504 Gateway Timeout`, as [RFC 9111 §5.2.1.7](https://www.rfc-editor.org/rfc/rfc9111#section-5.2.1.7) specifies, and Arrow Flight returns `FAILED_PRECONDITION`. |
+| [`only-if-cached`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#only-if-cached) | Returns only cached responses. On a SQL query whose result is not cached, the query is not run: the HTTP API returns `504 Gateway Timeout`, as [RFC 9111 §5.2.1.7](https://www.rfc-editor.org/rfc/rfc9111#section-5.2.1.7) specifies, and Arrow Flight returns `FAILED_PRECONDITION`. A search whose result is not cached is refused with `504` the same way while the `search_results` cache is running; when that cache is disabled, or failed to start because of an invalid setting such as `item_ttl`, the search runs. In v2.4.x and v2.5.0-rc.1, `/v1/search` ignores `only-if-cached`: a cached result is served, and a miss runs the search. |
 
 A `no-cache` request stores its result under the key a plain request with the same headers reads: the logical plan by default, the SQL text with `cache_key_type: sql`, or the request's `Spice-Cache-Key`. When that result is stored, the next plain request for the same query is served it. A `no-cache` request does not remove the existing entry, so when its result is not stored, for example because the query memory pool cannot hold its copy (see [Results That Cannot Be Cached](#results-that-cannot-be-cached)), plain requests keep being served the existing entry until it expires.
+
+Directive names are matched case-insensitively, as [RFC 9111 §5.2](https://www.rfc-editor.org/rfc/rfc9111#section-5.2) specifies, so `No-Cache` and `NO-CACHE` act as `no-cache`. In v2.4.x and v2.5.0-rc.1, only lowercase names are recognized, so a request with `No-Cache` is served a cached entry when one exists.
 
 When a request sets more than one directive, only one applies, in this order of precedence: `no-cache`, `only-if-cached`, `min-fresh`, then `max-stale`.
 
@@ -538,6 +540,8 @@ As a result:
 - Entries cached with a custom key never collide with entries cached without one, and a custom key never shares entries across principals.
 
 There is no option to make a custom key the whole cache key, so different queries cannot be made to share one result.
+
+In v2.4.x and v2.5.0-rc.1, a request that sets `Spice-Cache-Key` together with `only-if-cached`, `min-fresh`, or `max-stale=N` ignores its custom key, so it cannot read the entry its own key stored.
 
 :::info[Info]
 A valid cache key consists of up to 128 alphanumeric characters (and the characters `-` and `_`).

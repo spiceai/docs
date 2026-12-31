@@ -61,6 +61,8 @@ The dataset name cannot be a [reserved keyword](../../reference/spicepod/keyword
 
 For additional CSV, JSON, and Parquet specific parameters, see [File Formats](../../reference/file_format).
 
+Hive writers escape some characters of a partition value in its directory name: DuckDB writes `north west` as `Region=north%20west`. When Spice reads a directory's schema from its most recently modified file, it uses that file's name as listed, escapes included. In v2.4.x and v2.5.0-rc.1, Spice decoded the escape in that name, so a dataset whose most recently modified file is under such a directory could fail to load with `No files found at …` and `Cannot infer schema from an empty location`. This applies to the other connectors that read files from a path or an object store prefix, such as [S3](../s3/index.md), as well.
+
 ## Trigger data refresh on file change
 
 In addition to standard [Data Refresh](../../features/data-acceleration/data-refresh), a data refresh can also be triggered when the source file is modified. The File Data Connector uses a file system watcher to be notified the file has changed. The file watcher is disabled by default and can be enabled by setting the `file_watcher` parameter to `enabled` in the acceleration parameters.
