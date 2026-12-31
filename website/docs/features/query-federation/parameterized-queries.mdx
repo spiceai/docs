@@ -208,6 +208,8 @@ curl -X POST http://localhost:8090/v1/sql \
   }'
 ```
 
+A JSON integer binds as `Int64` when it fits, and as `UInt64` when it is larger than 9223372036854775807 and fits in an unsigned 64-bit integer. In v2.4.x and v2.5.0-rc.1, an integer larger than 9223372036854775807 binds as `Float64`, so neighboring values such as 18446744073709551615 and 18446744073709551614 compare equal.
+
   </TabItem>
 </Tabs>
 
