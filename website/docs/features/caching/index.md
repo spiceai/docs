@@ -541,6 +541,8 @@ As a result:
 
 There is no option to make a custom key the whole cache key, so different queries cannot be made to share one result.
 
+In v2.4.x and v2.5.0-rc.1, a request that sets `Spice-Cache-Key` together with `only-if-cached`, `min-fresh`, or `max-stale=N` ignores its custom key: it reads the entry stored without a key, and cannot read the entry its own key stored. A plain request and a `no-cache` request keep their key in every release.
+
 :::info[Info]
 A valid cache key consists of up to 128 alphanumeric characters (and the characters `-` and `_`).
 :::

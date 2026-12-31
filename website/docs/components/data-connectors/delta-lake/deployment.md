@@ -44,7 +44,7 @@ The Delta Lake connector reads the `_delta_log` transaction log on each query pl
 
 - **Metadata cost**: Reading a Delta table requires reading its `_delta_log`, which grows with every commit. Checkpointing (handled by the writer) bounds this cost. Ensure the writer is issuing checkpoints every 10-100 commits for large, high-churn tables.
 - **Partition pruning**: The connector prunes partitions using Delta's partition metadata during query planning. Partition datasets by the dominant filter columns (date, tenant) for best performance.
-- **Column pruning and predicate pushdown**: Filters and column projections are pushed down into the underlying Parquet readers. Queries over a narrow column set over a large table are efficient without requiring acceleration. A comparison on a `Float` or `Double` column that is not a partition column skips no files by itself, because the column's bounds leave out `NaN`; the other parts of the filter still skip files (see [Types](./index.md#types)).
+- **Column pruning and predicate pushdown**: Filters and column projections are pushed down into the underlying Parquet readers. Queries over a narrow column set over a large table are efficient without requiring acceleration. A comparison on a `Float` or `Double` column that is not a partition column skips no files by itself, because the column's bounds leave out `NaN`. Conditions joined to it with `AND` still skip files, and an `OR` with it skips none (see [Types](./index.md#types)).
 - **Acceleration sizing**: When materializing into Cayenne, size the target engine to hold the refreshed snapshot.
 
 ## Metrics
