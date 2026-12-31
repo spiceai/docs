@@ -463,7 +463,7 @@ After the shutdown has drained connections and closed accelerations, `spiced` st
 Blocking work, such as a DNS lookup or a file read, was still running after 5.0s; shutting down without waiting for it
 ```
 
-The limit ends the wait, not the work, which can go on until the process exits, and ends as it would after `SIGKILL`. The warning does not mean that cleanup finished: a drain that times out, or a second shutdown signal, skips the rest of the graceful shutdown. When [OpenTelemetry log export](#exporting-logs) is on, `spiced` then waits up to 5 more seconds to send its last records. In v2.5.0-rc.1 and earlier, `spiced` waited for that work without a limit, so stopping it could take 20 seconds or more, or not finish.
+The limit ends the wait, not the work, which can go on until the process exits, and ends as it would after `SIGKILL`. When [OpenTelemetry log export](#exporting-logs) is on, `spiced` then waits up to 5 more seconds to send its last records. In v2.5.0-rc.1 and earlier, `spiced` waited for that work without a limit, so stopping it could take 20 seconds or more, or not finish.
 
 ## `runtime.tls`
 
