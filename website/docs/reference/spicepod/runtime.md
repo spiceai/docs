@@ -867,7 +867,7 @@ runtime:
     temp_directory: /nvme/spice/tmp
 ```
 
-Set it to a directory on **local NVMe or SSD** with ample free space — not the root volume, a network file system, or a RAM-backed mount, whose files count against the process's memory. Each spilled batch is a synchronous write the query waits on, so the directory's per-I/O latency lands directly on query time. Queries and Cayenne compaction share one spill limit, 80% of the volume's free space when the runtime starts and at most 100 GiB (100 GiB per runtime environment in v2.5.0-rc.1 and earlier); the limit is not configurable — there is no `runtime.query` setting for it, and `SET datafusion.runtime.max_temp_directory_size` is rejected because the query APIs do not accept `SET` statements. For more details, see [Spill-to-Disk and the Temporary Directory](../performance-tuning#spill-to-disk-and-the-temporary-directory) and [Storage](../performance-tuning#storage) in the Performance Tuning guide, and the [Managing Memory Usage documentation](../memory).
+Set it to a directory on **local NVMe or SSD** with ample free space — not the root volume, a network file system, or a RAM-backed mount, whose files count against the process's memory. Each spilled batch is a synchronous write the query waits on, so the directory's per-I/O latency lands directly on query time. Queries and Cayenne compaction share one spill limit, 80% of the volume's free space when the runtime starts (100 GiB per runtime environment in v2.5.0-rc.1 and earlier); the limit is not configurable — there is no `runtime.query` setting for it, and `SET datafusion.runtime.max_temp_directory_size` is rejected because the query APIs do not accept `SET` statements. For more details, see [Spill-to-Disk and the Temporary Directory](../performance-tuning#spill-to-disk-and-the-temporary-directory) and [Storage](../performance-tuning#storage) in the Performance Tuning guide, and the [Managing Memory Usage documentation](../memory).
 
 ## `runtime.query.prefer_hash_join`
 
@@ -1318,6 +1318,8 @@ runtime:
 | ------------------- | ----------------------------------------------------------------------------------------------------- |
 | `on_load` (default) | The runtime reports ready after all components (datasets, models, etc.) have loaded successfully.     |
 | `on_registration`   | The runtime reports ready as soon as all components have been registered, before they finish loading. |
+
+Under either value, `/v1/ready` returns `503` until every component in the Spicepod has been registered and the set-up of [`runtime.task_history`](#runtimetask_history) has ended, including when task history is disabled or its table cannot be created. This also applies to `/v1/ready?allow_unhealthy=true`. `/health` answers during that time, so a liveness probe does not restart a runtime that is still registering its components. In v2.5.0-rc.1 and earlier, `/v1/ready` counts only the components registered so far, so it can return `200` before the Spicepod's datasets are registered, and a query sent then fails with `table ... not found`.
 
 ### Serve healthy components when one fails to load
 
