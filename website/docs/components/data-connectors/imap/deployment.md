@@ -62,7 +62,7 @@ datasets:
       refresh_append_overlap: 7d
 ```
 
-The `date` column holds the time that the sender wrote in the message, not the time that the message arrived. A message can arrive after another one that has a later date. Without [`refresh_append_overlap`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap), an `append` refresh never loads such a message. With it, each refresh reads the messages of that period again and adds the ones that are missing. Set it to longer than the latest message you expect.
+The `date` column holds the time that the sender wrote in the message, not the time that the message arrived, unless the message has [no readable `Date` header](#known-limitations). A message can arrive after another one that has a later date. Without [`refresh_append_overlap`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap), an `append` refresh never loads such a message. With it, each refresh reads the messages of that period again and adds the ones that are missing. Set it to longer than the latest message you expect.
 
 An `append` refresh does not remove messages that were deleted or moved on the server. A `full` refresh does.
 
@@ -75,7 +75,7 @@ Each query on a dataset that is not accelerated, and each refresh, opens one con
 - **Server down.** A query on a dataset that is not accelerated fails with `Failed to connect to the IMAP server`. The next query opens a new connection, so queries work again as soon as the server does.
 - **Acceleration.** When a refresh fails, the accelerated table keeps its rows, and a later refresh tries again. If the server is down when Spice starts, `/v1/ready` returns `503` until the first load succeeds, unless [`ready_state`](../../../reference/spicepod/datasets.md#ready_state) says otherwise.
 - **Wrong password.** Spice keeps trying to load an accelerated dataset whose login is refused: 7 times in the first 35 seconds of a test, with longer waits in between. A server that locks accounts after failed logins can lock this one. Test a new password with another mail client first.
-- **Server that accepts connections and does not answer.** The connector sets no time limit, and [`runtime.query.timeout`](../../../reference/spicepod/runtime.md#runtimequerytimeout) does not end such a query. Each one holds a thread that runs queries, about one for each CPU core. When all of them are held, no query on any dataset is answered, while `/health` still returns `200`. The queries continue when the server answers or closes the connections. If it does neither, restart Spice. To detect this state, monitor the time of a simple query such as `SELECT 1`, not only `/health`.
+- **Server that accepts connections and does not answer.** The connector sets no time limit of its own, so a query on a dataset that is not accelerated waits until the server answers or closes the connection. Queries on other datasets keep running, but each waiting query counts toward [`runtime.query.max_concurrent_queries`](../../../reference/spicepod/runtime.md#runtimequerymax_concurrent_queries). Set [`runtime.query.timeout`](../../../reference/spicepod/runtime.md#runtimequerytimeout) to end such a query. Spice then closes its connection to the mail server, as it also does when the client cancels the query. The timeout does not apply to an acceleration refresh, which waits until the server answers or closes the connection, while queries on the accelerated table keep answering. In v2.5.0-rc.1 and earlier, waiting queries can stop every other query, and only a restart ends them.
 
 ## Capacity & Sizing
 
@@ -93,8 +93,7 @@ The connector registers no metrics of its own. Monitor:
 
 ## Known Limitations
 
-- **One message can stop the whole dataset from loading.** This happens when a message has no `Date` header, or is addressed to a group, such as `To: undisclosed-recipients:;`. Move such messages out of the folder.
-- **Dates.** A `Date` header that holds no date, such as `yesterday`, is read as 1970-01-01. One that leaves out the seconds is read with a wrong time.
+- **Dates.** A message whose `Date` header is missing or holds no date, such as `yesterday`, has the date the server received it in `date`. In v2.5.0-rc.1 and earlier, a header that holds no date is read as 1970-01-01, and one that leaves out the seconds is read with a wrong time. After an upgrade, run a `full` refresh once to correct the dates in an accelerated dataset that uses `refresh_mode: append`.
 - **Attachments** are downloaded, but have no columns of their own. The text of an attached `text/plain` file can take the place of the message in `content`, when the message itself is only HTML or when the file comes before it.
 
 ## Troubleshooting
@@ -104,7 +103,7 @@ The connector registers no metrics of its own. Monitor:
 | `Failed to login. Verify the username and password` | The password is wrong, or the service does not accept passwords for IMAP. | Check the secret, then see [Authentication & Secrets](#authentication--secrets). |
 | `Failed to connect to the IMAP server: Connection refused` | The server is down, or the port is wrong. | Check the server, `imap_host` and `imap_port`. |
 | `Failed to connect to the IMAP server: record overflow` | `imap_ssl_mode: tls` on a port that starts in plain text, such as 143. | Set `imap_ssl_mode: starttls`, or use port 993. |
-| `Could not find envelope segment` | A message has no `Date` header, or is addressed to a group. | See [Known Limitations](#known-limitations). |
+| `Could not find envelope segment` | In v2.5.0-rc.1 and earlier, a message that has no `Date` header, or is addressed to a group such as `undisclosed-recipients:;`, stops the whole dataset from loading. | Upgrade, or move such messages out of the folder. |
 | `No field named content` | The dataset is not accelerated. | Enable [acceleration](./index.md#retrieving-email-body-contents). |
-| No query is answered, but `/health` returns `200` | The mail server accepts connections and does not answer. | Restart Spice, and check the mail server. |
+| Queries on the dataset do not return | The mail server accepts connections and does not answer. | Check the mail server, and set [`runtime.query.timeout`](#failures--recovery). |
 | A message is missing from an accelerated dataset | It arrived with an earlier date than the newest one loaded. | Set `refresh_append_overlap`, and run a `full` refresh once. |
