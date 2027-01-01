@@ -208,19 +208,19 @@ datasets:
 ```
 
 :::note
-With discrete connection parameters and no explicit `pg_sslmode`, the `prefer` default means TLS without certificate verification for setup connections and plaintext for WAL streaming. Spice logs one deprecation warning per dataset at startup. The default changes to `verify-full` in v3.0.0. Connection strings are unaffected; see [Connecting with `pg_connection_string`](#connecting-with-pg_connection_string).
+With discrete connection parameters and no explicit `pg_sslmode`, the `prefer` default attempts TLS without certificate verification for both setup connections and WAL streaming, falling back to plaintext only if the server does not support TLS. Spice logs one deprecation warning per dataset at startup. The default changes to `verify-full` in v3.0.0. Connection strings are unaffected; see [Connecting with `pg_connection_string`](#connecting-with-pg_connection_string).
 :::
 
 | `pg_sslmode`       | Replication transport | Cert chain verified | Hostname verified |
 |--------------------|-----------------------|:-------------------:|:-----------------:|
 | `disable`          | plaintext             | —                   | —                 |
-| `prefer` (default with discrete parameters) | plaintext | —          | —                 |
+| `prefer` (default with discrete parameters) | TLS (falls back to plaintext if server does not support TLS) | ❌                  | ❌                |
 | `require`          | TLS                   | ❌                  | ❌                |
 | `verify-ca`        | TLS                   | ✅                  | ❌                |
 | `verify-full`      | TLS                   | ✅                  | ✅                |
 
 :::info
-`prefer` behaves as plaintext on the replication transport because the replication client does not expose a safe "try TLS, fall back to plaintext" path. Set `require`, `verify-ca`, or `verify-full` to force TLS on the WAL stream.
+`prefer` sends an [`SSLRequest`](https://www.postgresql.org/docs/current/protocol-flow.html#PROTOCOL-FLOW-SSL) first. If the server answers `S`, the connection upgrades to TLS without certificate verification. If the server answers `N`, the connection falls back to plaintext. A TLS handshake error fails the connection without falling back to plaintext. Set `require`, `verify-ca`, or `verify-full` to force TLS on the WAL stream.
 
 When the connection is configured with [`pg_connection_string`](#connecting-with-pg_connection_string) and the string omits `sslmode`, the replication transport defaults to `verify-full` instead of `prefer`.
 :::
