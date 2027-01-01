@@ -62,7 +62,7 @@ datasets:
       refresh_append_overlap: 7d
 ```
 
-The `date` column holds the time that the sender wrote in the message, not the time that the message arrived. A message can arrive after another one that has a later date. Without [`refresh_append_overlap`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap), an `append` refresh never loads such a message. With it, each refresh reads the messages of that period again and adds the ones that are missing. Set it to longer than the latest message you expect.
+The `date` column holds the time that the sender wrote in the message, not the time that the message arrived, unless the message has [no readable `Date` header](#known-limitations). A message can arrive after another one that has a later date. Without [`refresh_append_overlap`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap), an `append` refresh never loads such a message. With it, each refresh reads the messages of that period again and adds the ones that are missing. Set it to longer than the latest message you expect.
 
 An `append` refresh does not remove messages that were deleted or moved on the server. A `full` refresh does.
 

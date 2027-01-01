@@ -87,7 +87,7 @@ datasets:
       refresh_append_overlap: 7d
 ```
 
-The `date` column holds the time that the sender wrote in the message, so a message can arrive after another one that has a later date. An `append` refresh loads such a message only when it is within [`refresh_append_overlap`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap).
+The `date` column holds the time that the sender wrote in the message, when its `Date` header is readable, so a message can arrive after another one that has a later date. An `append` refresh loads such a message only when it is within [`refresh_append_overlap`](../../../reference/spicepod/datasets.md#accelerationrefresh_append_overlap).
 
 Scans also only request the raw message body when it is needed to populate `content` — that is, when acceleration is enabled (see [Retrieving email body contents](#retrieving-email-body-contents)). A dataset without acceleration transfers envelopes only, and never the MIME parts and attachments of every message. Every body section is requested with `.PEEK`, so querying a dataset never marks messages as read (`\Seen`) on the server.
 
