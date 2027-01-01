@@ -70,11 +70,12 @@ Microsoft Graph [limits requests](https://learn.microsoft.com/en-us/graph/thrott
 | Situation | Not accelerated | Accelerated |
 | --------- | --------------- | ----------- |
 | The listing is refused (`429`, `503`) | The query fails with Microsoft Graph's code, such as `TooManyRequests`. | The dataset keeps its rows, its status becomes `Error`, and a later refresh tries again. |
-| A download is refused, `sharepoint:` | The query succeeds, and `content` holds Microsoft Graph's error message. | The refresh succeeds and **stores the error message as the file's content**. The status stays `Ready`. |
+| A download is refused, `sharepoint:` | The query fails with `Failed to download SharePoint file`, the file's name, the HTTP status, and Microsoft Graph's message. | The refresh fails in the same way: the dataset keeps its rows, and a later refresh tries again. |
+| The connection to Microsoft Graph fails | The query fails with `could not connect to Microsoft Graph` and the cause. | The dataset keeps its rows, and a later refresh tries again. |
 | Microsoft Graph answers `503` when Spice starts | The dataset loads once Microsoft Graph works again. | The same. `/v1/ready` returns `503` until the first load succeeds. |
 | The server accepts the request and never answers | The query waits without a time limit. Other queries and `/health` are not affected. | Queries keep answering, but the refresh waits, and no later refresh starts until the connection closes. |
 
-To find stored error messages after a refresh:
+v2.5.0-rc.1 and earlier store Microsoft Graph's error message as the file's content when a download is refused, and the refresh succeeds. To find such rows in a dataset that an earlier version stored:
 
 ```sql
 SELECT name FROM reports WHERE regexp_like(content, '^\s*\{\s*"error"\s*:');
@@ -111,7 +112,6 @@ The connector registers no metrics of its own. Monitor:
 - **An accelerated `sharepoint://` dataset never loads.** Each refresh fails with `No object store available for`. An accelerated view over a `sharepoint://` dataset fails in the same way. Query the dataset without acceleration.
 - **Text and document files cannot be read with `sharepoint://`**, and `has_metadata_table: true` keeps any `sharepoint://` dataset from loading. Both fail with `Invalid file extension`. The `sharepoint:` syntax supports both.
 - **Two accounts on one drive form** can be mixed up. See [One Account Per Drive Form](#one-account-per-drive-form).
-- **A connection that fails can leave a request waiting forever**, for example when a firewall blocks `graph.microsoft.com`.
 
 The connector's page describes this and its other [limitations](./index.md#readwrite-examples-sharepoint).
 
@@ -128,4 +128,6 @@ The connector's page describes this and its other [limitations](./index.md#readw
 | `Invalid file extension` | A text or document file, or `has_metadata_table: true`, with `sharepoint://`. | Use the `sharepoint:` syntax. |
 | `No object store available for` | Acceleration of a `sharepoint://` dataset. | See [Known Limitations](#known-limitations). |
 | `already registered under 'sharepoint://…'` | Two `sharepoint://` datasets on one drive form have different settings. | See [One Account Per Drive Form](#one-account-per-drive-form). |
-| `content` holds `{"error": …}` | Microsoft Graph refused a download. | See [Throttling & Outages](#throttling--outages). |
+| `Failed to download SharePoint file` | Microsoft Graph refused a download. The message holds its reason. | For `403`, grant the application access to the file. For `429`, refresh less often. |
+| `could not connect to Microsoft Graph` | A firewall, a proxy or an outage. | See [Network](#network). |
+| `content` holds `{"error": …}` | v2.5.0-rc.1 or earlier stored a refused download. | See [Throttling & Outages](#throttling--outages). |
