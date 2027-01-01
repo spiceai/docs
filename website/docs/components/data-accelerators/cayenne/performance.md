@@ -156,7 +156,7 @@ Plan the data volume for:
 | Protected snapshots and deletion vectors   | Bounded by the compaction triggers below and by retention; `cayenne_storage_bytes` by `tier` shows the split                            |
 | Metastore                                  | ~10 MB per 1,000 files plus its WAL (`cayenne_metastore_db_bytes`, `cayenne_metastore_wal_bytes`)                                       |
 | In-memory CDC tier checkpoints             | Written to the data directory under memory pressure                                                                                     |
-| Spill                                      | On `runtime.query.temp_directory`: 2–4× the largest spillable input, under the spill limit queries and compaction share (80% of free space at startup, at most 100 GiB)                                |
+| Spill                                      | On `runtime.query.temp_directory`: 2–4× the largest spillable input, under the spill limit queries and compaction share (80% of free space at startup)                                |
 
 The runtime warns at startup when the data or metastore volume has under 10% or under 2 GiB free (`Cayenne data volume is low on free space` / `Cayenne metastore volume is low on free space`), because a full data volume fails CDC ingestion. Alert on the volume's free bytes in production.
 

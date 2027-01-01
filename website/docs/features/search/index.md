@@ -178,7 +178,7 @@ An accelerated dataset cannot be searched until its initial load completes. With
 Acceleration not ready; loading initial data for <dataset_name>
 ```
 
-This applies to every search method — vector search (whether served just-in-time or from a vector index) and full-text search — so a partially-loaded index never answers with the subset that happens to have loaded so far.
+This applies to every search method — vector search (whether served just-in-time or from a vector index) and full-text search — so a partially-loaded index never answers with the subset that happens to have loaded so far. In v2.5.0-rc.1 and earlier, a SQL `text_search` call that a standalone local Tantivy full-text index answers, without an Elasticsearch tier, such as on a replica that is still loading, can return an empty result instead of this error when the index has no match.
 
 When a search request does not name any datasets and instead sweeps every searchable dataset, a dataset that is not ready is excluded from the results rather than failing the whole request. Naming that dataset explicitly returns the error above.
 
