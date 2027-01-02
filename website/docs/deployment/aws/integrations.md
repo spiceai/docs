@@ -32,7 +32,7 @@ Data connectors federate SQL queries across AWS data sources without data moveme
 | **AWS Glue Data Catalog**    | Query Iceberg tables registered in AWS Glue.                                                                                                    | [Glue Data Connector](../../components/data-connectors/glue)             |
 | **Apache Iceberg (AWS)**     | Query Iceberg tables stored in S3 with Glue or REST catalog metadata.                                                                           | [Iceberg Data Connector](../../components/data-connectors/iceberg)       |
 | **Delta Lake (S3)**          | Query Delta Lake tables stored in Amazon S3.                                                                                                    | [Delta Lake Data Connector](../../components/data-connectors/delta-lake) |
-| **AWS Athena (ODBC)**        | Connect to Athena using the ODBC connector with Athena SQL dialect support.                                                                     | [ODBC Data Connector](../../components/data-connectors/odbc)             |
+| **AWS Athena (ODBC)**        | Connect to Athena using the ODBC connector with Athena SQL dialect support. Available in [Spice.ai Enterprise](https://spice.ai/docs/enterprise/getting-started/distributions); the default open source build does not include it. | [ODBC Data Connector](../../components/data-connectors/odbc)             |
 
 ### Example: Amazon S3
 
@@ -189,7 +189,7 @@ embeddings:
 Spice Cayenne data accelerator supports [AWS S3 Express One Zone](https://aws.amazon.com/s3/storage-classes/express-one-zone/) for storing accelerated data with single-digit millisecond latency. This is ideal for latency-sensitive query workloads that require persistent storage while maintaining fast access.
 
 :::tip Storage Recommendation
-For best performance, store Cayenne data files on local NVMe storage. Use S3 Express One Zone only when persistence of accelerations is required, such as preserving accelerated data across restarts or sharing data between multiple Spice instances.
+For best performance, store Cayenne data files on local NVMe storage. Use S3 Express One Zone only when Cayenne data files must outlive a node's local disk. Cayenne keeps its metadata on local disk, so each Spice instance keeps its own acceleration. To share one acceleration between instances, see [Share an acceleration between instances](../../features/data-acceleration/snapshots#share-an-acceleration-between-instances).
 :::
 
 | Accelerator       | Description                                                                                                                 | Documentation                                                     |
@@ -253,7 +253,7 @@ S3 Express One Zone is available in select regions. Spice derives the region fro
 
 See AWS documentation for the complete list of [S3 Express One Zone availability zones](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-express-Regions-and-Zones.html).
 
-S3 Express One Zone is the Cayenne data tier (`cayenne_file_path`, `cayenne_s3_*`). [Acceleration snapshots](../../features/data-acceleration/snapshots) use a separate snapshot location on standard S3, GCS, or ADLS: the `snapshots/` folder of `runtime.state.location`, or a dataset's `acceleration.snapshots_location`. Keep the snapshot bucket on that standard storage so bucket or object replication and multi-region readers work. An Express directory bucket does not substitute for it. The Cayenne [cold tier](../../components/data-accelerators/cayenne#cold-object-store-tier) is a general-purpose S3 or S3-compatible bucket, set by `cayenne_datalake_location`. It does not accept GCS or ADLS.
+S3 Express One Zone is the Cayenne data tier (`cayenne_file_path`, `cayenne_s3_*`). [Acceleration snapshots](../../features/data-acceleration/snapshots#removal) are disabled, and Spice ignores their settings. The Cayenne [cold tier](../../components/data-accelerators/cayenne#cold-object-store-tier) is a general-purpose S3 or S3-compatible bucket, set by `cayenne_datalake_location`. It does not accept GCS or ADLS.
 
 ## Secret Management
 
