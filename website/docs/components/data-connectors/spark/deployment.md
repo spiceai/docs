@@ -58,7 +58,7 @@ There are no parameters for timeouts or retries.
 
 - **Sessions.** Spark holds one session for each Spark dataset of each Spice instance.
 - **Memory in Spice.** Spice collects the whole answer of a query before it uses the first row, so size the memory of Spice for the largest result a query or refresh reads. Select fewer columns, filter, or aggregate to keep results small.
-- **Pushdown.** Spice sends filters, joins between datasets on the same server, and aggregations to Spark where it can. Run `EXPLAIN` on frequent queries to see the SQL that Spark receives. Spice keeps expressions that Spark evaluates differently, and evaluates them over the rows Spark returns, see [Limitations](./index.md#limitations).
+- **Pushdown.** Spice sends filters, joins between datasets on the same server, and aggregations to Spark where it can. Run `EXPLAIN` on frequent queries to see the SQL that Spark receives. Spice evaluates expressions that are not on its pushdown list over the rows Spark returns, see [Limitations](./index.md#limitations).
 - **Acceleration.** Spark schedules a job for each query. Use [data acceleration](../../../features/data-acceleration/index.md) for frequent or low-latency queries, and to keep answering while Spark is down.
 
 ## Monitoring

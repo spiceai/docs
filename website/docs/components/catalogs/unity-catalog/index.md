@@ -101,7 +101,7 @@ One of the following auth values must be provided for Azure Blob:
 
 ## Limitations
 
-- Spice reads every page of schemas, tables and permissions that the Unity Catalog server returns. When one page fails, the whole listing fails, and a refresh keeps the tables it already registered. A server that returns the same page token twice fails the listing with `the server returned the same page token twice`. In v2.5.0-rc.1 and earlier, the catalog registered only the first page: on an open-source Unity Catalog server, which returns at most 100 a page, schemas and tables after the hundredth were missing without a warning. See [spiceai/spiceai#18518](https://github.com/spiceai/spiceai/pull/18518).
+- Spice reads every page of schemas and tables that the Unity Catalog server returns. When one page fails, that listing fails as a whole, so a refresh does not remove tables because it read part of a list. A server that returns the same page token twice in a row fails the listing with `the server returned the same page token twice`. A longer cycle of tokens is not detected. In v2.5.0-rc.1 and earlier, the catalog registered only the first page: on an open-source Unity Catalog server, which returns at most 100 a page, schemas and tables after the hundredth were missing without a warning. See [spiceai/spiceai#18518](https://github.com/spiceai/spiceai/pull/18518).
 
 - Unity Catalog does not support reading Delta tables with the `V2Checkpoint` feature enabled. To use the Unity Catalog connector with such tables, drop the `V2Checkpoint` feature by executing the following command:
 
