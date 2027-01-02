@@ -100,7 +100,6 @@ The connector registers no metrics of its own. Monitor:
 
 ## Known Limitations
 
-- **Two datasets can return each other's rows.** Datasets that read the same container name in two storage accounts share one connection, and a query that joins them, or two queries at the same time, can read both from the same account. After a query that filters one of them by `_location`, the other returns its rows until Spice restarts. No error is returned. Load such datasets in separate Spice instances. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
 - **Two containers of one account need the short `from`.** Two datasets written as `abfs://<container>@<account>.dfs.core.windows.net/`, for different containers of one account, can both read the first container. Write `abfs://<container>/<path>` with `abfs_account` instead.
 - **A failure while the schema is read can be permanent.** When Azure answers with an error, such as `503 Server Busy`, or drops the connection while Spice reads a file's schema at startup, a dataset that sets `abfs_sas_string`, `abfs_client_id`, `abfs_msi_endpoint` or `abfs_use_cli` reports an authentication failure and does not load until Spice restarts. The credentials may be valid. Raise `abfs_max_retries` to make this less likely, and check the status code in the error before you replace the credentials.
 - **`client_timeout` has no effect.** Each request times out after 30 seconds, whatever its value.

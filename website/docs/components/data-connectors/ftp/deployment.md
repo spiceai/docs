@@ -61,9 +61,9 @@ Check the server's other limits too, such as sessions per user, connections per 
 `client_timeout` defaults to `20s`. It limits a connection attempt from start to end, including the login. What happens when the server stops answering after the login depends on the protocol:
 
 - **SFTP.** `client_timeout` also limits each later wait for the server, such as opening a file. Such a wait can happen more than once in a query, so a query can take longer than `client_timeout` to fail.
-- **FTP.** Nothing in the connector limits the wait. A query can wait for as long as the connection stays open.
+- **FTP.** A wait for a reply to a command, for a transfer to open, or for the next bytes of a download ends after 60 seconds, or after `client_timeout` when it is longer. The query, or the refresh attempt, then fails with `the server did not answer within <limit>`. A failed refresh is retried as [refresh retries](../../../features/data-acceleration/data-refresh.md#refresh-retries) set. The limit restarts each time bytes arrive, so it does not cut off a slow download while data keeps arriving. A listing that stops answering fails as a whole. The wait for the server to confirm a finished download is bounded by `client_timeout` alone, and fails with `the server did not confirm the download within <client_timeout>`. In v2.5.0-rc.1 and earlier, nothing in the connector limits the wait, so a query can wait for as long as the connection stays open, and a refresh does not end.
 
-Set [`runtime.query.timeout`](../../../reference/spicepod/runtime.md#runtimequerytimeout) to end such queries. It applies to every client query, so choose a value above your longest one. It does not apply to refreshes, so watch the age of an accelerated FTP dataset's last refresh:
+Set [`runtime.query.timeout`](../../../reference/spicepod/runtime.md#runtimequerytimeout) to bound a whole query. It applies to every client query, so choose a value above your longest one. It does not apply to refreshes, so watch the age of an accelerated dataset's last refresh:
 
 ```yaml
 runtime:
@@ -97,7 +97,6 @@ The connector registers no metrics of its own. Monitor:
 
 ## Known Limitations
 
-- **Two datasets on one FTP or SFTP server can return each other's rows.** Datasets whose `from` has the same scheme and host, but whose port or user parameters differ (`ftp_port` and `ftp_user`, or `sftp_port` and `sftp_user`), share one connection. A query that joins them, or two queries at the same time, can read both from the same server and with the same user. No error is returned. Give each dataset a host name of its own, such as two DNS names for one server. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
 - **SFTP leaves out symbolic links without a warning.** Compare the row count with the server's files when you first load a dataset.
 - **A directory that cannot be listed has a different effect for each protocol.** An SFTP dataset does not load. An FTP dataset loads without that directory's files, and Spice logs `Failed to list directory`. The same warning names an FTP link that leads nowhere, and the files beside the link still load.
 - **Files that change during a query.** A query can open the same file more than once, and Spice does not check that it is still the same file. Do not replace a file that a query or refresh can read, even with a rename. Give each new file a name that was not used before, write it outside the dataset's path, and then move it into place. Delete an old file only when no query or refresh is reading it.
@@ -110,7 +109,7 @@ The connector's page lists its other [limitations](./index.md#limitations).
 | ------- | ------------ | ---------- |
 | `Failed getting banner` | The server closed the connection before the login, usually because too many were open. | Raise `MaxStartups`, or accelerate the dataset. |
 | `Timed out waiting on socket` | The server did not answer within `client_timeout`. | Check the server's load, then raise `client_timeout`. |
-| An FTP query does not finish | The server stopped answering after the login. | Set `runtime.query.timeout`, and check the server. |
+| `the server did not answer within <limit>` | An FTP server stopped answering after the login. | Check the server. If it is only slow, raise `client_timeout` above 60 seconds. |
 | `Authentication failed (username/password)` | The user name or password is wrong, or the server does not accept password logins. | Check the secret, and `PasswordAuthentication` on the server. |
 | `[SFTP(3)] permission denied` | The user cannot list a directory or read a file under `from`. | Give the user read access to all of it, or narrow `from`. |
 | `connecting to <host>:<port> failed: Connection refused` | The server is down, or the port is wrong. | Check the server, and `sftp_port`. |

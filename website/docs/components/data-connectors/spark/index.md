@@ -166,21 +166,7 @@ The table shows how Spice reads each Spark type:
 
 ## Limitations
 
-- **Some queries return wrong values without an error.** Spice sends these to Spark, which gives them another meaning:
-
-  | Expression | Spark's behavior |
-  | --- | --- |
-  | `a / b` on integers, in a filter | Keeps the fraction, so `5 / 2 = 2` is false. |
-  | `log(x)` | Returns the natural logarithm, not base 10. |
-  | `substr` from position 0 or a negative position, `left` with a negative length | Counts from the end of the string, or returns an empty string. |
-  | `initcap`, `regexp_replace` | `initcap` capitalizes only after a space. `regexp_replace` replaces every match, not the first one. |
-  | `ltrim(s, chars)`, `rtrim(s, chars)` | Reads the arguments in the other order. |
-  | `date_part('dow', d)` | Counts Sunday as 1, not 0. |
-  | `array[n]` | Counts from 0, not 1. |
-
-  To get the right values, [accelerate](../../../features/data-acceleration/index.md) the dataset and query the accelerated copy. Leave these expressions out of `refresh_sql`, which also runs in Spark.
-
-- `strpos`, `regexp_match`, and window functions such as `row_number` and `lag`, fail with a Spark analysis error. They work on an accelerated dataset.
+- **Some expressions are evaluated in Spice, not in Spark.** Spice sends Spark only the functions, casts and operators on its pushdown list, such as comparisons of two values of one type, ranking window functions with an `ORDER BY`, and `substr`, `left` or `date_part` with arguments that Spark reads the same way. Spice evaluates the others, such as `log`, `regexp_replace`, `ltrim`, `strpos` and array indexing, over the rows Spark returns, so a query that filters on one of them can read more rows from Spark. Run `EXPLAIN` to see the SQL that Spark receives. A comparison that Spark receives follows Spark's rules: `WHERE c = 'ab'` on a `CHAR(4)` column matches a stored `ab` with its padding, while the accelerated copy holds the padded text and does not match. In v2.5.0-rc.1 and earlier, Spice sent these expressions to Spark, which returned different values for some of them, such as the natural logarithm for `log(x)`, without an error, and failed `strpos`, `regexp_match`, `row_number` and `lag` with an analysis error. See [spiceai/spiceai#18456](https://github.com/spiceai/spiceai/pull/18456).
 
 - When the Spark server stops responding, many queries waiting on it can stop every other query, including queries on other datasets. They may not recover after the server returns. Restart Spice if queries keep timing out. `/health` still reports success in this state.
 
