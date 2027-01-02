@@ -39,12 +39,7 @@ CREATE USER spice_reader IDENTIFIED BY '<password>' SETTINGS PROFILE 'spice_read
 GRANT SELECT ON sales.* TO spice_reader;
 ```
 
-A password with one of the characters `/`, `#`, `?` or `%` can fail in `clickhouse_pass`: the dataset does not load, and reports `invalid port number` or `Authentication failed`. Use `clickhouse_connection_string` for it, with each of those characters percent-encoded (`/` as `%2F`, `#` as `%23`, `?` as `%3F`, `%` as `%25`). For the password `a/b#c%d`:
-
-```yaml
-params:
-  clickhouse_connection_string: tcp://spice_reader:a%2Fb%23c%25d@clickhouse.example.com:9440/sales
-```
+`clickhouse_user`, `clickhouse_pass` and `clickhouse_db` are used exactly as written, so do not percent-encode them. In `clickhouse_connection_string`, percent-encode the characters that have a meaning in a URL, such as `/` (`%2F`), `#` (`%23`), `?` (`%3F`), `@` (`%40`) and `%` (`%25`).
 
 ## TLS
 
@@ -87,7 +82,7 @@ Lower `connection_timeout` and `retry_timeout` for queries to fail sooner. There
 ## Capacity and Sizing
 
 - **Connections.** Every dataset has its own pool of up to 20 connections, so Spice can open up to 20 times the number of ClickHouse datasets. Compare that with the server's `max_connections` and `max_concurrent_queries`.
-- **Concurrent queries.** Set `pool_max` above the number of reads of one dataset that can run at the same time, and never to `1`. A query that uses a dataset twice, as in a self-join, can read it twice. With fewer connections, queries can stop answering, see [Known Limitations](#known-limitations). [Acceleration](../../../features/data-acceleration/index.md) avoids the limit for frequent queries.
+- **Concurrent queries.** Each read of a dataset uses one connection while it runs, and a query that uses a dataset twice, as in a self-join, can read it twice. When more reads than `pool_max` run at the same time, the others wait for a connection. Raise `pool_max` if queries wait, or use [acceleration](../../../features/data-acceleration/index.md) for frequent queries.
 - **Pushdown.** ClickHouse evaluates the parts of a query for which it returns the same answer as Spice. The rest runs in Spice on the rows ClickHouse sends. Run `EXPLAIN` on frequent queries to see the SQL that ClickHouse receives, and see [Limitations](./index.md#limitations) for what stays in Spice.
 - **Memory.** Results are streamed in blocks, so a large scan is not held in memory by the connector.
 - **Acceleration.** Use [data acceleration](../../../features/data-acceleration/index.md) for repeated queries and to keep answering while ClickHouse is down.
@@ -106,9 +101,7 @@ Queries and acceleration refreshes on ClickHouse datasets are recorded in [task 
 
 ## Known Limitations
 
-- **Queries can hang when more of them run at once than `pool_max` allows.** A query holds one connection while it waits for a second. When waiting queries hold the whole pool, none of them gets its second connection, also when ClickHouse is healthy. With the default of 20 connections, 64 clients that queried one dataset at the same time left queries unanswered; 8 clients did not. With `pool_max=1`, no query is answered.
 - **Queries can hang while the server does not answer.** When several queries wait for a connection to a server that accepts connections but does not answer, one of them returns an error and others can wait far longer than the settings above say. Set a timeout in the client. A query that waits alone is not affected.
-- **Some characters in `clickhouse_pass` are not supported.** See [Authentication and Secrets](#authentication-and-secrets).
 - **Pool and retry settings need a connection string.** Only the connection timeout has a parameter of its own.
 - **Client certificates are not supported.**
 
@@ -118,9 +111,9 @@ The connector's page lists its other [limitations](./index.md#limitations).
 
 | Symptom | Likely cause | Resolution |
 | ------- | ------------ | ---------- |
-| Queries on a ClickHouse dataset do not return under load | More of them run at once than `pool_max` allows. | Raise `pool_max`. See [Known Limitations](#known-limitations). |
+| Queries on a ClickHouse dataset are slow under load | More of them run at once than `pool_max` allows, so they wait for a connection. | Raise `pool_max`. See [Capacity and Sizing](#capacity-and-sizing). |
 | `Cannot connect to the dataset ... Ensure that the host and port are correctly configured` | The server is down, or the host or port is wrong. | Check the address. Use the native protocol's port, `9440` with TLS or `9000` without, not the HTTP port. |
-| `invalid port number` | The password has a character that `clickhouse_pass` does not support. | Percent-encode it in a connection string. See [Authentication and Secrets](#authentication-and-secrets). |
-| `Authentication failed` | The username or password is wrong, or the password has a `%`. | Check the credentials, and see [Authentication and Secrets](#authentication-and-secrets). |
+| `invalid port number` | The username or password in `clickhouse_connection_string` has a character with a meaning in a URL. | Percent-encode it, or use `clickhouse_user` and `clickhouse_pass`. See [Authentication and Secrets](#authentication-and-secrets). |
+| `Authentication failed` | The username or password is wrong, or is percent-encoded in `clickhouse_user` or `clickhouse_pass`. | Check the credentials, and see [Authentication and Secrets](#authentication-and-secrets). |
 | A connection string with `secure=false` still uses TLS | The option has no effect. | Set `clickhouse_secure: false`. |
 | `Unsupported Clickhouse type` | A column has a type the connector does not read. | Use a ClickHouse view without the column. See [Limitations](./index.md#limitations). |
