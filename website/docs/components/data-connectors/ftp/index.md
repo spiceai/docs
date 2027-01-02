@@ -235,7 +235,7 @@ datasets:
 
 For SFTP, the same bound also limits each later wait for the server, such as opening a file. A server that is slow to open files needs a longer `client_timeout`.
 
-For FTP, a wait for a command's reply or for download data ends after 60 seconds, or after `client_timeout` when it is longer, so a `client_timeout` above `60s` raises that limit for a slow server. See [Timeouts](./deployment.md#timeouts). In v2.5.0-rc.1 and earlier, FTP does not limit these waits.
+For FTP, a wait for a listing or metadata command's reply, for a transfer to open, or for download data ends after 60 seconds, or after `client_timeout` when it is longer, so a `client_timeout` above `60s` raises that limit for a slow server. See [Timeouts](./deployment.md#timeouts). In v2.5.0-rc.1 and earlier, FTP does not limit these waits.
 
 ### Custom Port Configuration
 

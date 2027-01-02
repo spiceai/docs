@@ -76,6 +76,7 @@ In tests against Samba 4.23, a dataset that was not accelerated still failed eve
 
 - **Accelerate every dataset of a share.** One dataset that is not accelerated can break the connections that other such datasets use.
 - **Keep `on_zero_results` at its default, `return_empty`.** With [`use_source`](../../../features/data-acceleration/data-refresh.md#behavior-on-zero-results), a query that finds no rows in the acceleration reads from the server, and fails as a dataset that is not accelerated does.
+- **Avoid filtering `refresh_sql` on `_location = '<file>'`.** When the server refuses a new connection to the share, Spice reads the file as not found, so a `full` refresh can succeed and remove the rows it had loaded.
 - **Check freshness.** While refreshes fail, an accelerated dataset answers with old rows. Alert on refresh failures.
 - **Changing files.** Write a new file outside the dataset's path, and then move it into place, so that a refresh does not read half of it.
 
