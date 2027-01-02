@@ -37,7 +37,7 @@ models:
 
 - **Name the underlying model in `from`**, not the deployment. Spice reads the name to choose request parameters, such as `max_completion_tokens` for a reasoning model on an older API version. Put the deployment in `azure_deployment_name`.
 - **Set `azure_api_version`.** There is no default, and the model does not load without it.
-- **Leave out line breaks** at the end of the key, and the slash at the end of `endpoint`. See [Limitations](./index.md#limitations).
+- **Leave out line breaks** at the end of the key. See [Limitations](./index.md#limitations).
 
 Allow outbound HTTPS to the host in `endpoint` from every runtime that serves the model. With an Entra identity, also allow the [authority of the Azure cloud](./index.md#workload-identity-federation).
 
@@ -88,7 +88,7 @@ Each metric carries a `model` label with the model's name. Requests to `/v1/resp
 
 | Symptom | Likely cause | Resolution |
 | --- | --- | --- |
-| The model does not load, and the cause is `Resource not found` | `azure_api_version` is not set, `endpoint` ends in a slash, or the model sets `responses_api: enabled`. | Correct the parameter. See [Limitations](./index.md#limitations). |
+| The model does not load, and the cause is `Resource not found` | `azure_api_version` is not set, or the model sets `responses_api: enabled` with a version, model, or region that does not offer the Responses API. | Correct the parameter. See [Limitations](./index.md#limitations). |
 | The model does not load, and the cause is `The API deployment for this resource does not exist` | `azure_deployment_name`, or the model name used in its place, is not a deployment of the resource. | Set `azure_deployment_name` to the name on the resource's deployments page. A new deployment can take a few minutes. |
 | The model does not load, and the cause names an invalid subscription key | The key belongs to another resource, or was rotated. | Update the secret, and check that `endpoint` is the same resource. |
 | Requests return `429` | The deployment is over its quota. The message is Azure's. | Retry with a backoff, or raise the deployment's quota in Azure. |

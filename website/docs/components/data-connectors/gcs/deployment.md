@@ -88,8 +88,7 @@ The connector registers no metrics of its own. Monitor:
 
 ## Known Limitations
 
-- **An object overwritten during a read can mix old and new rows.** No error is returned, and an accelerated dataset keeps the mixed rows until a refresh with `refresh_mode: full` replaces them. An `append` refresh does not. This was reproduced with Parquet. Write changed data under a new object name.
-- **A service account in the environment can keep a dataset from loading.** With `GOOGLE_SERVICE_ACCOUNT` or `SERVICE_ACCOUNT` set for Spice, a dataset that sets `gcs_service_account_key` fails with `One of service account path or service account key may be provided`. The same happens with `GOOGLE_SERVICE_ACCOUNT_KEY` and `gcs_service_account_path`. Remove the variable from the environment.
+- **An object overwritten during a query fails that query.** For Parquet, ORC, and CSV, Spice reads only the object it listed, so a query on a dataset that is not accelerated fails with `Request precondition failure` instead of mixing old and new rows. The next query reads the new object. A refresh lists the bucket again and loads the new object. Write changed data under a new object name to avoid failed queries.
 - **Workload Identity Federation files are not read.** A credentials file of type `external_account` fails with ``unknown variant `external_account` ``. Outside Google Cloud, use a service account key.
 
 The connector's page lists its other [limitations](./index.md#limitations).
