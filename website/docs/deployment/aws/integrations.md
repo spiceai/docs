@@ -189,7 +189,7 @@ embeddings:
 Spice Cayenne data accelerator supports [AWS S3 Express One Zone](https://aws.amazon.com/s3/storage-classes/express-one-zone/) for storing accelerated data with single-digit millisecond latency. This is ideal for latency-sensitive query workloads that require persistent storage while maintaining fast access.
 
 :::tip Storage Recommendation
-For best performance, store Cayenne data files on local NVMe storage. Use S3 Express One Zone only when Cayenne data files must outlive a node's local disk. Cayenne keeps its metadata on local disk, so each Spice instance keeps its own acceleration. To share one acceleration between instances, see [Share an acceleration between instances](../../features/data-acceleration/snapshots#share-an-acceleration-between-instances).
+For best performance, store Cayenne data files on local NVMe storage. Use S3 Express One Zone only when persistence of accelerations is required, such as preserving accelerated data across restarts or sharing data between multiple Spice instances.
 :::
 
 | Accelerator       | Description                                                                                                                 | Documentation                                                     |
@@ -253,7 +253,7 @@ S3 Express One Zone is available in select regions. Spice derives the region fro
 
 See AWS documentation for the complete list of [S3 Express One Zone availability zones](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-express-Regions-and-Zones.html).
 
-S3 Express One Zone is the Cayenne data tier (`cayenne_file_path`, `cayenne_s3_*`). [Acceleration snapshots](../../features/data-acceleration/snapshots#removal) are disabled, and Spice ignores their settings. The Cayenne [cold tier](../../components/data-accelerators/cayenne#cold-object-store-tier) is a general-purpose S3 or S3-compatible bucket, set by `cayenne_datalake_location`. It does not accept GCS or ADLS.
+S3 Express One Zone is the Cayenne data tier (`cayenne_file_path`, `cayenne_s3_*`). [Acceleration snapshots](../../features/data-acceleration/snapshots#removal) are disabled. Spice ignores the `acceleration.snapshots*` settings and the top-level `snapshots` section, and a dataset that reads snapshots, such as one with `refresh_mode: snapshot`, fails to load. The Cayenne [cold tier](../../components/data-accelerators/cayenne#cold-object-store-tier) is a general-purpose S3 or S3-compatible bucket, set by `cayenne_datalake_location`. It does not accept GCS or ADLS.
 
 ## Secret Management
 
