@@ -6,7 +6,7 @@ description: 'NFS Data Connector Documentation'
 
 NFS (Network File System) is a distributed file system protocol that provides transparent remote access to shared files across networks. Originally developed by Sun Microsystems, it is widely used in Unix/Linux environments for sharing files between systems.
 
-The NFS Data Connector enables federated SQL query across [supported file formats](./#file-formats) stored on NFS exports.
+The NFS Data Connector enables federated SQL query across [supported file formats](../index.md#file-formats) stored on NFS exports.
 
 :::note[Enterprise edition]
 The NFS Data Connector is available in the Spice [Enterprise edition](https://docs.spice.ai/docs/enterprise/getting-started/distributions). It is feature-gated and not included in the default open source build; open source users can build it from source with the `nfs` feature (requires the system `libnfs` library).
@@ -14,17 +14,6 @@ The NFS Data Connector is available in the Spice [Enterprise edition](https://do
 
 :::note[Platform Support]
 The NFS Data Connector is available on Linux and macOS. It is not supported on Windows.
-:::
-
-:::warning[NFS datasets do not load yet]
-An `nfs://` dataset written as this page describes does not load in this version, whether its path names an export, a directory below one, or a file. Spice mounts the whole path as the export and then looks for the same path again inside that mount. The dataset reports an error such as:
-
-```text
-Cannot connect to the dataset data (nfs). Object Store error: Generic NFS error: NFS operation failed: opendir call failed with "NFS: Lookup of /exports/data failed with NFS3ERR_NOENT(-2)"
-Cannot connect to the dataset data (nfs). Object Store error: Generic NFS error: NFS operation failed: Socket failed with POLLHUP
-```
-
-Until this is fixed, mount the export with the operating system and read it with the [File Data Connector](./file/index.md), for example `from: file:///mnt/data/` for an export mounted at `/mnt/data`. The rest of this page describes the intended behavior.
 :::
 
 ## Quickstart
@@ -49,7 +38,7 @@ SELECT * FROM data LIMIT 10;
 
 Unlike SMB and FTP/SFTP connectors, NFS uses host-based authentication rather than username/password credentials. The NFS server grants access based on the client machine's IP address or hostname, as configured in the server's export rules (typically in `/etc/exports`).
 
-Ensure the host running Spice is authorized to mount the NFS export before configuring the connector.
+Ensure the host running Spice is authorized to mount the NFS export before configuring the connector. For production, see the [Deployment Guide](./deployment.md).
 
 ## Configuration
 
@@ -79,13 +68,13 @@ from: nfs://192.168.1.100/data/reports/quarterly.parquet
 
 ### `name`
 
-The dataset name used as the table name in SQL queries. Cannot be a [reserved keyword](../../reference/spicepod/keywords).
+The dataset name used as the table name in SQL queries. Cannot be a [reserved keyword](../../../reference/spicepod/keywords).
 
 ### `params`
 
 | Parameter Name              | Description                                                                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `file_format`               | Required when connecting to a directory. See [File Formats](./#file-formats).                                                         |
+| `file_format`               | Required when connecting to a directory. See [File Formats](../index.md#file-formats).                                                         |
 | `client_timeout`            | Accepted for consistency with other file connectors, but has no effect on NFS. The value must still be a valid duration (e.g. `30s`). |
 | `hive_partitioning_enabled` | Enable [Hive-style partitioning](#hive-partitioning) from folder structure. Default: `false`.                                         |
 
@@ -227,6 +216,7 @@ JOIN products p ON t.product_id = p.id;
 - **Unchanged single files are read again.** An accelerated dataset whose `from` is a single file reads the whole file on every refresh, even when it has not changed. The S3 connector's `refresh_skip` has no NFS equivalent.
 - **Reads are not streamed.** Spice reads each requested byte range of a file into memory in one piece before it processes any of it. A request that covers a whole large CSV or JSON file holds that file in memory at once.
 - **One mount per request.** Spice mounts the export again for every directory listing and every file read, and does not reuse the connection. Datasets with many small files spend much of their load time on mounts.
+- **Symbolic links and some file names.** Links are left out, and names that hold `#`, `%` or a letter outside ASCII keep a dataset from loading. See [Known Limitations](./deployment.md#known-limitations).
 - **No timeout setting.** `client_timeout` has no effect, as described under [Timeout Errors](#timeout-errors).
 
 ## Authentication and Access Control
@@ -240,18 +230,19 @@ NFS relies on the server's export configuration for access control. The NFS serv
 /exports/data    spice-host.local(ro,sync,no_subtree_check)
 ```
 
-This grants read-only access to all hosts on the `192.168.1.0/24` subnet and to `spice-host.local`.
+This grants read-only access to all hosts on the `192.168.1.0/24` subnet and to `spice-host.local`. Linux servers refuse connections from ports above 1023 by default, and Spice uses such a port unless it runs as root. See [Exports & Identity](./deployment.md#exports--identity) for the two ways to handle this.
 
 ## Troubleshooting
 
 ### Connection Errors
 
-If you receive "connection refused" or "mount failed" errors:
+If you receive `cannot connect to the server` or `did not allow Spice to mount` errors:
 
 - Verify the NFS server is running and accessible from the Spice host
 - Check that the export path exists on the server
 - Ensure the Spice host is authorized in the server's export configuration
-- Verify firewall rules permit NFS traffic (typically TCP/UDP ports 111 and 2049)
+- When Spice does not run as root, check the [port that it connects from](./deployment.md#exports--identity)
+- Verify that the firewall accepts NFS traffic on the ports in [Network](./deployment.md#network)
 
 ### Permission Denied
 
@@ -263,7 +254,7 @@ If you can connect but receive permission errors:
 
 ### Timeout Errors
 
-Setting `client_timeout` does not change NFS timeouts. The libnfs bindings Spice uses do not expose a timeout setting, so the value is parsed and then ignored. For timeouts on slow or unreliable networks, check latency and packet loss between the Spice host and the NFS server.
+Setting `client_timeout` does not change NFS timeouts. The libnfs bindings Spice uses do not expose a timeout setting, so the value is parsed and then ignored. Set [`runtime.query.timeout`](../../../reference/spicepod/runtime.md#runtimequerytimeout) to end a query that waits for the server. For timeouts on slow or unreliable networks, check latency and packet loss between the Spice host and the NFS server.
 
 ### File Format Errors
 

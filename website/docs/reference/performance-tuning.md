@@ -218,7 +218,7 @@ If a network file system is unavoidable — a regulated environment that provide
 - Mount NFS with `hard`, a generous `timeo`, and `nconnect` where the client supports it; mount SMB with the 3.1.1 dialect and the largest `rsize`/`wsize` the server allows.
 - Expect refresh and compaction to run several times slower than on local storage, and load-test the cold-cache case rather than the warm one.
 
-Using NAS as a **data source** is a different matter. The [NFS](../components/data-connectors/nfs) and [SMB](../components/data-connectors/smb/index.md) data connectors read Parquet, CSV, and JSON from shares as a federated source; accelerating that data onto local NVMe is the recommended pattern, and it moves the share off the query path entirely.
+Using NAS as a **data source** is a different matter. The [NFS](../components/data-connectors/nfs/index.md) and [SMB](../components/data-connectors/smb/index.md) data connectors read Parquet, CSV, and JSON from shares as a federated source; accelerating that data onto local NVMe is the recommended pattern, and it moves the share off the query path entirely.
 
 ### RAM-backed storage (tmpfs)
 
