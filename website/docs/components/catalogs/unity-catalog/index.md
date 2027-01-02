@@ -101,7 +101,7 @@ One of the following auth values must be provided for Azure Blob:
 
 ## Limitations
 
-- The catalog registers only the first page of schemas, and of tables in each schema, that the Unity Catalog server returns. An open-source Unity Catalog server returns at most 100 a page, so schemas and tables after the hundredth, in name order, are missing, and the log has no warning. A query on one fails with `table '<name>' not found`. A Databricks workspace returns them all today, but has announced that it will [reject requests](https://docs.databricks.com/aws/en/data-governance/unity-catalog/paginate-legacy-list-apis) such as the ones this version sends. To read a missing table, use the [Delta Lake Data Connector](../../data-connectors/delta-lake/index.md) with the table's storage location.
+- Spice reads every page of schemas, tables and permissions that the Unity Catalog server returns. When one page fails, the whole listing fails, and a refresh keeps the tables it already registered. A server that returns the same page token twice fails the listing with `the server returned the same page token twice`. In v2.5.0-rc.1 and earlier, the catalog registered only the first page: on an open-source Unity Catalog server, which returns at most 100 a page, schemas and tables after the hundredth were missing without a warning. See [spiceai/spiceai#18518](https://github.com/spiceai/spiceai/pull/18518).
 
 - Unity Catalog does not support reading Delta tables with the `V2Checkpoint` feature enabled. To use the Unity Catalog connector with such tables, drop the `V2Checkpoint` feature by executing the following command:
 

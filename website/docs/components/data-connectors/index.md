@@ -310,7 +310,7 @@ SELECT * FROM my_data WHERE _size > 1048576 OR _location LIKE '%/year=2024/%';
 
 Conditions joined by `AND` are considered separately, so `_last_modified > '2024-01-01T00:00:00Z' AND id = 0` still prunes by `_last_modified`. A single condition that mixes a metadata column with a data column, such as `_last_modified > '2024-01-01T00:00:00Z' OR id = 0`, does not prune the listing: Spice reads every file and applies the condition to each row.
 
-A `_location = '<uri>'` or `_location IN (...)` condition reads only the named objects. Every other condition in the query, including a filter on a Hive partition column, still applies to the rows of those objects.
+A `_location = '<uri>'` or `_location IN (...)` condition reads only the named objects. Every other condition in the query, including a filter on a Hive partition column, still applies to the rows of those objects. A named object that does not exist has no rows. When Spice cannot look up a named object for another reason, for example because the store refuses the request, the query fails with the store's error, and a refresh fails and keeps the rows it had. In v2.5.0-rc.1 and earlier, Spice logged a warning and read such an object as empty, so a `full` refresh with this filter in `refresh_sql` could replace the accelerated rows with none.
 
 #### Queries That Read Only Partition or Metadata Columns
 

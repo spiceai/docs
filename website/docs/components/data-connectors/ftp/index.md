@@ -235,6 +235,8 @@ datasets:
 
 For SFTP, the same bound also limits each later wait for the server, such as opening a file. A server that is slow to open files needs a longer `client_timeout`.
 
+For FTP, each later wait for the server ends after 60 seconds, or after `client_timeout` when it is longer, so a `client_timeout` above `60s` raises that limit for a slow server. In v2.5.0-rc.1 and earlier, FTP does not limit these waits.
+
 ### Custom Port Configuration
 
 Connect to servers running on non-standard ports:
@@ -329,7 +331,6 @@ For server connection limits, timeouts, recovery and sizing in production, see t
 
 ## Limitations
 
-- **Two datasets on one FTP or SFTP server can return each other's rows.** This happens to two `ftp://` datasets, or two `sftp://` datasets, that have the same host in `from` but a different port (`ftp_port`, `sftp_port`) or user (`ftp_user`, `sftp_user`), when a query joins them or two queries run at the same time. No error is returned. Give each dataset a host name of its own, such as two DNS names for one server. See [spiceai/spiceai#18441](https://github.com/spiceai/spiceai/issues/18441).
 - **FTP has no encryption.** `ftp://` datasets connect in plain text. FTPS (FTP over TLS) is not supported. Use SFTP when credentials or data cross an untrusted network.
 - **FTP uses passive mode only.** Spice opens each data connection to the server in passive mode (`PASV`). Active mode is not supported, so the server and any firewall between it and Spice must accept passive data connections from Spice.
 - **FTP servers must support `SIZE` and `MDTM`.** Spice reads each file's size and modification time with these commands, after it switches the session to binary mode. A file whose size the server refuses with reply `550` is left out of a directory. When the server refuses `SIZE` with another reply, or refuses `MDTM`, the whole directory is left out.
